@@ -712,6 +712,7 @@ Route::get('/storage/{path}', function ($path) {
         'donor-banners', 'broadcast_images', 'guidelines', 'achievements',
         'hero-slides', 'popup-banners', 'media',
         'competition', 'content-images', 'documents', 'events', 'mascots', 'articles',
+        'accounting',
     ];
     if (! in_array($firstFolder, $allowedFolders, true)) {
         abort(404);
