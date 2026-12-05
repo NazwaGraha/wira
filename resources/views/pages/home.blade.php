@@ -287,9 +287,10 @@
 
                     <!-- Center Poster Title (shown prominently when no custom banner image) -->
                     @if(! $compBannerUrl)
-                        <div class="relative z-10 text-center py-6 px-2">
-                            <div class="w-16 h-16 sm:w-20 sm:h-20 mx-auto mb-4 rounded-2xl bg-white/15 border border-amber-300/40 flex items-center justify-center shadow-xl backdrop-blur-xs">
-                                <i class="fa-solid fa-plus text-3xl sm:text-4xl text-white"></i>
+                        <div class="relative z-10 text-center py-4 px-2">
+                            <div class="flex items-end justify-center gap-2 sm:gap-3 mb-3">
+                                <img src="{{ $compEvent->getCountdownMascotLeftUrl() }}" alt="Maskot Kiri {{ $compEvent->title }}" class="h-28 sm:h-36 w-auto object-contain drop-shadow-[0_10px_18px_rgba(0,0,0,0.45)] transition-transform duration-300 hover:scale-105">
+                                <img src="{{ $compEvent->getCountdownMascotRightUrl() }}" alt="Maskot Kanan {{ $compEvent->title }}" class="h-28 sm:h-36 w-auto object-contain drop-shadow-[0_10px_18px_rgba(0,0,0,0.45)] transition-transform duration-300 hover:scale-105">
                             </div>
                             <div class="text-[10px] sm:text-[11px] font-bold tracking-[0.2em] uppercase text-red-200 mb-1.5">
                                 PMR Wira SMAN 1 Ciawi
