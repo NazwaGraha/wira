@@ -11,6 +11,8 @@ use App\Models\Article;
 use App\Models\BloodDonationEvent;
 use App\Models\BloodDonorRegistration;
 use App\Models\BloodStock;
+use App\Models\CompetitionEvent;
+use App\Models\CompetitionSponsor;
 use App\Models\ContentSectionImage;
 use App\Models\Gallery;
 use App\Models\GalleryCategory;
@@ -88,7 +90,47 @@ class PageController extends Controller
         $homeProfileImage = ContentSectionImage::getSection('home_profile');
         $homePillars = ContentSectionImage::getSection('home_pillars');
 
-        return view('pages.home', compact('heroSlides', 'featuredArticle', 'latestArticles', 'activities', 'bloodStocks', 'featuredAchievements', 'activePopupBanner', 'homeProfileImage', 'homePillars'));
+        $scheduledCompetition = null;
+        $scheduledCompetitionSponsors = collect();
+        try {
+            if (Schema::hasTable('competition_events')) {
+                $candidateEvent = CompetitionEvent::where('is_active', true)
+                    ->with(['categories' => fn ($q) => $q->where('is_active', true)->orderBy('order_position')])
+                    ->orderByDesc('start_date')
+                    ->orderByDesc('id')
+                    ->first();
+
+                if ($candidateEvent && $candidateEvent->getDisplayState() !== 'empty') {
+                    $scheduledCompetition = $candidateEvent;
+
+                    if (Schema::hasTable('competition_sponsors')) {
+                        $scheduledCompetitionSponsors = CompetitionSponsor::where('competition_event_id', $candidateEvent->id)
+                            ->where('is_active', true)
+                            ->orderByRaw("CASE tier WHEN 'main' THEN 1 WHEN 'supporting' THEN 2 WHEN 'media_partner' THEN 3 ELSE 4 END")
+                            ->orderBy('order_position')
+                            ->orderBy('id')
+                            ->get();
+                    }
+                }
+            }
+        } catch (\Throwable $e) {
+            $scheduledCompetition = null;
+            $scheduledCompetitionSponsors = collect();
+        }
+
+        return view('pages.home', compact(
+            'heroSlides',
+            'featuredArticle',
+            'latestArticles',
+            'activities',
+            'bloodStocks',
+            'featuredAchievements',
+            'activePopupBanner',
+            'homeProfileImage',
+            'homePillars',
+            'scheduledCompetition',
+            'scheduledCompetitionSponsors'
+        ));
     }
 
     public function tentangKami()

@@ -168,6 +168,355 @@
     </div>
 </section>
 
+@if(isset($scheduledCompetition) && $scheduledCompetition)
+@php
+    $compEvent = $scheduledCompetition;
+    $compBannerUrl = null;
+    if (! empty($compEvent->banner_image)) {
+        if (str_starts_with($compEvent->banner_image, 'http://') || str_starts_with($compEvent->banner_image, 'https://') || str_starts_with($compEvent->banner_image, '/')) {
+            $compBannerUrl = $compEvent->banner_image;
+        } else {
+            $compBannerUrl = asset('storage/'.$compEvent->banner_image);
+        }
+    }
+
+    $compActiveWave = $compEvent->getActiveWave();
+    $compWaveLabel = $compEvent->getActiveWaveLabel();
+    $compIsRegOpen = $compEvent->is_registration_open && in_array($compActiveWave, [1, 2, 'open'], true);
+    $compCountdownTarget = $compEvent->getCountdownTarget() ?: $compEvent->start_date;
+
+    $compStartDateText = $compEvent->start_date ? $compEvent->start_date->translatedFormat('d F Y') : 'Segera Diumumkan';
+    if ($compEvent->start_date && $compEvent->end_date && ! $compEvent->start_date->isSameDay($compEvent->end_date)) {
+        if ($compEvent->start_date->month === $compEvent->end_date->month && $compEvent->start_date->year === $compEvent->end_date->year) {
+            $compStartDateText = $compEvent->start_date->format('d').' – '.$compEvent->end_date->translatedFormat('d F Y');
+        } else {
+            $compStartDateText = $compEvent->start_date->translatedFormat('d M').' – '.$compEvent->end_date->translatedFormat('d M Y');
+        }
+    }
+
+    $compDeadlineText = null;
+    if ($compEvent->is_waves_enabled) {
+        if ($compActiveWave === 1 && $compEvent->wave1_end_date) {
+            $compDeadlineText = $compEvent->wave1_end_date->translatedFormat('d F Y');
+        } elseif ($compEvent->wave2_end_date) {
+            $compDeadlineText = $compEvent->wave2_end_date->translatedFormat('d F Y');
+        } elseif ($compEvent->wave1_end_date) {
+            $compDeadlineText = $compEvent->wave1_end_date->translatedFormat('d F Y');
+        }
+    }
+    if (! $compDeadlineText && $compEvent->start_date) {
+        $compDeadlineText = $compEvent->start_date->copy()->subDays(3)->translatedFormat('d F Y');
+    }
+
+    $compLevels = $compEvent->categories->pluck('level')->filter()->unique()->values();
+    $compLevelsText = $compLevels->isNotEmpty()
+        ? 'PMR '.$compLevels->implode(', ')
+        : 'PMR Mula, Madya & Wira';
+    $compCategoriesCount = $compEvent->categories->count();
+
+    $mainSponsors = ($scheduledCompetitionSponsors ?? collect())->where('tier', 'main')->values();
+    $otherSponsors = ($scheduledCompetitionSponsors ?? collect())->where('tier', '!=', 'main')->values();
+@endphp
+
+<!-- Informasi & Pengumuman Kegiatan Lomba Terjadwal + Logo Sponsor -->
+<section id="pengumuman-lomba" class="relative py-12 sm:py-20 bg-gradient-to-b from-white via-slate-50 to-slate-100/80 border-t border-slate-200/70 overflow-hidden">
+    <!-- Decorative soft glows -->
+    <div class="absolute top-0 left-10 w-72 h-72 bg-pmr-primary/5 rounded-full blur-3xl pointer-events-none"></div>
+    <div class="absolute bottom-0 right-10 w-80 h-80 bg-amber-500/10 rounded-full blur-3xl pointer-events-none"></div>
+
+    <div class="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <!-- Section Header -->
+        <div class="flex flex-col md:flex-row justify-between items-start md:items-end mb-8 sm:mb-10 gap-4">
+            <div>
+                <div class="inline-flex items-center gap-2 bg-red-50 border border-red-200 text-pmr-primary px-3.5 py-1.5 rounded-full text-[11px] font-extrabold uppercase tracking-widest mb-3">
+                    <span class="w-2 h-2 rounded-full bg-red-600 animate-pulse"></span>
+                    <span>Agenda Lomba Terjadwal</span>
+                </div>
+                <h2 class="text-2xl sm:text-4xl font-extrabold text-slate-900 tracking-tight leading-tight">
+                    Informasi &amp; Pengumuman Kegiatan Lomba
+                </h2>
+                <p class="text-slate-600 text-xs sm:text-sm mt-2 max-w-2xl leading-relaxed">
+                    Ajang kompetisi kepalangmerahan resmi yang telah dijadwalkan dan diselenggarakan oleh PMR Wira SMAN 1 Ciawi.
+                </p>
+            </div>
+            <a href="{{ route('lomba.index') }}" class="inline-flex items-center gap-2 bg-white hover:bg-red-50 text-pmr-primary border border-red-200 font-bold text-xs px-4 py-2.5 rounded-xl shadow-2xs transition whitespace-nowrap">
+                <span>Buka Portal Lomba</span>
+                <i class="fa-solid fa-arrow-right text-[11px]"></i>
+            </a>
+        </div>
+
+        <!-- Main Featured Competition Card -->
+        <div class="relative bg-white rounded-3xl border border-slate-200 shadow-xl shadow-slate-900/5 overflow-hidden">
+            <!-- Top accent gradient bar -->
+            <div class="h-1 w-full bg-gradient-to-r from-pmr-primary via-red-600 to-amber-500"></div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12">
+                <!-- Left Poster / Banner Panel -->
+                <div class="lg:col-span-5 relative gradient-pmr text-white p-6 sm:p-7 flex flex-col justify-between min-h-[320px] sm:min-h-[420px] overflow-hidden">
+                    @if($compBannerUrl)
+                        <img src="{{ $compBannerUrl }}" alt="{{ $compEvent->title }}" class="absolute inset-0 w-full h-full object-cover object-center">
+                        <div class="absolute inset-0 bg-gradient-to-t from-stone-950/90 via-red-950/45 to-stone-950/55"></div>
+                    @else
+                        <div class="absolute -top-12 -right-12 w-56 h-56 rounded-full bg-amber-400/20 blur-2xl pointer-events-none"></div>
+                        <div class="absolute -bottom-16 -left-12 w-60 h-60 rounded-full bg-red-500/25 blur-2xl pointer-events-none"></div>
+                    @endif
+
+                    <!-- Top Floating Badges -->
+                    <div class="relative z-10 flex items-center justify-between gap-2 flex-wrap">
+                        @if($compIsRegOpen)
+                            <span class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-emerald-600/95 text-white text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wider shadow-lg">
+                                <span class="w-2 h-2 rounded-full bg-emerald-200 animate-ping"></span>
+                                Pendaftaran Dibuka
+                            </span>
+                        @elseif($compActiveWave === 'upcoming')
+                            <span class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-amber-500/95 text-stone-950 text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wider shadow-lg">
+                                <i class="fa-solid fa-clock"></i> Segera Dibuka
+                            </span>
+                        @else
+                            <span class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-stone-900/85 text-amber-300 border border-white/20 text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wider shadow-lg">
+                                <i class="fa-solid fa-calendar-check"></i> Terjadwal
+                            </span>
+                        @endif
+
+                        @if($compEvent->start_date)
+                            <span class="px-3 py-1 rounded-full bg-black/40 backdrop-blur-sm border border-white/20 text-amber-200 text-[10px] font-extrabold uppercase tracking-wider">
+                                Tahun {{ $compEvent->start_date->format('Y') }}
+                            </span>
+                        @endif
+                    </div>
+
+                    <!-- Center Poster Title (shown prominently when no custom banner image) -->
+                    @if(! $compBannerUrl)
+                        <div class="relative z-10 text-center py-6 px-2">
+                            <div class="w-16 h-16 sm:w-20 sm:h-20 mx-auto mb-4 rounded-2xl bg-white/15 border border-amber-300/40 flex items-center justify-center shadow-xl backdrop-blur-xs">
+                                <i class="fa-solid fa-plus text-3xl sm:text-4xl text-white"></i>
+                            </div>
+                            <div class="text-[10px] sm:text-[11px] font-bold tracking-[0.2em] uppercase text-red-200 mb-1.5">
+                                PMR Wira SMAN 1 Ciawi
+                            </div>
+                            <div class="text-2xl sm:text-3xl font-black tracking-tight leading-tight text-white drop-shadow">
+                                {{ $compEvent->title }}
+                            </div>
+                            @if($compEvent->start_date)
+                                <div class="inline-block mt-3 px-4 py-1 rounded-full bg-gradient-to-r from-amber-500 to-amber-400 text-stone-950 text-xs font-black tracking-widest uppercase shadow">
+                                    {{ $compEvent->start_date->translatedFormat('F Y') }}
+                                </div>
+                            @endif
+                        </div>
+                    @else
+                        <div class="relative z-10 my-auto"></div>
+                    @endif
+
+                    <!-- Bottom Poster Strip -->
+                    <div class="relative z-10 bg-black/45 backdrop-blur-md border border-white/15 rounded-2xl px-4 py-3 flex items-center justify-between gap-3">
+                        <div class="min-w-0">
+                            <div class="text-[10px] font-bold uppercase tracking-wider text-red-200">Kategori Peserta</div>
+                            <div class="text-xs sm:text-sm font-extrabold text-white truncate mt-0.5">{{ $compLevelsText }}</div>
+                        </div>
+                        @if($compCategoriesCount > 0)
+                            <span class="shrink-0 px-2.5 py-1 rounded-lg bg-amber-500/20 border border-amber-400/40 text-amber-200 text-[11px] font-extrabold">
+                                {{ $compCategoriesCount }} Cabang Lomba
+                            </span>
+                        @endif
+                    </div>
+                </div>
+
+                <!-- Right Event Details -->
+                <div class="lg:col-span-7 p-6 sm:p-8 lg:p-9 flex flex-col justify-between gap-5">
+                    <div>
+                        <div class="flex items-center gap-2 flex-wrap mb-2.5">
+                            @if($compWaveLabel)
+                                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-50 text-amber-800 border border-amber-200 text-[11px] font-extrabold uppercase tracking-wider">
+                                    <i class="fa-solid fa-star text-amber-500 text-[10px]"></i>
+                                    {{ $compWaveLabel }}
+                                </span>
+                            @endif
+                            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-red-50 text-pmr-primary border border-red-200 text-[11px] font-bold">
+                                <i class="fa-solid fa-trophy text-[10px]"></i>
+                                Kompetisi Resmi PMR
+                            </span>
+                        </div>
+
+                        <h3 class="text-xl sm:text-2xl lg:text-3xl font-extrabold text-slate-900 tracking-tight leading-snug">
+                            {{ $compEvent->title }}
+                        </h3>
+
+                        @if($compEvent->theme)
+                            <p class="text-slate-500 text-xs sm:text-sm italic mt-1.5 leading-relaxed">
+                                &ldquo;{{ $compEvent->theme }}&rdquo;
+                            </p>
+                        @elseif($compEvent->description)
+                            <p class="text-slate-600 text-xs sm:text-sm mt-2 leading-relaxed line-clamp-2">
+                                {{ Str::limit(strip_tags($compEvent->description), 160) }}
+                            </p>
+                        @endif
+                    </div>
+
+                    <!-- 2x2 Info Grid -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div class="flex items-center gap-3 p-3.5 bg-slate-50 border border-slate-200/80 rounded-2xl">
+                            <div class="w-10 h-10 rounded-xl bg-red-50 text-pmr-primary flex items-center justify-center shrink-0">
+                                <i class="fa-regular fa-calendar-days text-base"></i>
+                            </div>
+                            <div class="min-w-0">
+                                <div class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Tanggal Pelaksanaan</div>
+                                <div class="text-xs sm:text-sm font-extrabold text-slate-900 truncate mt-0.5">{{ $compStartDateText }}</div>
+                            </div>
+                        </div>
+
+                        <div class="flex items-center gap-3 p-3.5 bg-slate-50 border border-slate-200/80 rounded-2xl">
+                            <div class="w-10 h-10 rounded-xl bg-red-50 text-pmr-primary flex items-center justify-center shrink-0">
+                                <i class="fa-solid fa-location-dot text-base"></i>
+                            </div>
+                            <div class="min-w-0">
+                                <div class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Lokasi Kegiatan</div>
+                                <div class="text-xs sm:text-sm font-extrabold text-slate-900 truncate mt-0.5">{{ $compEvent->location ?: 'SMAN 1 Ciawi, Kab. Bogor' }}</div>
+                            </div>
+                        </div>
+
+                        <div class="flex items-center gap-3 p-3.5 bg-slate-50 border border-slate-200/80 rounded-2xl">
+                            <div class="w-10 h-10 rounded-xl bg-red-50 text-pmr-primary flex items-center justify-center shrink-0">
+                                <i class="fa-solid fa-users text-base"></i>
+                            </div>
+                            <div class="min-w-0">
+                                <div class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Tingkat Kompetisi</div>
+                                <div class="text-xs sm:text-sm font-extrabold text-slate-900 truncate mt-0.5">{{ $compLevelsText }}</div>
+                            </div>
+                        </div>
+
+                        <div class="flex items-center gap-3 p-3.5 bg-slate-50 border border-slate-200/80 rounded-2xl">
+                            <div class="w-10 h-10 rounded-xl bg-red-50 text-pmr-primary flex items-center justify-center shrink-0">
+                                <i class="fa-regular fa-clock text-base"></i>
+                            </div>
+                            <div class="min-w-0">
+                                <div class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Batas Pendaftaran</div>
+                                <div class="text-xs sm:text-sm font-extrabold text-slate-900 truncate mt-0.5">{{ $compDeadlineText ?: 'Lihat Juknis' }}</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Countdown Strip -->
+                    @if($compCountdownTarget && $compCountdownTarget->isFuture())
+                        <div class="bg-gradient-to-r from-stone-900 via-stone-900 to-red-950 rounded-2xl px-4 sm:px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-white shadow-md"
+                             id="home-competition-countdown"
+                             data-target="{{ $compCountdownTarget->toIso8601String() }}">
+                            <div>
+                                <div class="text-[10px] font-extrabold uppercase tracking-widest text-amber-400">
+                                    Hitung Mundur Pelaksanaan
+                                </div>
+                                <div class="text-xs text-stone-200 font-medium mt-0.5">
+                                    Segera daftarkan kontingen sekolah Anda sebelum kuota terpenuhi.
+                                </div>
+                            </div>
+                            <div class="flex items-center gap-2 shrink-0">
+                                <div class="bg-white/10 border border-white/15 rounded-xl px-2.5 py-1.5 min-w-[52px] text-center">
+                                    <div class="text-base sm:text-lg font-black leading-none tabular-nums" data-cd="days">00</div>
+                                    <div class="text-[9px] font-bold uppercase tracking-wider text-red-200 mt-1">Hari</div>
+                                </div>
+                                <div class="bg-white/10 border border-white/15 rounded-xl px-2.5 py-1.5 min-w-[52px] text-center">
+                                    <div class="text-base sm:text-lg font-black leading-none tabular-nums" data-cd="hours">00</div>
+                                    <div class="text-[9px] font-bold uppercase tracking-wider text-red-200 mt-1">Jam</div>
+                                </div>
+                                <div class="bg-white/10 border border-white/15 rounded-xl px-2.5 py-1.5 min-w-[52px] text-center">
+                                    <div class="text-base sm:text-lg font-black leading-none tabular-nums" data-cd="minutes">00</div>
+                                    <div class="text-[9px] font-bold uppercase tracking-wider text-red-200 mt-1">Menit</div>
+                                </div>
+                                <div class="bg-white/10 border border-white/15 rounded-xl px-2.5 py-1.5 min-w-[52px] text-center">
+                                    <div class="text-base sm:text-lg font-black leading-none tabular-nums" data-cd="seconds">00</div>
+                                    <div class="text-[9px] font-bold uppercase tracking-wider text-red-200 mt-1">Detik</div>
+                                </div>
+                            </div>
+                        </div>
+                    @endif
+
+                    <!-- Action Buttons -->
+                    <div class="flex flex-wrap items-center gap-3 pt-1">
+                        @if($compIsRegOpen && $compEvent->isRegisterButtonVisible())
+                            <a href="{{ route('lomba.register') }}" class="inline-flex items-center justify-center gap-2 bg-pmr-primary hover:bg-pmr-dark text-white font-extrabold text-xs uppercase tracking-wider px-6 py-3.5 rounded-xl shadow-lg shadow-red-900/20 transition transform hover:-translate-y-0.5">
+                                <span>Daftar Lomba Sekarang</span>
+                                <i class="fa-solid fa-arrow-right text-[11px]"></i>
+                            </a>
+                        @endif
+
+                        <a href="{{ route('lomba.index') }}" class="inline-flex items-center justify-center gap-2 bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 font-bold text-xs px-5 py-3.5 rounded-xl transition">
+                            <i class="fa-regular fa-file-lines text-pmr-primary"></i>
+                            <span>Lihat Detail &amp; Juknis</span>
+                        </a>
+
+                        @if($compEvent->isStatusButtonVisible())
+                            <a href="{{ route('lomba.status') }}" class="sm:ml-auto inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-pmr-primary transition">
+                                <span>Cek Status Pendaftaran</span>
+                                <i class="fa-solid fa-chevron-right text-[10px]"></i>
+                            </a>
+                        @endif
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Integrated Official Sponsors & Partners Showcase -->
+        @if(isset($scheduledCompetitionSponsors) && $scheduledCompetitionSponsors->isNotEmpty())
+            <div class="mt-6 bg-white rounded-3xl border border-slate-200 shadow-sm p-6 sm:p-7">
+                <div class="flex items-center justify-center gap-4 mb-6">
+                    <div class="h-px flex-1 bg-gradient-to-r from-transparent via-slate-200 to-slate-200"></div>
+                    <div class="inline-flex items-center gap-2 text-[11px] font-extrabold uppercase tracking-[0.15em] text-slate-500 text-center">
+                        <i class="fa-solid fa-star text-pmr-primary text-xs"></i>
+                        <span>Didukung Oleh &amp; Sponsor Resmi Kegiatan</span>
+                    </div>
+                    <div class="h-px flex-1 bg-gradient-to-l from-transparent via-slate-200 to-slate-200"></div>
+                </div>
+
+                <div class="space-y-6">
+                    @if($mainSponsors->isNotEmpty())
+                        <div class="flex flex-wrap items-stretch justify-center gap-4 sm:gap-5">
+                            @foreach($mainSponsors as $sponsor)
+                                @php $tag = $sponsor->website_url ? 'a' : 'div'; @endphp
+                                <{{ $tag }}
+                                    @if($sponsor->website_url) href="{{ $sponsor->website_url }}" target="_blank" rel="noopener noreferrer" @endif
+                                    class="relative group bg-gradient-to-b from-white to-amber-50/70 border border-amber-300/90 hover:border-amber-400 rounded-2xl px-6 pt-6 pb-4 w-[calc(50%-0.5rem)] sm:w-[230px] md:w-[260px] flex flex-col items-center justify-center text-center gap-2.5 shadow-xs hover:shadow-md transition"
+                                    title="{{ $sponsor->name }}{{ $sponsor->subtitle ? ' — '.$sponsor->subtitle : '' }}">
+                                    <span class="absolute -top-2.5 left-1/2 -translate-x-1/2 bg-amber-500 text-white text-[9px] font-black uppercase tracking-widest px-3 py-0.5 rounded-full whitespace-nowrap shadow-2xs">
+                                        Sponsor Utama
+                                    </span>
+                                    <div class="h-16 sm:h-20 w-full flex items-center justify-center">
+                                        <img src="{{ $sponsor->logo_url }}" alt="{{ $sponsor->name }}" class="max-h-16 sm:max-h-20 max-w-full w-auto object-contain group-hover:scale-105 transition-transform duration-200">
+                                    </div>
+                                    <div class="w-full min-w-0 pt-1 border-t border-amber-200/60">
+                                        <div class="text-xs sm:text-sm font-extrabold text-slate-900 leading-tight truncate">{{ $sponsor->name }}</div>
+                                        @if($sponsor->subtitle)
+                                            <div class="text-[10px] font-semibold text-slate-500 truncate mt-0.5">{{ $sponsor->subtitle }}</div>
+                                        @endif
+                                    </div>
+                                </{{ $tag }}>
+                            @endforeach
+                        </div>
+                    @endif
+
+                    @if($otherSponsors->isNotEmpty())
+                        <div class="flex flex-wrap items-stretch justify-center gap-3 sm:gap-3.5">
+                            @foreach($otherSponsors as $sponsor)
+                                @php $tag = $sponsor->website_url ? 'a' : 'div'; @endphp
+                                <{{ $tag }}
+                                    @if($sponsor->website_url) href="{{ $sponsor->website_url }}" target="_blank" rel="noopener noreferrer" @endif
+                                    class="group bg-slate-50/90 hover:bg-white border border-slate-200/90 hover:border-slate-300 rounded-2xl px-3.5 py-3.5 w-[calc(50%-0.375rem)] sm:w-[152px] md:w-[164px] flex flex-col items-center justify-center text-center gap-2 transition shadow-2xs hover:shadow-sm"
+                                    title="{{ $sponsor->name }}{{ $sponsor->subtitle ? ' — '.$sponsor->subtitle : '' }}">
+                                    <div class="h-12 sm:h-14 w-full flex items-center justify-center">
+                                        <img src="{{ $sponsor->logo_url }}" alt="{{ $sponsor->name }}" class="max-h-12 sm:max-h-14 max-w-full w-auto object-contain group-hover:scale-105 transition-transform duration-200">
+                                    </div>
+                                    <div class="w-full min-w-0">
+                                        <div class="text-[11px] font-bold text-slate-700 leading-tight truncate">{{ $sponsor->name }}</div>
+                                    </div>
+                                </{{ $tag }}>
+                            @endforeach
+                        </div>
+                    @endif
+                </div>
+            </div>
+        @endif
+    </div>
+</section>
+@endif
+
 <!-- 3 Program Unggulan / Pilar Layanan -->
 <section class="py-12 sm:py-20 bg-slate-100/70 border-y border-slate-200/80">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -602,5 +951,48 @@
         clearPopupAutoCloseTimer();
         closeHomePopupBanner();
     }
+
+    // Live Countdown untuk Section Pengumuman Lomba di Beranda
+    (function initHomeCompetitionCountdown() {
+        const el = document.getElementById('home-competition-countdown');
+        if (!el) return;
+
+        const targetStr = el.getAttribute('data-target');
+        if (!targetStr) return;
+
+        const targetTime = new Date(targetStr).getTime();
+        if (isNaN(targetTime)) return;
+
+        const daysEl = el.querySelector('[data-cd="days"]');
+        const hoursEl = el.querySelector('[data-cd="hours"]');
+        const minutesEl = el.querySelector('[data-cd="minutes"]');
+        const secondsEl = el.querySelector('[data-cd="seconds"]');
+
+        const pad = (n) => String(Math.max(0, Math.floor(n))).padStart(2, '0');
+
+        function tick() {
+            const diff = targetTime - Date.now();
+            if (diff <= 0) {
+                if (daysEl) daysEl.textContent = '00';
+                if (hoursEl) hoursEl.textContent = '00';
+                if (minutesEl) minutesEl.textContent = '00';
+                if (secondsEl) secondsEl.textContent = '00';
+                return;
+            }
+
+            const days = diff / (1000 * 60 * 60 * 24);
+            const hours = (diff / (1000 * 60 * 60)) % 24;
+            const minutes = (diff / (1000 * 60)) % 60;
+            const seconds = (diff / 1000) % 60;
+
+            if (daysEl) daysEl.textContent = pad(days);
+            if (hoursEl) hoursEl.textContent = pad(hours);
+            if (minutesEl) minutesEl.textContent = pad(minutes);
+            if (secondsEl) secondsEl.textContent = pad(seconds);
+        }
+
+        tick();
+        setInterval(tick, 1000);
+    })();
 </script>
 @endpush

@@ -26,6 +26,7 @@ use App\Http\Controllers\Admin\CompetitionQuotaController;
 use App\Http\Controllers\Admin\CompetitionRegistrationController;
 use App\Http\Controllers\Admin\CompetitionReportController;
 use App\Http\Controllers\Admin\CompetitionScoreController;
+use App\Http\Controllers\Admin\CompetitionSponsorController;
 use App\Http\Controllers\Admin\ContentSetupController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\GalleryCategoryController;
@@ -400,6 +401,12 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::post('/competition-galleries', [CompetitionGalleryController::class, 'store'])->name('competition-galleries.store');
         Route::put('/competition-galleries/{gallery}', [CompetitionGalleryController::class, 'update'])->name('competition-galleries.update');
         Route::delete('/competition-galleries/{gallery}', [CompetitionGalleryController::class, 'destroy'])->name('competition-galleries.destroy');
+
+        // Manajemen Logo Sponsor & Mitra Pendukung Kegiatan Lomba
+        Route::get('/competition-sponsors', [CompetitionSponsorController::class, 'index'])->name('competition-sponsors.index');
+        Route::post('/competition-sponsors', [CompetitionSponsorController::class, 'store'])->name('competition-sponsors.store');
+        Route::put('/competition-sponsors/{sponsor}', [CompetitionSponsorController::class, 'update'])->name('competition-sponsors.update');
+        Route::delete('/competition-sponsors/{sponsor}', [CompetitionSponsorController::class, 'destroy'])->name('competition-sponsors.destroy');
 
         // Pengaturan Kuota Regu & Batasan Kontingen Sekolah
         Route::get('/competition-quotas', [CompetitionQuotaController::class, 'index'])->name('competition-quotas.index');

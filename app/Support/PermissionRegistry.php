@@ -298,13 +298,13 @@ class PermissionRegistry
                         'label' => 'Lihat Info & Status Event Lomba',
                         'type' => 'view',
                         'badge' => 'Lihat',
-                        'routes' => ['admin.competition-event.index'],
+                        'routes' => ['admin.competition-event.index', 'admin.competition-sponsors.index'],
                     ],
                     'competition_event.manage' => [
                         'label' => 'Pengaturan Event Lomba',
                         'type' => 'manage',
                         'badge' => 'Kelola',
-                        'routes' => ['admin.competition-event.*'],
+                        'routes' => ['admin.competition-event.*', 'admin.competition-sponsors.*'],
                     ],
                     'competition_bank_accounts.manage' => [
                         'label' => 'Kelola Rekening Transfer Lomba',
