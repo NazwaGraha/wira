@@ -1776,7 +1776,7 @@
                                 $isCritical = $remaining > 0 && $remaining <= 5;
                             @endphp
 
-                            <div class="p-3 rounded-2xl bg-slate-50/90 hover:bg-white border {{ $isFull ? 'border-rose-200 bg-rose-50/30' : ($isCritical ? 'border-amber-200 bg-amber-50/25' : 'border-slate-200/80') }} transition shadow-2xs">
+                            <div class="p-3 rounded-2xl bg-slate-50/90 hover:bg-white border {{ $isFull ? 'border-rose-200 bg-rose-50/30' : ($isCritical ? 'border-blue-200 bg-blue-50/30' : 'border-slate-200/80') }} transition shadow-2xs">
                                 <!-- Baris 1: Nama Cabang & Badge Kategori & Status Sisa -->
                                 <div class="flex items-center justify-between gap-2 mb-1.5">
                                     <div class="flex items-center gap-1.5 min-w-0">
@@ -1794,8 +1794,8 @@
                                             <span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span> Penuh
                                         </span>
                                     @elseif($isCritical)
-                                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-100 text-amber-800 border border-amber-200 shrink-0 animate-pulse">
-                                            <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span> Sisa {{ $remaining }}
+                                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-blue-100 text-blue-800 border border-blue-200 shrink-0 animate-pulse">
+                                            <span class="w-1.5 h-1.5 rounded-full bg-blue-600"></span> Sisa {{ $remaining }}
                                         </span>
                                     @else
                                         <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 text-blue-800 border border-blue-200 shrink-0">
@@ -1806,14 +1806,14 @@
 
                                 <!-- Baris 2: Micro Progress Bar Keterisian -->
                                 <div class="w-full bg-slate-200/80 rounded-full h-1.5 overflow-hidden mb-1.5">
-                                    <div class="h-1.5 rounded-full transition-all duration-500 {{ $isFull ? 'bg-rose-500' : ($isCritical ? 'bg-amber-500' : 'bg-blue-600') }}" style="width: {{ $percentage }}%"></div>
+                                    <div class="h-1.5 rounded-full transition-all duration-500 {{ $isFull ? 'bg-rose-500' : 'bg-blue-600' }}" style="width: {{ $percentage }}%"></div>
                                 </div>
 
                                 <!-- Baris 3: 3 Metrik Angka (Kuota, Terdaftar, Sisa) -->
                                 <div class="flex items-center justify-between text-[10px] text-slate-500 font-medium">
                                     <span>Kuota: <strong class="text-slate-800 font-bold">{{ $maxQuota }}</strong> Regu</span>
                                     <span>Terdaftar: <strong class="text-slate-800 font-bold">{{ $registered }}</strong></span>
-                                    <span class="{{ $isFull ? 'text-rose-600 font-black' : ($isCritical ? 'text-amber-700 font-black' : 'text-blue-700 font-black') }}">
+                                    <span class="{{ $isFull ? 'text-rose-600 font-black' : 'text-blue-700 font-black' }}">
                                         Sisa: {{ $remaining }}
                                     </span>
                                 </div>
