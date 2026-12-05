@@ -9,6 +9,7 @@ use App\Models\CompetitionInfoMenu;
 use App\Models\CompetitionParticipantTeam;
 use App\Models\CompetitionRegistration;
 use App\Models\CompetitionScore;
+use App\Models\CompetitionSponsor;
 use App\Models\Gallery;
 use App\Models\ParkingFareSetting;
 use App\Models\ParkingLocation;
@@ -130,10 +131,25 @@ class CompetitionController extends Controller
             $isInfoMenuVisible = $targetEvent->isInfoMenuVisible();
         }
 
+        // Load Sponsor Kegiatan Lomba (Backoffice Managed)
+        $sponsors = collect();
+        try {
+            if ($targetEvent && Schema::hasTable('competition_sponsors')) {
+                $sponsors = CompetitionSponsor::where('competition_event_id', $targetEvent->id)
+                    ->where('is_active', true)
+                    ->orderByRaw("CASE tier WHEN 'main' THEN 1 WHEN 'supporting' THEN 2 WHEN 'media_partner' THEN 3 ELSE 4 END")
+                    ->orderBy('order_position')
+                    ->orderBy('id')
+                    ->get();
+            }
+        } catch (\Throwable $e) {
+            $sponsors = collect();
+        }
+
         // Pengaturan Tarif Parkir Umum
         $parkingFareSetting = ParkingFareSetting::current();
 
-        return view('pages.lomba.index', compact('event', 'pastEvent', 'allEvents', 'pageState', 'categoriesByLevel', 'infoMenus', 'isInfoMenuVisible', 'pastGalleries', 'parkingFareSetting'));
+        return view('pages.lomba.index', compact('event', 'pastEvent', 'allEvents', 'pageState', 'categoriesByLevel', 'infoMenus', 'isInfoMenuVisible', 'pastGalleries', 'parkingFareSetting', 'sponsors'));
     }
 
     public function register()

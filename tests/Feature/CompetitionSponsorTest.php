@@ -164,4 +164,41 @@ class CompetitionSponsorTest extends TestCase
         $response->assertStatus(200);
         $response->assertDontSee('id="pengumuman-lomba"', false);
     }
+
+    public function test_lomba_page_displays_active_sponsors_above_mata_lomba_section(): void
+    {
+        $event = $this->createActiveEvent();
+
+        CompetitionSponsor::create([
+            'competition_event_id' => $event->id,
+            'name' => 'Sponsor Resmi Lomba',
+            'subtitle' => 'Official Partner',
+            'tier' => CompetitionSponsor::TIER_MAIN,
+            'logo_path' => '/mockups/logo.png',
+            'order_position' => 1,
+            'is_active' => true,
+        ]);
+
+        CompetitionSponsor::create([
+            'competition_event_id' => $event->id,
+            'name' => 'Sponsor Nonaktif Lomba',
+            'tier' => CompetitionSponsor::TIER_SUPPORTING,
+            'logo_path' => '/mockups/logo.png',
+            'order_position' => 2,
+            'is_active' => false,
+        ]);
+
+        $response = $this->get(route('lomba.index'));
+
+        $response->assertStatus(200);
+        $response->assertSee('Sponsor Resmi Lomba');
+        $response->assertDontSee('Sponsor Nonaktif Lomba');
+
+        $html = $response->getContent();
+        $this->assertLessThan(
+            strpos($html, 'Mata Lomba yang Dipertandingkan'),
+            strpos($html, 'id="sponsor-lomba"'),
+            'Section sponsor harus berada di atas section Mata Lomba yang Dipertandingkan.'
+        );
+    }
 }

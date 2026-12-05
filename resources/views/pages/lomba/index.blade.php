@@ -1636,6 +1636,15 @@
         </div>
     </section>
 
+    <!-- Sponsor Resmi Kegiatan Lomba -->
+    @if(isset($sponsors) && $sponsors->isNotEmpty())
+    <section id="sponsor-lomba" class="py-10 sm:py-14 bg-white border-t border-slate-200">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            @include('partials.competition-sponsors', ['sponsors' => $sponsors])
+        </div>
+    </section>
+    @endif
+
     <!-- Mata Lomba Section -->
     <section class="py-14 sm:py-20 bg-slate-50 border-t border-slate-200">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
