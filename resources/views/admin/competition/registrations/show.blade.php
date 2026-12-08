@@ -101,17 +101,18 @@
                 <div class="space-y-3">
                     @foreach($registration->teams as $team)
                         @php
+                            $isTeamActive = $team->is_active !== false;
                             $oldWaveTeam = (int) ($registration->registration_wave ?: 1);
                             $teamFeeVal = $team->category
                                 ? (float) $team->category->getFeeForWave($oldWaveTeam)
                                 : (float) ($registration->event->registration_fee ?: 150000);
                         @endphp
-                        <div class="p-4 {{ ! $team->is_active ? 'bg-rose-50/40 border-rose-200 opacity-80' : 'bg-slate-50 border-slate-200' }} border rounded-xl space-y-3">
+                        <div class="p-4 {{ ! $isTeamActive ? 'bg-rose-50/40 border-rose-200 opacity-80' : 'bg-slate-50 border-slate-200' }} border rounded-xl space-y-3">
                             <div class="flex flex-wrap items-center justify-between gap-2">
                                 <div>
                                     <div class="flex items-center gap-2 flex-wrap">
-                                        <span class="font-black text-slate-900 text-sm {{ ! $team->is_active ? 'line-through text-slate-500' : '' }}">{{ $team->category->name }} ({{ $team->category->gender_category }})</span>
-                                        @if(! $team->is_active)
+                                        <span class="font-black text-slate-900 text-sm {{ ! $isTeamActive ? 'line-through text-slate-500' : '' }}">{{ $team->category->name }} ({{ $team->category->gender_category }})</span>
+                                        @if(! $isTeamActive)
                                             <span class="px-2 py-0.5 rounded-full text-[10px] font-black uppercase bg-rose-100 text-rose-700 border border-rose-200">Dibatalkan</span>
                                         @elseif($team->needs_member_reinput)
                                             <span class="px-2 py-0.5 rounded-full text-[10px] font-black uppercase bg-amber-100 text-amber-800 border border-amber-200">Perlu Input Ulang Peserta</span>
@@ -128,7 +129,7 @@
                                     <span class="bg-white border border-slate-200 text-slate-700 font-mono text-xs font-bold px-3 py-1 rounded-lg">
                                         Rp {{ number_format($teamFeeVal, 0, ',', '.') }}
                                     </span>
-                                    @if($team->is_active)
+                                    @if($isTeamActive)
                                         <button type="button"
                                                 onclick="openAdminMutationModal({{ Js::from([
                                                     'team_id' => $team->id,

@@ -422,6 +422,9 @@
                                 <a href="{{ url('/lomba/kartu-peserta/' . ($registration->registration_code ?: $registration->id)) }}" target="_blank" class="w-full bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-xs px-4 py-2.5 rounded-xl shadow-md transition flex items-center justify-center gap-2">
                                     <i class="fa-solid fa-id-card"></i> Cetak Kartu Peserta ({{ $registration->teams->count() }} Regu)
                                 </a>
+                                <button type="button" @click="activeTab = 'teams'; $nextTick(() => document.getElementById('section-cabang-regu')?.scrollIntoView({ behavior: 'smooth', block: 'start' }))" class="w-full bg-blue-50 hover:bg-blue-100 text-blue-800 border border-blue-200 font-extrabold text-xs px-4 py-2.5 rounded-xl transition flex items-center justify-center gap-2">
+                                    <i class="fa-solid fa-right-left"></i> Ajukan Pindah / Batal Lomba
+                                </button>
                                 @if($hasPendingFollowup)
                                     <div class="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-[10px] text-amber-900 leading-relaxed">
                                         <i class="fa-solid fa-circle-info text-amber-600"></i> <strong>Catatan:</strong> Dokumen saat ini memuat regu Pendaftaran Ke-1 (Lunas). Regu pendaftaran susulan akan otomatis masuk setelah diverifikasi panitia.
@@ -868,7 +871,7 @@
                     <div class="p-6 sm:p-8">
 
                         <!-- TAB 1: CABANG LOMBA & REGU PESERTA -->
-                        <div x-show="activeTab === 'teams'" class="space-y-4">
+                        <div id="section-cabang-regu" x-show="activeTab === 'teams'" class="space-y-4 scroll-mt-24">
                             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-100">
                                 <div>
                                     <h3 class="font-black text-slate-900 text-base">Rincian Cabang Lomba & Regu Kontingen</h3>
@@ -962,6 +965,7 @@
 
                                         <!-- Footer card: Scoring Type & Mutation Actions -->
                                         @php
+                                            $isTeamActive = $team->is_active !== false;
                                             $pendingMutation = $team->relationLoaded('mutations')
                                                 ? $team->mutations->firstWhere('status', 'pending')
                                                 : null;
@@ -971,7 +975,7 @@
                                                 : (float) ($registration->event?->registration_fee ?: 0);
                                         @endphp
 
-                                        @if(! $team->is_active)
+                                        @if(! $isTeamActive)
                                             <div class="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-[11px] text-rose-800 flex items-center gap-2">
                                                 <i class="fa-solid fa-ban text-rose-600"></i>
                                                 <div>
@@ -1001,8 +1005,12 @@
                                                 </strong>
                                             </span>
 
-                                            @if($team->is_active && $registration->status !== 'rejected' && ! $registration->is_checked_in)
-                                                @if($pendingMutation)
+                                            @if($isTeamActive && $registration->status !== 'rejected')
+                                                @if($registration->is_checked_in)
+                                                    <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600 border border-slate-200 font-bold text-[10px]">
+                                                        <i class="fa-solid fa-lock"></i> Sudah Check-In (Hubungi Panitia)
+                                                    </span>
+                                                @elseif($pendingMutation)
                                                     <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 border border-blue-200 font-bold text-[10px]">
                                                         <i class="fa-solid fa-clock"></i>
                                                         Menunggu Verifikasi {{ $pendingMutation->type_label }}

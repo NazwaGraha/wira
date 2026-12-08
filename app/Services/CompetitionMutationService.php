@@ -80,7 +80,7 @@ class CompetitionMutationService
     {
         $team->loadMissing(['registration', 'scores', 'mutations']);
 
-        if (! $team->is_active) {
+        if ($team->is_active === false) {
             throw ValidationException::withMessages([
                 'team_id' => 'Regu ini sudah dibatalkan sebelumnya.',
             ]);
@@ -243,7 +243,7 @@ class CompetitionMutationService
             $team = $mutation->team;
             $registration = $mutation->registration;
 
-            if (! $team || ! $team->is_active) {
+            if (! $team || $team->is_active === false) {
                 throw ValidationException::withMessages([
                     'mutation' => 'Regu sudah tidak aktif atau telah dibatalkan.',
                 ]);
