@@ -100,15 +100,61 @@
                 <h3 class="font-extrabold text-sm text-slate-800 uppercase tracking-wider mb-4">Cabang Mata Lomba Terdaftar ({{ $registration->teams->count() }})</h3>
                 <div class="space-y-3">
                     @foreach($registration->teams as $team)
-                        <div class="p-4 bg-slate-50 border border-slate-200 rounded-xl space-y-3">
-                            <div class="flex items-center justify-between">
+                        @php
+                            $oldWaveTeam = (int) ($registration->registration_wave ?: 1);
+                            $teamFeeVal = $team->category
+                                ? (float) $team->category->getFeeForWave($oldWaveTeam)
+                                : (float) ($registration->event->registration_fee ?: 150000);
+                        @endphp
+                        <div class="p-4 {{ ! $team->is_active ? 'bg-rose-50/40 border-rose-200 opacity-80' : 'bg-slate-50 border-slate-200' }} border rounded-xl space-y-3">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
                                 <div>
-                                    <div class="font-black text-slate-900 text-sm">{{ $team->category->name }} ({{ $team->category->gender_category }})</div>
-                                    <div class="text-xs text-slate-500 mt-0.5">Nama Regu: <strong>{{ $team->team_name }}</strong></div>
+                                    <div class="flex items-center gap-2 flex-wrap">
+                                        <span class="font-black text-slate-900 text-sm {{ ! $team->is_active ? 'line-through text-slate-500' : '' }}">{{ $team->category->name }} ({{ $team->category->gender_category }})</span>
+                                        @if(! $team->is_active)
+                                            <span class="px-2 py-0.5 rounded-full text-[10px] font-black uppercase bg-rose-100 text-rose-700 border border-rose-200">Dibatalkan</span>
+                                        @elseif($team->needs_member_reinput)
+                                            <span class="px-2 py-0.5 rounded-full text-[10px] font-black uppercase bg-amber-100 text-amber-800 border border-amber-200">Perlu Input Ulang Peserta</span>
+                                        @endif
+                                    </div>
+                                    <div class="text-xs text-slate-500 mt-0.5">
+                                        Nama Regu: <strong>{{ $team->team_name }}</strong>
+                                        @if($team->order_number)
+                                            &bull; No. Urut: <strong class="font-mono text-slate-700">{{ $team->order_number }}</strong>
+                                        @endif
+                                    </div>
                                 </div>
-                                <span class="bg-white border border-slate-200 text-slate-700 font-mono text-xs font-bold px-3 py-1 rounded-lg">
-                                    Rp {{ number_format($team->category ? $team->category->getFeeForWave($registration->registration_wave ?: 1) : floatval($registration->event->registration_fee ?: 150000), 0, ',', '.') }}
-                                </span>
+                                <div class="flex items-center gap-2">
+                                    <span class="bg-white border border-slate-200 text-slate-700 font-mono text-xs font-bold px-3 py-1 rounded-lg">
+                                        Rp {{ number_format($teamFeeVal, 0, ',', '.') }}
+                                    </span>
+                                    @if($team->is_active)
+                                        <button type="button"
+                                                onclick="openAdminMutationModal({{ Js::from([
+                                                    'team_id' => $team->id,
+                                                    'team_name' => $team->team_name,
+                                                    'from_category_id' => $team->competition_category_id,
+                                                    'from_category_name' => $team->category->name . ' (' . $team->category->gender_category . ')',
+                                                    'old_fee' => $teamFeeVal,
+                                                    'default_type' => 'switch',
+                                                ]) }})"
+                                                class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 font-bold text-[11px] transition">
+                                            <i class="fa-solid fa-right-left"></i> Pindah
+                                        </button>
+                                        <button type="button"
+                                                onclick="openAdminMutationModal({{ Js::from([
+                                                    'team_id' => $team->id,
+                                                    'team_name' => $team->team_name,
+                                                    'from_category_id' => $team->competition_category_id,
+                                                    'from_category_name' => $team->category->name . ' (' . $team->category->gender_category . ')',
+                                                    'old_fee' => $teamFeeVal,
+                                                    'default_type' => 'cancel',
+                                                ]) }})"
+                                                class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold text-[11px] transition">
+                                            <i class="fa-solid fa-ban"></i> Batal
+                                        </button>
+                                    @endif
+                                </div>
                             </div>
 
                             @php
@@ -416,6 +462,144 @@
             const selectedWave = document.querySelector('input[name="registration_wave"]:checked');
             const waveVal = selectedWave ? parseInt(selectedWave.value) : 1;
             input.value = (waveVal === 1) ? wave1AutoAmount : wave2AutoAmount;
+        }
+    }
+</script>
+
+<!-- Modal Admin: Proses Langsung Pindah Cabang / Batalkan Regu -->
+<div id="modalAdminMutation" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs overflow-y-auto">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-lg w-full overflow-hidden my-6">
+        <div class="px-6 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+            <div>
+                <h3 class="font-extrabold text-base text-slate-900">Proses Pindah Cabang / Batalkan Regu</h3>
+                <p class="text-[11px] text-slate-500 mt-0.5">Tarif cabang tujuan mengikuti Gelombang {{ $mutationTargetWave ?? 2 }}.</p>
+            </div>
+            <button type="button" onclick="closeAdminMutationModal()" class="w-8 h-8 rounded-lg hover:bg-slate-200 text-slate-500 flex items-center justify-center transition">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+        <form action="{{ route('admin.competition-mutations.store') }}" method="POST" enctype="multipart/form-data" class="p-6 space-y-4 text-xs">
+            @csrf
+            <input type="hidden" name="team_id" id="adm_mut_team_id">
+
+            <div class="grid grid-cols-2 gap-2">
+                <label class="flex items-center justify-center gap-1.5 p-2.5 rounded-xl border border-slate-200 cursor-pointer has-checked:border-blue-600 has-checked:bg-blue-50 font-bold">
+                    <input type="radio" name="mutation_type" value="switch" id="adm_radio_switch" onchange="toggleAdminMutType('switch')" class="sr-only">
+                    <i class="fa-solid fa-right-left text-blue-600"></i> Pindah Cabang
+                </label>
+                <label class="flex items-center justify-center gap-1.5 p-2.5 rounded-xl border border-slate-200 cursor-pointer has-checked:border-rose-600 has-checked:bg-rose-50 font-bold">
+                    <input type="radio" name="mutation_type" value="cancel" id="adm_radio_cancel" onchange="toggleAdminMutType('cancel')" class="sr-only">
+                    <i class="fa-solid fa-ban text-rose-600"></i> Batalkan Regu
+                </label>
+            </div>
+
+            <div class="p-3 bg-slate-50 border border-slate-200 rounded-xl">
+                <div class="text-[10px] font-bold uppercase text-slate-400">Regu &amp; Cabang Asal</div>
+                <div class="font-extrabold text-slate-900 mt-0.5" id="adm_mut_from_label"></div>
+            </div>
+
+            <div id="adm_mut_target_wrap">
+                <label class="block font-bold text-slate-700 mb-1">Cabang Lomba Tujuan (Gel. {{ $mutationTargetWave ?? 2 }})</label>
+                <select name="to_category_id" id="adm_mut_to_category" onchange="recalcAdminMut()" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2.5 font-bold text-slate-800">
+                    <option value="">-- Pilih Cabang Tujuan --</option>
+                    @foreach(($mutationCategories ?? collect()) as $mc)
+                        <option value="{{ $mc['id'] }}" data-fee="{{ $mc['fee'] }}" {{ $mc['is_full'] ? 'disabled' : '' }}>
+                            {{ $mc['name'] }} ({{ $mc['gender_category'] }}) — Rp {{ number_format($mc['fee'], 0, ',', '.') }} ({{ $mc['is_full'] ? 'PENUH' : 'Sisa '.$mc['remaining_quota'] }})
+                        </option>
+                    @endforeach
+                </select>
+            </div>
+
+            <div id="adm_mut_diff_box" class="p-3 rounded-xl bg-amber-50 border border-amber-200 font-bold text-slate-800">
+                Selisih Biaya: <span id="adm_mut_diff_text" class="font-mono text-pmr-primary">Rp 0</span>
+            </div>
+
+            <div id="adm_mut_refund_wrap" class="hidden p-3 rounded-xl bg-rose-50/70 border border-rose-200 space-y-2.5">
+                <div class="font-extrabold text-rose-900">Kebijakan Dana Lebih Bayar / Batal:</div>
+                <div class="grid grid-cols-2 gap-2">
+                    <label class="flex items-center gap-2 p-2 bg-white border border-rose-200 rounded-lg cursor-pointer">
+                        <input type="radio" name="refund_policy" value="refund" checked>
+                        <span class="font-bold">Catat Refund</span>
+                    </label>
+                    <label class="flex items-center gap-2 p-2 bg-white border border-slate-200 rounded-lg cursor-pointer">
+                        <input type="radio" name="refund_policy" value="non_refundable">
+                        <span class="font-bold">Hangus (Non-Refundable)</span>
+                    </label>
+                </div>
+                <input type="text" name="refund_bank_info" placeholder="Rekening tujuan refund (opsional)" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2">
+                <label class="inline-flex items-center gap-2 cursor-pointer font-bold text-slate-700">
+                    <input type="checkbox" name="mark_refunded" value="1" class="rounded text-emerald-600">
+                    <span>Tandai refund sudah ditransfer sekarang</span>
+                </label>
+            </div>
+
+            <div>
+                <label class="block font-bold text-slate-700 mb-1">Alasan <span class="text-rose-500">*</span></label>
+                <textarea name="reason" rows="2" required placeholder="Alasan pindah cabang / pembatalan..." class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2"></textarea>
+            </div>
+
+            <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+                <button type="button" onclick="closeAdminMutationModal()" class="px-4 py-2 rounded-xl font-bold text-slate-600 hover:bg-slate-100">Batal</button>
+                <button type="submit" class="px-5 py-2 rounded-xl font-black bg-pmr-primary hover:bg-pmr-dark text-white shadow-sm">Simpan &amp; Eksekusi</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+    let admMutOldFee = 0;
+    function openAdminMutationModal(data) {
+        admMutOldFee = parseFloat(data.old_fee || 0);
+        document.getElementById('adm_mut_team_id').value = data.team_id;
+        document.getElementById('adm_mut_from_label').textContent = data.team_name + ' — ' + data.from_category_name + ' (Rp ' + Math.round(admMutOldFee).toLocaleString('id-ID') + ')';
+        const sel = document.getElementById('adm_mut_to_category');
+        sel.value = '';
+        Array.from(sel.options).forEach(o => { if (o.value) o.hidden = parseInt(o.value) === parseInt(data.from_category_id); });
+        if (data.default_type === 'cancel') {
+            document.getElementById('adm_radio_cancel').checked = true;
+            toggleAdminMutType('cancel');
+        } else {
+            document.getElementById('adm_radio_switch').checked = true;
+            toggleAdminMutType('switch');
+        }
+        const m = document.getElementById('modalAdminMutation');
+        m.classList.remove('hidden');
+        m.classList.add('flex');
+    }
+    function closeAdminMutationModal() {
+        const m = document.getElementById('modalAdminMutation');
+        m.classList.add('hidden');
+        m.classList.remove('flex');
+    }
+    function toggleAdminMutType(type) {
+        const wrap = document.getElementById('adm_mut_target_wrap');
+        const sel = document.getElementById('adm_mut_to_category');
+        if (type === 'switch') { wrap.classList.remove('hidden'); sel.required = true; }
+        else { wrap.classList.add('hidden'); sel.required = false; sel.value = ''; }
+        recalcAdminMut();
+    }
+    function recalcAdminMut() {
+        const isCancel = document.getElementById('adm_radio_cancel').checked;
+        const sel = document.getElementById('adm_mut_to_category');
+        const opt = sel.options[sel.selectedIndex];
+        const newFee = (!isCancel && opt && opt.value) ? parseFloat(opt.getAttribute('data-fee') || 0) : 0;
+        const diff = isCancel ? -admMutOldFee : (newFee - admMutOldFee);
+        const diffText = document.getElementById('adm_mut_diff_text');
+        const refundWrap = document.getElementById('adm_mut_refund_wrap');
+        if (!isCancel && !sel.value) {
+            diffText.textContent = 'Pilih cabang tujuan';
+            refundWrap.classList.add('hidden');
+            return;
+        }
+        if (diff > 0) {
+            diffText.textContent = 'Kurang Bayar +Rp ' + Math.round(diff).toLocaleString('id-ID');
+            refundWrap.classList.add('hidden');
+        } else if (diff < 0) {
+            diffText.textContent = (isCancel ? 'Batal Ikut Rp ' : 'Lebih Bayar Rp ') + Math.round(Math.abs(diff)).toLocaleString('id-ID');
+            refundWrap.classList.remove('hidden');
+        } else {
+            diffText.textContent = 'Rp 0 (Impas)';
+            refundWrap.classList.add('hidden');
         }
     }
 </script>

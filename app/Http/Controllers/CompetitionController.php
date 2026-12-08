@@ -10,10 +10,12 @@ use App\Models\CompetitionParticipantTeam;
 use App\Models\CompetitionRegistration;
 use App\Models\CompetitionScore;
 use App\Models\CompetitionSponsor;
+use App\Models\CompetitionTeamMutation;
 use App\Models\Gallery;
 use App\Models\ParkingFareSetting;
 use App\Models\ParkingLocation;
 use App\Models\ParkingTicket;
+use App\Services\CompetitionMutationService;
 use App\Services\CompetitionSpreadsheetService;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\Request;
@@ -30,7 +32,9 @@ class CompetitionController extends Controller
         $categoryLoader = function ($q) {
             $q->where('is_active', true)
                 ->withCount(['teams as registered_teams_count' => function ($sub) {
-                    $sub->whereHas('registration', function ($reg) {
+                    $sub->where(function ($active) {
+                        $active->where('is_active', true)->orWhereNull('is_active');
+                    })->whereHas('registration', function ($reg) {
                         $reg->where('status', '!=', 'rejected');
                     });
                 }])
@@ -71,7 +75,9 @@ class CompetitionController extends Controller
         $categoriesByLevel = $activeTarget ? $activeTarget->categories()
             ->where('is_active', true)
             ->withCount(['teams as registered_teams_count' => function ($sub) {
-                $sub->whereHas('registration', function ($reg) {
+                $sub->where(function ($active) {
+                    $active->where('is_active', true)->orWhereNull('is_active');
+                })->whereHas('registration', function ($reg) {
                     $reg->where('status', '!=', 'rejected');
                 });
             }])
@@ -841,16 +847,97 @@ class CompetitionController extends Controller
         }
 
         $registration = null;
+        $mutationCategories = collect();
+        $mutationTargetWave = 2;
+        $mutationBankInfo = [];
 
         if ($code) {
+            $withRelations = ['event', 'teams.category', 'parkingTickets.parkingLocation'];
+            if (Schema::hasTable('competition_team_mutations')) {
+                $withRelations[] = 'mutations.fromCategory';
+                $withRelations[] = 'mutations.toCategory';
+                $withRelations[] = 'teams.mutations';
+            }
+
             $registration = CompetitionRegistration::where('registration_code', $code)
-                ->with(['event', 'teams.category', 'parkingTickets.parkingLocation'])
+                ->with($withRelations)
                 ->first();
+
+            if ($registration && $registration->event) {
+                $mutationService = app(CompetitionMutationService::class);
+                $mutationTargetWave = $mutationService->resolveTargetWave($registration->event);
+                $mutationBankInfo = $registration->event->getBankAccountForLevel($registration->level);
+
+                $mutationCategories = $registration->event->categories()
+                    ->where('is_active', true)
+                    ->where('level', $registration->level)
+                    ->orderBy('order_position')
+                    ->get()
+                    ->map(function (CompetitionCategory $cat) use ($mutationTargetWave) {
+                        $remaining = $cat->getRemainingQuota();
+
+                        return [
+                            'id' => $cat->id,
+                            'name' => $cat->name,
+                            'gender_category' => $cat->gender_category,
+                            'fee' => (float) $cat->getFeeForWave($mutationTargetWave),
+                            'required_members' => $cat->getRequiredTeamMembers(),
+                            'remaining_quota' => $remaining,
+                            'is_full' => $cat->is_quota_enforced && $cat->isQuotaFull(),
+                        ];
+                    })
+                    ->values();
+            }
         }
 
         $fareSetting = ParkingFareSetting::current();
 
-        return view('pages.lomba.status', compact('registration', 'code', 'fareSetting'));
+        return view('pages.lomba.status', compact(
+            'registration',
+            'code',
+            'fareSetting',
+            'mutationCategories',
+            'mutationTargetWave',
+            'mutationBankInfo'
+        ));
+    }
+
+    /**
+     * Pengajuan pindah cabang lomba atau pembatalan regu oleh peserta dari Halaman Cek Status.
+     */
+    public function submitTeamMutation(Request $request, CompetitionMutationService $mutationService)
+    {
+        $validated = $request->validate([
+            'registration_code' => 'required|string|max:50',
+            'team_id' => 'required|integer|exists:competition_participant_teams,id',
+            'mutation_type' => 'required|in:switch,cancel',
+            'to_category_id' => 'required_if:mutation_type,switch|nullable|integer|exists:competition_categories,id',
+            'reason' => 'required|string|max:1000',
+            'refund_bank_info' => 'nullable|string|max:500',
+            'payment_proof' => 'nullable|file|mimes:jpeg,png,jpg,pdf|max:5120',
+        ]);
+
+        $registration = CompetitionRegistration::where('registration_code', trim($validated['registration_code']))->firstOrFail();
+
+        $team = CompetitionParticipantTeam::where('id', $validated['team_id'])
+            ->where('competition_registration_id', $registration->id)
+            ->firstOrFail();
+
+        $mutation = $mutationService->createMutationRequest($team, [
+            'mutation_type' => $validated['mutation_type'],
+            'to_category_id' => $validated['to_category_id'] ?? null,
+            'reason' => $validated['reason'],
+            'refund_bank_info' => $validated['refund_bank_info'] ?? null,
+            'payment_proof' => $request->file('payment_proof'),
+            'requested_by' => 'participant',
+        ], false);
+
+        $actionLabel = $mutation->mutation_type === CompetitionTeamMutation::TYPE_SWITCH
+            ? 'Pengajuan pindah mata lomba'
+            : 'Pengajuan pembatalan cabang lomba';
+
+        return redirect()->route('lomba.status', ['code' => $registration->registration_code])
+            ->with('success', "{$actionLabel} untuk regu {$team->team_name} berhasil dikirim dan sedang menunggu verifikasi panitia.");
     }
 
     /**
@@ -1439,6 +1526,9 @@ class CompetitionController extends Controller
             }
 
             $team->members_list = $members;
+            if (! empty($members) && Schema::hasColumn('competition_participant_teams', 'needs_member_reinput')) {
+                $team->needs_member_reinput = false;
+            }
             $team->save();
             $updatedTeams++;
             $totalMembers += count($members);

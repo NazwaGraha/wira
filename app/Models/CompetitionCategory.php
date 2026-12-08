@@ -257,6 +257,9 @@ class CompetitionCategory extends Model
         }
 
         return $this->teams()
+            ->where(function ($q) {
+                $q->where('is_active', true)->orWhereNull('is_active');
+            })
             ->whereHas('registration', fn ($q) => $q->where('status', '!=', 'rejected'))
             ->count();
     }

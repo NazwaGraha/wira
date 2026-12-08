@@ -960,12 +960,86 @@
                                             @endif
                                         </div>
 
-                                        <!-- Footer card: Scoring Type -->
-                                        <div class="flex items-center justify-between text-[10px] text-slate-500 pt-1 border-t border-slate-100">
-                                            <span>Format Uji:</span>
-                                            <span class="font-bold text-slate-700">
-                                                {{ $team->category->scoring_type == 'standard_time' ? 'Uji Ketangkasan / Kecepatan Waktu' : 'Uji Penilaian Teknis Rubrik' }}
+                                        <!-- Footer card: Scoring Type & Mutation Actions -->
+                                        @php
+                                            $pendingMutation = $team->relationLoaded('mutations')
+                                                ? $team->mutations->firstWhere('status', 'pending')
+                                                : null;
+                                            $oldWaveForTeam = (int) ($registration->registration_wave ?: 1);
+                                            $teamCurrentFee = $team->category
+                                                ? (float) $team->category->getFeeForWave($oldWaveForTeam)
+                                                : (float) ($registration->event?->registration_fee ?: 0);
+                                        @endphp
+
+                                        @if(! $team->is_active)
+                                            <div class="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-[11px] text-rose-800 flex items-center gap-2">
+                                                <i class="fa-solid fa-ban text-rose-600"></i>
+                                                <div>
+                                                    <strong>Regu Dibatalkan</strong>
+                                                    @if($team->cancellation_reason)
+                                                        &mdash; {{ $team->cancellation_reason }}
+                                                    @endif
+                                                </div>
+                                            </div>
+                                        @elseif($team->needs_member_reinput)
+                                            <div class="p-2.5 rounded-xl bg-amber-50 border border-amber-300 text-[11px] text-amber-900 flex items-center justify-between gap-2">
+                                                <span class="font-bold flex items-center gap-1.5">
+                                                    <i class="fa-solid fa-triangle-exclamation text-amber-600"></i>
+                                                    Wajib Input Ulang {{ $team->category?->getRequiredTeamMembers() ?? 2 }} Anggota Peserta!
+                                                </span>
+                                                <a href="#form-web-participants" class="px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-600 text-white font-bold text-[10px] shrink-0 transition">
+                                                    Isi Peserta
+                                                </a>
+                                            </div>
+                                        @endif
+
+                                        <div class="flex flex-wrap items-center justify-between gap-2 text-[10px] text-slate-500 pt-2 border-t border-slate-100">
+                                            <span>
+                                                Format Uji:
+                                                <strong class="text-slate-700">
+                                                    {{ $team->category->scoring_type == 'standard_time' ? 'Ketangkasan / Waktu' : 'Penilaian Rubrik' }}
+                                                </strong>
                                             </span>
+
+                                            @if($team->is_active && $registration->status !== 'rejected' && ! $registration->is_checked_in)
+                                                @if($pendingMutation)
+                                                    <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 border border-blue-200 font-bold text-[10px]">
+                                                        <i class="fa-solid fa-clock"></i>
+                                                        Menunggu Verifikasi {{ $pendingMutation->type_label }}
+                                                    </span>
+                                                @else
+                                                    <div class="flex items-center gap-1.5">
+                                                        <button type="button"
+                                                                onclick="openMutationModal({{ Js::from([
+                                                                    'team_id' => $team->id,
+                                                                    'team_name' => $team->team_name,
+                                                                    'from_category_id' => $team->competition_category_id,
+                                                                    'from_category_name' => $team->category->name . ($team->category->gender_category && $team->category->gender_category !== 'Umum' ? ' (' . $team->category->gender_category . ')' : ''),
+                                                                    'from_required_members' => $team->category->getRequiredTeamMembers(),
+                                                                    'old_fee' => $teamCurrentFee,
+                                                                    'old_wave' => $oldWaveForTeam,
+                                                                    'default_type' => 'switch',
+                                                                ]) }})"
+                                                                class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 font-bold text-[10px] transition">
+                                                            <i class="fa-solid fa-right-left"></i> Pindah Lomba
+                                                        </button>
+                                                        <button type="button"
+                                                                onclick="openMutationModal({{ Js::from([
+                                                                    'team_id' => $team->id,
+                                                                    'team_name' => $team->team_name,
+                                                                    'from_category_id' => $team->competition_category_id,
+                                                                    'from_category_name' => $team->category->name . ($team->category->gender_category && $team->category->gender_category !== 'Umum' ? ' (' . $team->category->gender_category . ')' : ''),
+                                                                    'from_required_members' => $team->category->getRequiredTeamMembers(),
+                                                                    'old_fee' => $teamCurrentFee,
+                                                                    'old_wave' => $oldWaveForTeam,
+                                                                    'default_type' => 'cancel',
+                                                                ]) }})"
+                                                                class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold text-[10px] transition">
+                                                            <i class="fa-solid fa-xmark"></i> Batal
+                                                        </button>
+                                                    </div>
+                                                @endif
+                                            @endif
                                         </div>
                                     </div>
                                 @empty
@@ -975,7 +1049,283 @@
                                     </div>
                                 @endforelse
                             </div>
+
+                            @if($registration->relationLoaded('mutations') && $registration->mutations->isNotEmpty())
+                                <div class="mt-6 pt-5 border-t border-slate-200 space-y-3">
+                                    <h4 class="font-extrabold text-xs uppercase tracking-wider text-slate-700 flex items-center gap-2">
+                                        <i class="fa-solid fa-clock-rotate-left text-blue-600"></i>
+                                        Riwayat Pengajuan Pindah / Pembatalan Cabang Lomba ({{ $registration->mutations->count() }})
+                                    </h4>
+                                    <div class="space-y-2.5">
+                                        @foreach($registration->mutations as $mut)
+                                            <div class="p-3.5 rounded-2xl border {{ $mut->status === 'approved' ? 'bg-emerald-50/40 border-emerald-200' : ($mut->status === 'rejected' ? 'bg-rose-50/40 border-rose-200' : 'bg-blue-50/40 border-blue-200') }} text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                                                <div class="space-y-0.5">
+                                                    <div class="flex items-center gap-2 flex-wrap">
+                                                        <span class="px-2 py-0.5 rounded-full text-[10px] font-black uppercase {{ $mut->mutation_type === 'switch' ? 'bg-blue-100 text-blue-800' : 'bg-rose-100 text-rose-800' }}">
+                                                            {{ $mut->type_label }}
+                                                        </span>
+                                                        <strong class="text-slate-900">
+                                                            {{ $mut->fromCategory?->name ?? '-' }}
+                                                            @if($mut->mutation_type === 'switch' && $mut->toCategory)
+                                                                <i class="fa-solid fa-arrow-right text-[10px] text-slate-400 mx-1"></i>
+                                                                {{ $mut->toCategory->name }}
+                                                            @endif
+                                                        </strong>
+                                                    </div>
+                                                    <div class="text-[11px] text-slate-600">
+                                                        @if((float) $mut->fee_difference > 0)
+                                                            Kekurangan Biaya: <strong class="text-rose-700 font-mono">+Rp {{ number_format($mut->fee_difference, 0, ',', '.') }}</strong>
+                                                        @elseif($mut->refund_policy === 'refund' && (float) $mut->refund_amount > 0)
+                                                            Refund: <strong class="text-emerald-700 font-mono">Rp {{ number_format($mut->refund_amount, 0, ',', '.') }}</strong>
+                                                            ({{ $mut->refund_status === 'completed' ? 'Sudah Ditransfer' : 'Menunggu Transfer Bendahara' }})
+                                                        @elseif($mut->refund_policy === 'non_refundable')
+                                                            Kebijakan Dana: <strong>Hangus / Non-Refundable</strong>
+                                                        @else
+                                                            Selisih Biaya: <strong class="font-mono">Rp 0</strong>
+                                                        @endif
+                                                        @if($mut->admin_notes)
+                                                            &bull; Catatan Panitia: <em>{{ $mut->admin_notes }}</em>
+                                                        @endif
+                                                    </div>
+                                                </div>
+                                                <span class="px-2.5 py-1 rounded-full text-[10px] font-black uppercase shrink-0 self-start sm:self-center {{ $mut->status === 'approved' ? 'bg-emerald-100 text-emerald-800' : ($mut->status === 'rejected' ? 'bg-rose-100 text-rose-800' : 'bg-amber-100 text-amber-800') }}">
+                                                    {{ $mut->status_label }}
+                                                </span>
+                                            </div>
+                                        @endforeach
+                                    </div>
+                                </div>
+                            @endif
                         </div>
+
+                        <!-- MODAL PENGAJUAN PINDAH / BATAL CABANG LOMBA -->
+                        <div id="participantMutationModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/70 backdrop-blur-xs overflow-y-auto">
+                            <div class="bg-white rounded-3xl shadow-2xl border border-slate-200 max-w-xl w-full overflow-hidden my-6">
+                                <div class="px-6 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-3">
+                                    <div>
+                                        <h3 class="font-black text-base text-slate-900">Pengajuan Pindah / Batal Mata Lomba</h3>
+                                        <p class="text-[11px] text-slate-500 mt-0.5">Tarif cabang tujuan mengikuti <strong>Gelombang {{ $mutationTargetWave ?? 2 }}</strong> (gelombang berjalan).</p>
+                                    </div>
+                                    <button type="button" onclick="closeMutationModal()" class="w-8 h-8 rounded-xl hover:bg-slate-200 text-slate-500 flex items-center justify-center transition">
+                                        <i class="fa-solid fa-xmark"></i>
+                                    </button>
+                                </div>
+
+                                <form action="{{ route('lomba.status.mutations.store') }}" method="POST" enctype="multipart/form-data" class="p-6 space-y-4">
+                                    @csrf
+                                    <input type="hidden" name="registration_code" value="{{ $registration->registration_code }}">
+                                    <input type="hidden" name="team_id" id="mut_team_id">
+                                    <input type="hidden" name="mutation_type" id="mut_type_input" value="switch">
+
+                                    <!-- Mode Switch Tabs -->
+                                    <div class="grid grid-cols-2 gap-2.5">
+                                        <button type="button" id="tabBtnSwitch" onclick="setMutationType('switch')" class="py-2.5 px-3 rounded-xl border-2 text-xs font-extrabold transition flex items-center justify-center gap-2 border-blue-600 bg-blue-50 text-blue-700">
+                                            <i class="fa-solid fa-right-left"></i> Pindah Mata Lomba
+                                        </button>
+                                        <button type="button" id="tabBtnCancel" onclick="setMutationType('cancel')" class="py-2.5 px-3 rounded-xl border-2 text-xs font-extrabold transition flex items-center justify-center gap-2 border-slate-200 bg-slate-50 text-slate-600">
+                                            <i class="fa-solid fa-ban"></i> Batal Ikut Lomba Ini
+                                        </button>
+                                    </div>
+
+                                    <!-- Cabang Asal -->
+                                    <div class="p-3.5 bg-slate-50 border border-slate-200 rounded-xl text-xs">
+                                        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Cabang Lomba Asal</div>
+                                        <div class="flex items-center justify-between gap-2 mt-1">
+                                            <strong id="mut_from_label" class="text-slate-900 text-sm"></strong>
+                                            <span id="mut_old_fee_label" class="font-mono font-bold text-slate-700"></span>
+                                        </div>
+                                    </div>
+
+                                    <!-- Cabang Tujuan (khusus mode switch) -->
+                                    <div id="mut_target_wrap">
+                                        <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Pilih Cabang Lomba Tujuan (PMR {{ $registration->level }}) <span class="text-rose-500">*</span></label>
+                                        <select name="to_category_id" id="mut_to_category" onchange="recalcMutationFee()" class="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs font-bold text-slate-800 focus:outline-none focus:border-blue-500">
+                                            <option value="">-- Pilih Cabang Lomba Tujuan --</option>
+                                            @foreach(($mutationCategories ?? collect()) as $mc)
+                                                <option value="{{ $mc['id'] }}"
+                                                        data-fee="{{ $mc['fee'] }}"
+                                                        data-members="{{ $mc['required_members'] }}"
+                                                        data-name="{{ $mc['name'] }}"
+                                                        {{ $mc['is_full'] ? 'disabled' : '' }}>
+                                                    {{ $mc['name'] }}{{ $mc['gender_category'] && $mc['gender_category'] !== 'Umum' ? ' ('.$mc['gender_category'].')' : '' }} — Rp {{ number_format($mc['fee'], 0, ',', '.') }} ({{ $mc['required_members'] }} Org • {{ $mc['is_full'] ? 'PENUH' : 'Sisa '.$mc['remaining_quota'].' Slot' }})
+                                                </option>
+                                            @endforeach
+                                        </select>
+                                    </div>
+
+                                    <!-- Ringkasan Kalkulasi Biaya -->
+                                    <div id="mut_fee_box" class="p-4 rounded-2xl bg-amber-50/80 border border-amber-300 text-xs space-y-1.5">
+                                        <div class="flex justify-between text-slate-600">
+                                            <span id="mut_calc_new_label">Tarif Cabang Baru (Gel. {{ $mutationTargetWave ?? 2 }}):</span>
+                                            <strong id="mut_calc_new_val" class="font-mono text-slate-900">Rp 0</strong>
+                                        </div>
+                                        <div class="flex justify-between text-slate-600">
+                                            <span>Pembayaran Cabang Lama:</span>
+                                            <strong id="mut_calc_old_val" class="font-mono text-emerald-700">- Rp 0</strong>
+                                        </div>
+                                        <div class="pt-2 mt-1 border-t border-amber-300/80 flex items-center justify-between font-black text-sm">
+                                            <span id="mut_calc_diff_label" class="text-slate-900">SELISIH BIAYA:</span>
+                                            <span id="mut_calc_diff_val" class="font-mono text-pmr-primary">Rp 0</span>
+                                        </div>
+                                    </div>
+
+                                    <!-- Upload Bukti Transfer Kekurangan (tampil jika fee_difference > 0) -->
+                                    <div id="mut_payment_proof_wrap" class="hidden space-y-2 p-3.5 bg-red-50/60 border border-red-200 rounded-xl text-xs">
+                                        <div class="font-bold text-red-900">Upload Bukti Transfer Kekurangan Biaya <span class="text-rose-600">*</span></div>
+                                        @if(! empty($mutationBankInfo['bank_name']))
+                                            <div class="text-[11px] text-slate-700 bg-white px-3 py-2 rounded-lg border border-red-100">
+                                                Transfer ke: <strong>{{ $mutationBankInfo['bank_name'] }}</strong> &bull;
+                                                <span class="font-mono font-bold">{{ $mutationBankInfo['account_number'] ?? '-' }}</span>
+                                                a.n. <strong>{{ $mutationBankInfo['account_holder'] ?? 'Panitia SBB' }}</strong>
+                                            </div>
+                                        @endif
+                                        <input type="file" name="payment_proof" id="mut_payment_proof_input" accept=".jpg,.jpeg,.png,.pdf" class="w-full text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-pmr-primary file:text-white bg-white border border-slate-200 rounded-xl p-1.5">
+                                    </div>
+
+                                    <!-- Info Rekening Refund (tampil jika cancel atau lebih bayar) -->
+                                    <div id="mut_refund_bank_wrap" class="hidden space-y-1.5">
+                                        <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider">Rekening Tujuan Pengembalian / Refund (Opsional)</label>
+                                        <input type="text" name="refund_bank_info" placeholder="Contoh: Bank BJB 0123456789 a.n. Nama Pembina" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs font-semibold text-slate-800 focus:bg-white focus:outline-none focus:border-blue-500">
+                                        <p class="text-[11px] text-slate-500">Persetujuan &amp; status pengembalian dana (Refund / Non-Refundable) akan diproses oleh bendahara panitia.</p>
+                                    </div>
+
+                                    <!-- Alasan -->
+                                    <div>
+                                        <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Alasan Pengajuan <span class="text-rose-500">*</span></label>
+                                        <textarea name="reason" rows="2" required placeholder="Tuliskan alasan pindah cabang atau pembatalan regu..." class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-xs text-slate-800 focus:bg-white focus:outline-none focus:border-blue-500"></textarea>
+                                    </div>
+
+                                    <!-- Warning Reset Peserta -->
+                                    <div id="mut_reinput_warning" class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-900 leading-relaxed">
+                                        <i class="fa-solid fa-circle-info text-amber-600 mr-1"></i>
+                                        <strong>Penting:</strong> Setelah disetujui panitia, daftar nama anggota &amp; nomor urut regu lama akan otomatis di-reset dan Anda wajib menginput ulang anggota peserta sesuai cabang lomba baru.
+                                    </div>
+
+                                    <div class="flex items-center justify-end gap-2.5 pt-2 border-t border-slate-100">
+                                        <button type="button" onclick="closeMutationModal()" class="px-4 py-2.5 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 transition">Batal</button>
+                                        <button type="submit" class="px-5 py-2.5 rounded-xl text-xs font-black bg-pmr-primary hover:bg-pmr-dark text-white shadow-md transition flex items-center gap-2">
+                                            <i class="fa-solid fa-paper-plane"></i>
+                                            <span>Kirim Pengajuan ke Panitia</span>
+                                        </button>
+                                    </div>
+                                </form>
+                            </div>
+                        </div>
+
+                        <script>
+                            let currentMutData = null;
+
+                            function formatRupiahMut(val) {
+                                return 'Rp ' + Math.round(Math.abs(val)).toLocaleString('id-ID');
+                            }
+
+                            function openMutationModal(data) {
+                                currentMutData = data;
+                                document.getElementById('mut_team_id').value = data.team_id;
+                                document.getElementById('mut_from_label').textContent = data.from_category_name + ' (' + data.from_required_members + ' Org/Regu)';
+                                document.getElementById('mut_old_fee_label').textContent = formatRupiahMut(data.old_fee) + ' (Gel. ' + data.old_wave + ')';
+
+                                const select = document.getElementById('mut_to_category');
+                                if (select) {
+                                    select.value = '';
+                                    Array.from(select.options).forEach(opt => {
+                                        if (!opt.value) return;
+                                        const isSame = parseInt(opt.value) === parseInt(data.from_category_id);
+                                        opt.hidden = isSame;
+                                    });
+                                }
+
+                                setMutationType(data.default_type || 'switch');
+                                const modal = document.getElementById('participantMutationModal');
+                                modal.classList.remove('hidden');
+                                modal.classList.add('flex');
+                            }
+
+                            function closeMutationModal() {
+                                const modal = document.getElementById('participantMutationModal');
+                                modal.classList.add('hidden');
+                                modal.classList.remove('flex');
+                            }
+
+                            function setMutationType(type) {
+                                document.getElementById('mut_type_input').value = type;
+                                const btnSwitch = document.getElementById('tabBtnSwitch');
+                                const btnCancel = document.getElementById('tabBtnCancel');
+                                const targetWrap = document.getElementById('mut_target_wrap');
+                                const targetSelect = document.getElementById('mut_to_category');
+                                const reinputWarn = document.getElementById('mut_reinput_warning');
+
+                                if (type === 'switch') {
+                                    btnSwitch.className = 'py-2.5 px-3 rounded-xl border-2 text-xs font-extrabold transition flex items-center justify-center gap-2 border-blue-600 bg-blue-50 text-blue-700';
+                                    btnCancel.className = 'py-2.5 px-3 rounded-xl border-2 text-xs font-extrabold transition flex items-center justify-center gap-2 border-slate-200 bg-slate-50 text-slate-600';
+                                    targetWrap.classList.remove('hidden');
+                                    targetSelect.required = true;
+                                    reinputWarn.classList.remove('hidden');
+                                } else {
+                                    btnCancel.className = 'py-2.5 px-3 rounded-xl border-2 text-xs font-extrabold transition flex items-center justify-center gap-2 border-rose-600 bg-rose-50 text-rose-700';
+                                    btnSwitch.className = 'py-2.5 px-3 rounded-xl border-2 text-xs font-extrabold transition flex items-center justify-center gap-2 border-slate-200 bg-slate-50 text-slate-600';
+                                    targetWrap.classList.add('hidden');
+                                    targetSelect.required = false;
+                                    targetSelect.value = '';
+                                    reinputWarn.classList.add('hidden');
+                                }
+
+                                recalcMutationFee();
+                            }
+
+                            function recalcMutationFee() {
+                                if (!currentMutData) return;
+                                const type = document.getElementById('mut_type_input').value;
+                                const oldFee = parseFloat(currentMutData.old_fee || 0);
+                                let newFee = 0;
+
+                                if (type === 'switch') {
+                                    const select = document.getElementById('mut_to_category');
+                                    const opt = select.options[select.selectedIndex];
+                                    newFee = opt && opt.value ? parseFloat(opt.getAttribute('data-fee') || 0) : 0;
+                                }
+
+                                const diff = type === 'cancel' ? -oldFee : (newFee - oldFee);
+
+                                document.getElementById('mut_calc_new_val').textContent = type === 'cancel' ? 'Rp 0 (Dibatalkan)' : formatRupiahMut(newFee);
+                                document.getElementById('mut_calc_old_val').textContent = '- ' + formatRupiahMut(oldFee);
+
+                                const diffLabel = document.getElementById('mut_calc_diff_label');
+                                const diffVal = document.getElementById('mut_calc_diff_val');
+                                const proofWrap = document.getElementById('mut_payment_proof_wrap');
+                                const proofInput = document.getElementById('mut_payment_proof_input');
+                                const refundWrap = document.getElementById('mut_refund_bank_wrap');
+
+                                if (type === 'switch' && !document.getElementById('mut_to_category').value) {
+                                    diffLabel.textContent = 'SELISIH BIAYA:';
+                                    diffVal.textContent = 'Pilih cabang tujuan';
+                                    proofWrap.classList.add('hidden');
+                                    proofInput.required = false;
+                                    refundWrap.classList.add('hidden');
+                                    return;
+                                }
+
+                                if (diff > 0) {
+                                    diffLabel.textContent = 'KEKURANGAN BIAYA (TRANSFER):';
+                                    diffVal.textContent = '+ ' + formatRupiahMut(diff);
+                                    proofWrap.classList.remove('hidden');
+                                    proofInput.required = true;
+                                    refundWrap.classList.add('hidden');
+                                } else if (diff < 0) {
+                                    diffLabel.textContent = type === 'cancel' ? 'NOMINAL DIBATALKAN (OPSI REFUND):' : 'LEBIH BAYAR (OPSI REFUND):';
+                                    diffVal.textContent = formatRupiahMut(diff);
+                                    proofWrap.classList.add('hidden');
+                                    proofInput.required = false;
+                                    refundWrap.classList.remove('hidden');
+                                } else {
+                                    diffLabel.textContent = 'SELISIH BIAYA (IMPAS):';
+                                    diffVal.textContent = 'Rp 0';
+                                    proofWrap.classList.add('hidden');
+                                    proofInput.required = false;
+                                    refundWrap.classList.add('hidden');
+                                }
+                            }
+                        </script>
 
                         <!-- TAB 2: TIKET PARKIR & ALOKASI KANTONG -->
                         @if($isVerified)

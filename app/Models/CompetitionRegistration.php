@@ -115,6 +115,18 @@ class CompetitionRegistration extends Model
         return $this->hasMany(CompetitionParticipantTeam::class);
     }
 
+    public function activeTeams(): HasMany
+    {
+        return $this->hasMany(CompetitionParticipantTeam::class)->where(function ($q) {
+            $q->where('is_active', true)->orWhereNull('is_active');
+        });
+    }
+
+    public function mutations(): HasMany
+    {
+        return $this->hasMany(CompetitionTeamMutation::class)->latest();
+    }
+
     public function parkingTickets(): HasMany
     {
         return $this->hasMany(ParkingTicket::class, 'competition_registration_id');

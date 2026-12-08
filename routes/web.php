@@ -21,6 +21,7 @@ use App\Http\Controllers\Admin\CompetitionInfoMenuController;
 use App\Http\Controllers\Admin\CompetitionJuryController;
 use App\Http\Controllers\Admin\CompetitionLeaderboardController;
 use App\Http\Controllers\Admin\CompetitionMascotController;
+use App\Http\Controllers\Admin\CompetitionMutationController;
 use App\Http\Controllers\Admin\CompetitionParticipantController;
 use App\Http\Controllers\Admin\CompetitionQuotaController;
 use App\Http\Controllers\Admin\CompetitionRegistrationController;
@@ -313,6 +314,13 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::post('/competition-registrations/{registration}/verify-followup', [CompetitionRegistrationController::class, 'verifyFollowup'])->name('competition-registrations.verify-followup');
         Route::post('/competition-registrations/{registration}/reject', [CompetitionRegistrationController::class, 'reject'])->name('competition-registrations.reject');
         Route::post('/competition-registrations/{registration}/resend-email', [CompetitionRegistrationController::class, 'resendEmail'])->name('competition-registrations.resend-email');
+
+        // Mutasi Cabang Lomba (Pindah Mata Lomba, Pembatalan Regu & Pencatatan Refund)
+        Route::get('/competition-mutations', [CompetitionMutationController::class, 'index'])->name('competition-mutations.index');
+        Route::post('/competition-mutations', [CompetitionMutationController::class, 'store'])->name('competition-mutations.store');
+        Route::post('/competition-mutations/{mutation}/approve', [CompetitionMutationController::class, 'approve'])->name('competition-mutations.approve');
+        Route::post('/competition-mutations/{mutation}/reject', [CompetitionMutationController::class, 'reject'])->name('competition-mutations.reject');
+        Route::post('/competition-mutations/{mutation}/complete-refund', [CompetitionMutationController::class, 'completeRefund'])->name('competition-mutations.complete-refund');
 
         // Daftar Ulang / Check-In Peserta Lomba (Hari-H)
         Route::get('/competition-checkin', [CompetitionCheckinController::class, 'index'])->name('competition-checkin.index');
@@ -773,6 +781,7 @@ Route::prefix('lomba')->name('lomba.')->group(function () {
     Route::get('/status/download-template/{code}', [CompetitionController::class, 'downloadVerifiedSchoolMassTemplate'])->name('status.download-template');
     Route::post('/status/upload-mass-participants', [CompetitionController::class, 'uploadMassParticipantsStatus'])->name('status.upload-mass-participants');
     Route::post('/status/save-web-participants', [CompetitionController::class, 'saveWebParticipantsStatus'])->name('status.save-web-participants');
+    Route::post('/status/mutations', [CompetitionController::class, 'submitTeamMutation'])->name('status.mutations.store');
     Route::post('/status/register-vehicles', [CompetitionController::class, 'registerVehicles'])->name('register-vehicles');
     Route::post('/status/delete-vehicle-ticket', [CompetitionController::class, 'deleteVehicleTicket'])->name('delete-vehicle-ticket');
     Route::get('/tiket-parkir/{token}', [ParkingOfficerController::class, 'publicTicket'])->name('parking-ticket');

@@ -42,11 +42,16 @@ class CompetitionParticipantTeam extends Model
         'members_list',
         'members_file',
         'is_active',
+        'cancelled_at',
+        'cancellation_reason',
+        'needs_member_reinput',
     ];
 
     protected $casts = [
         'members_list' => 'array',
         'is_active' => 'boolean',
+        'cancelled_at' => 'datetime',
+        'needs_member_reinput' => 'boolean',
     ];
 
     public function registration(): BelongsTo
@@ -67,6 +72,11 @@ class CompetitionParticipantTeam extends Model
     public function photos(): HasMany
     {
         return $this->hasMany(CompetitionScorePhoto::class, 'competition_participant_team_id');
+    }
+
+    public function mutations(): HasMany
+    {
+        return $this->hasMany(CompetitionTeamMutation::class, 'competition_participant_team_id')->latest();
     }
 
     /**

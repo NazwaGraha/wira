@@ -4,8 +4,10 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Mail\RegistrationVerifiedMail;
+use App\Models\CompetitionCategory;
 use App\Models\CompetitionEvent;
 use App\Models\CompetitionRegistration;
+use App\Services\CompetitionMutationService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -133,9 +135,36 @@ class CompetitionRegistrationController extends Controller
 
     public function show($id)
     {
-        $registration = CompetitionRegistration::with(['event', 'teams.category'])->findOrFail($id);
+        $withRelations = ['event', 'teams.category'];
+        if (Schema::hasTable('competition_team_mutations')) {
+            $withRelations[] = 'mutations.fromCategory';
+            $withRelations[] = 'mutations.toCategory';
+        }
 
-        return view('admin.competition.registrations.show', compact('registration'));
+        $registration = CompetitionRegistration::with($withRelations)->findOrFail($id);
+
+        $mutationService = app(CompetitionMutationService::class);
+        $mutationTargetWave = $registration->event ? $mutationService->resolveTargetWave($registration->event) : 2;
+
+        $mutationCategories = $registration->event
+            ? $registration->event->categories()
+                ->where('is_active', true)
+                ->where('level', $registration->level)
+                ->orderBy('order_position')
+                ->get()
+                ->map(fn (CompetitionCategory $cat) => [
+                    'id' => $cat->id,
+                    'name' => $cat->name,
+                    'gender_category' => $cat->gender_category,
+                    'fee' => (float) $cat->getFeeForWave($mutationTargetWave),
+                    'required_members' => $cat->getRequiredTeamMembers(),
+                    'remaining_quota' => $cat->getRemainingQuota(),
+                    'is_full' => $cat->is_quota_enforced && $cat->isQuotaFull(),
+                ])
+                ->values()
+            : collect();
+
+        return view('admin.competition.registrations.show', compact('registration', 'mutationCategories', 'mutationTargetWave'));
     }
 
     public function update(Request $request, $id)

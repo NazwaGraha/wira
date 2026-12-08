@@ -611,6 +611,20 @@
                         <i class="fa-solid fa-clipboard-check w-4 text-center text-amber-400"></i>
                         <span class="truncate">Verifikasi Pendaftar</span>
                     </a>
+                    @php
+                        $pendingMutationCount = \Illuminate\Support\Facades\Schema::hasTable('competition_team_mutations')
+                            ? \App\Models\CompetitionTeamMutation::where('status', 'pending')->count()
+                            : 0;
+                    @endphp
+                    <a href="{{ route('admin.competition-mutations.index') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-xl font-medium text-xs md:text-sm transition {{ request()->routeIs('admin.competition-mutations.*') ? 'bg-pmr-primary text-white shadow-md shadow-red-950/40' : 'hover:bg-slate-800 text-slate-300' }}">
+                        <i class="fa-solid fa-right-left w-4 text-center text-sky-400"></i>
+                        <div class="flex items-center justify-between flex-grow min-w-0">
+                            <span class="truncate">Mutasi & Refund Lomba</span>
+                            @if($pendingMutationCount > 0)
+                                <span class="text-[10px] bg-amber-500 text-slate-950 px-1.5 py-0.2 rounded-full font-black shrink-0 ml-1">{{ $pendingMutationCount }}</span>
+                            @endif
+                        </div>
+                    </a>
                     @endif
                     @if(auth()->user()?->hasPermission('competition_checkin.view'))
                     <a href="{{ route('admin.competition-checkin.index') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-xl font-medium text-xs md:text-sm transition {{ request()->routeIs('admin.competition-checkin.*') ? 'bg-pmr-primary text-white shadow-md shadow-red-950/40' : 'hover:bg-slate-800 text-slate-300' }}">

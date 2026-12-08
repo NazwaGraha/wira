@@ -328,13 +328,13 @@ class PermissionRegistry
                         'label' => 'Lihat Pendaftar Lomba',
                         'type' => 'view',
                         'badge' => 'Lihat',
-                        'routes' => ['admin.competition-registrations.index', 'admin.competition-registrations.show'],
+                        'routes' => ['admin.competition-registrations.index', 'admin.competition-registrations.show', 'admin.competition-mutations.index'],
                     ],
                     'competition_registrations.verify' => [
                         'label' => 'Verifikasi Pendaftar & Kwitansi',
                         'type' => 'action',
                         'badge' => 'Verifikasi',
-                        'routes' => ['admin.competition-registrations.verify', 'admin.competition-registrations.status', 'admin.competition-registrations.receipt'],
+                        'routes' => ['admin.competition-registrations.verify', 'admin.competition-registrations.status', 'admin.competition-registrations.receipt', 'admin.competition-mutations.*'],
                     ],
                     'competition_registrations.export' => [
                         'label' => 'Export Pendaftar ke Excel',
