@@ -29,6 +29,7 @@ use App\Http\Controllers\Admin\CompetitionReportController;
 use App\Http\Controllers\Admin\CompetitionScoreController;
 use App\Http\Controllers\Admin\CompetitionSponsorController;
 use App\Http\Controllers\Admin\ContentSetupController;
+use App\Http\Controllers\Admin\CustomReceiptController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\GalleryCategoryController;
 use App\Http\Controllers\Admin\GalleryController;
@@ -403,6 +404,13 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::post('/competition-bank-accounts', [CompetitionBankAccountController::class, 'update'])->name('competition-bank-accounts.update');
         Route::get('/competition-bank-account', fn () => redirect()->route('admin.competition-bank-accounts.index'));
         Route::get('/rekening-lomba', fn () => redirect()->route('admin.competition-bank-accounts.index'));
+
+        // Pembuatan e-Kwitansi Custom (Khusus Super User & Pembina PMR)
+        Route::get('/custom-receipts', [CustomReceiptController::class, 'index'])->name('custom-receipts.index');
+        Route::post('/custom-receipts', [CustomReceiptController::class, 'store'])->name('custom-receipts.store');
+        Route::put('/custom-receipts/{customReceipt}', [CustomReceiptController::class, 'update'])->name('custom-receipts.update');
+        Route::delete('/custom-receipts/{customReceipt}', [CustomReceiptController::class, 'destroy'])->name('custom-receipts.destroy');
+        Route::get('/custom-receipts/{customReceipt}/pdf', [CustomReceiptController::class, 'pdf'])->name('custom-receipts.pdf');
 
         // Dokumentasi & Galeri Momen Lomba Per Edisi (Potret Sportivitas & Aksi Relawan)
         Route::get('/competition-galleries', [CompetitionGalleryController::class, 'index'])->name('competition-galleries.index');

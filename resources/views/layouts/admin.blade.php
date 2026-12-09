@@ -784,6 +784,21 @@
             </div>
             @endif
 
+            @if(auth()->user() && method_exists(auth()->user(), 'canManageCustomReceipts') && auth()->user()->canManageCustomReceipts())
+            <!-- ========================================== -->
+            <!-- KWITANSI CUSTOM (KHUSUS SUPER USER & PEMBINA) -->
+            <!-- ========================================== -->
+            <div class="pt-1 space-y-1">
+                <a href="{{ route('admin.custom-receipts.index') }}" class="flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl font-bold text-xs md:text-sm transition {{ request()->routeIs('admin.custom-receipts.*') ? 'bg-pmr-primary text-white shadow-md shadow-red-950/40' : 'hover:bg-slate-800 text-slate-200 bg-slate-800/40 border border-amber-500/20' }}">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                        <i class="fa-solid fa-file-invoice w-4 text-center text-amber-400"></i>
+                        <span class="truncate">Buat Kwitansi Custom</span>
+                    </div>
+                    <span class="text-[9px] bg-amber-500/20 text-amber-300 border border-amber-400/40 px-1.5 py-0.5 rounded font-black uppercase shrink-0">Khusus</span>
+                </a>
+            </div>
+            @endif
+
             <!-- ========================================== -->
             <!-- 7. KELOLA DONOR DARAH -->
             <!-- ========================================== -->

@@ -87,6 +87,14 @@ class User extends Authenticatable
         return $this->role === 'superuser';
     }
 
+    /**
+     * Hanya Super User dan user berstatus Pembina yang boleh mengakses menu Kwitansi Custom.
+     */
+    public function canManageCustomReceipts(): bool
+    {
+        return $this->isSuperUser() || strtolower((string) $this->role) === 'pembina';
+    }
+
     public function hasCustomPermissions(): bool
     {
         return false;

@@ -120,6 +120,20 @@ class Member extends Authenticatable
     }
 
     /**
+     * Hanya Super User dan anggota berstatus Pembina yang boleh mengakses menu Kwitansi Custom.
+     */
+    public function canManageCustomReceipts(): bool
+    {
+        if ($this->isSuperUser()) {
+            return true;
+        }
+
+        return $this->role === 'pembina'
+            || str_contains(strtolower(trim((string) ($this->position ?? ''))), 'pembina')
+            || ! empty($this->nip);
+    }
+
+    /**
      * Dapatkan kode role anggota
      */
     public function getRoleAttribute(): string

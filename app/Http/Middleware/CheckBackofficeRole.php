@@ -56,6 +56,11 @@ class CheckBackofficeRole
                 return $next($request);
             }
 
+            // Rute Kwitansi Custom khusus Super User & Pembina (tetap diverifikasi di controller)
+            if (str_starts_with($routeName, 'admin.custom-receipts.') && method_exists($user, 'canManageCustomReceipts') && $user->canManageCustomReceipts()) {
+                return $next($request);
+            }
+
             // Kumpulkan pola rute yang diizinkan dari custom_permissions
             $allowedCodes = $user->custom_permissions['allowed_menus'] ?? [];
             $allModules = PermissionRegistry::all();
