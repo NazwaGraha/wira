@@ -336,6 +336,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::post('/competition-participants/{team}', [CompetitionParticipantController::class, 'update'])->name('competition-participants.update');
         Route::delete('/competition-participants/{team}/clear-members', [CompetitionParticipantController::class, 'clearMembers'])->name('competition-participants.clear-members');
         Route::post('/competition-participants-audit-reset-over-quota', [CompetitionParticipantController::class, 'resetOverQuotaMembers'])->name('competition-participants.audit-reset-over-quota');
+        Route::get('/competition-participants-audit-export', [CompetitionParticipantController::class, 'exportAuditExcel'])->name('competition-participants.audit-export');
         Route::post('/competition-participants-bulk-orders', [CompetitionParticipantController::class, 'bulkUpdateOrders'])->name('competition-participants.bulk-update-orders');
         Route::post('/competition-participants-auto-orders', [CompetitionParticipantController::class, 'autoAssignOrders'])->name('competition-participants.auto-assign-orders');
         Route::get('/competition-participants-print', [CompetitionParticipantController::class, 'printSheet'])->name('competition-participants.print');

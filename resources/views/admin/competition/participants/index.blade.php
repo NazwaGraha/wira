@@ -5,11 +5,11 @@
 
 @section('top_actions')
     <div class="flex items-center gap-2 flex-wrap">
-        <button type="button" onclick="openAuditQuotaModal()" class="{{ ($overQuotaTeamsCount ?? 0) > 0 ? 'bg-rose-600 hover:bg-rose-700 animate-pulse' : 'bg-indigo-600 hover:bg-indigo-700' }} text-white px-4 py-2.5 rounded-xl font-extrabold text-xs transition flex items-center gap-2 shadow-xs">
+        <button type="button" onclick="openAuditQuotaModal()" class="{{ ($globalOverQuotaCount ?? 0) > 0 ? 'bg-rose-600 hover:bg-rose-700 animate-pulse' : 'bg-indigo-600 hover:bg-indigo-700' }} text-white px-4 py-2.5 rounded-xl font-extrabold text-xs transition flex items-center gap-2 shadow-xs">
             <i class="fa-solid fa-magnifying-glass-chart"></i>
             <span>Audit Kuota Anggota Regu</span>
-            @if(($overQuotaTeamsCount ?? 0) > 0)
-                <span class="bg-white text-rose-700 px-1.5 py-0.2 rounded-full text-[10px] font-black">{{ $overQuotaTeamsCount }}</span>
+            @if(($globalOverQuotaCount ?? 0) > 0)
+                <span class="bg-white text-rose-700 px-1.5 py-0.2 rounded-full text-[10px] font-black">{{ $globalOverQuotaCount }}</span>
             @endif
         </button>
         <a href="{{ route('admin.competition-participants.export-excel', request()->query()) }}" class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2.5 rounded-xl font-bold text-xs transition flex items-center gap-2 shadow-xs" title="Export data regu & peserta lomba terverifikasi ke file MS Excel (.xlsx)">
@@ -975,140 +975,297 @@
     }
 </script>
 
-<!-- Modal Audit Kuota Anggota Per Regu (Berdasarkan Sekolah) -->
-<div id="auditMemberQuotaModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/70 backdrop-blur-xs overflow-y-auto">
-    <div class="bg-white rounded-3xl shadow-2xl border border-slate-200 max-w-4xl w-full max-h-[90vh] flex flex-col overflow-hidden my-4">
-        <div class="px-6 py-4 bg-slate-900 text-white flex items-center justify-between gap-3 shrink-0">
+<!-- Modal Pusat Audit Kuota Anggota Per Regu (Pilihan Tingkat Mula, Madya, Wira + 1 Tabel Terpadu) -->
+<div id="auditMemberQuotaModal"
+     x-data="auditQuotaCenter({{ Js::from($auditDataByLevel ?? []) }}, '{{ in_array($level ?? '', ['Mula', 'Madya', 'Wira'], true) ? $level : 'Madya' }}', '{{ route('admin.competition-participants.audit-export', ['event_id' => $event?->id]) }}')"
+     class="fixed inset-0 z-50 hidden items-center justify-center p-3 sm:p-5 bg-slate-950/75 backdrop-blur-xs overflow-y-auto">
+    <div class="bg-white rounded-3xl shadow-2xl border border-slate-200 max-w-6xl w-full max-h-[92vh] flex flex-col overflow-hidden my-auto">
+        <!-- Header -->
+        <div class="px-6 py-4 bg-gradient-to-r from-slate-900 via-slate-900 to-red-950 text-white flex items-center justify-between gap-3 shrink-0">
             <div>
-                <div class="text-[10px] font-extrabold uppercase tracking-widest text-amber-400">Audit Otomatis Kuota Anggota Per Regu</div>
-                <h3 class="font-black text-base sm:text-lg mt-0.5">Pemeriksaan Jumlah Anggota Regu Per Sekolah</h3>
+                <div class="text-[10px] font-extrabold uppercase tracking-widest text-amber-400">
+                    Pusat Audit Kuota Anggota Regu &bull; {{ $event?->title ?? 'Sua Bhakti Berkarya' }}
+                </div>
+                <h3 class="font-black text-base sm:text-xl mt-0.5">Audit Kesesuaian Jumlah Anggota Per Regu &amp; Sekolah</h3>
+                <p class="text-[11px] text-slate-300 mt-0.5">
+                    Pilih tingkat (Mula, Madya, Wira) untuk memeriksa seluruh sekolah &mdash; baik yang sudah sesuai kuota, kurang/belum diisi, maupun yang melebihi kuota.
+                </p>
             </div>
-            <button type="button" onclick="closeAuditQuotaModal()" class="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition">
+            <button type="button" onclick="closeAuditQuotaModal()" class="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition shrink-0">
                 <i class="fa-solid fa-xmark"></i>
             </button>
         </div>
 
-        <div class="p-6 overflow-y-auto space-y-5 flex-grow text-xs">
-            @if(($overQuotaTeamsCount ?? 0) === 0)
-                <div class="p-10 text-center bg-emerald-50 border border-emerald-200 rounded-2xl">
-                    <div class="w-14 h-14 rounded-2xl bg-emerald-600 text-white flex items-center justify-center mx-auto mb-3 text-2xl shadow-sm">
-                        <i class="fa-solid fa-shield-check"></i>
-                    </div>
-                    <h4 class="font-black text-base text-emerald-900">Semua Regu Sudah Sesuai Kuota!</h4>
-                    <p class="text-xs text-emerald-800 mt-1 max-w-md mx-auto">
-                        Hasil audit pada event <strong>{{ $event?->title ?? 'Aktif' }}</strong> menunjukkan tidak ada sekolah yang jumlah anggotanya melebihi batas kuota regu pada masing-masing cabang lomba.
-                    </p>
-                </div>
-            @else
-                <div class="p-4 bg-rose-50 border-2 border-rose-200 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                    <div class="space-y-1">
-                        <div class="font-black text-sm text-rose-900 flex items-center gap-2">
-                            <i class="fa-solid fa-triangle-exclamation text-rose-600"></i>
-                            <span>Ditemukan {{ $overQuotaTeamsCount }} Regu dari {{ ($overQuotaBySchool ?? collect())->count() }} Sekolah Melebihi Kuota Anggota!</span>
-                        </div>
-                        <p class="text-[11px] text-rose-800 leading-relaxed">
-                            Jika Anda klik <strong>Reset &amp; Wajibkan Input Ulang</strong>, daftar anggota regu yang melebihi kuota akan otomatis dikosongkan dan sekolah terkait wajib menginput ulang peserta tepat sesuai kuota cabang.
-                        </p>
-                    </div>
+        <!-- Level Switcher Tabs & Bulk Actions -->
+        <div class="px-6 py-3.5 bg-slate-50 border-b border-slate-200 flex flex-col lg:flex-row lg:items-center justify-between gap-3 shrink-0">
+            <div class="flex flex-wrap items-center gap-2">
+                <button type="button" @click="setLevel('Mula')"
+                        :class="selectedLevel === 'Mula' ? 'bg-emerald-600 border-emerald-600 text-white shadow-md' : 'bg-white border-slate-200 text-slate-600 hover:border-emerald-400'"
+                        class="inline-flex items-center gap-2 px-4 py-2 rounded-xl border-2 text-xs font-extrabold transition">
+                    <span class="w-2.5 h-2.5 rounded-full" :class="selectedLevel === 'Mula' ? 'bg-white' : 'bg-emerald-500'"></span>
+                    <span>PMR Mula (SD/MI)</span>
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-black" :class="selectedLevel === 'Mula' ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-700'" x-text="(levels.Mula?.total_teams ?? 0) + ' Regu'"></span>
+                </button>
 
-                    <form action="{{ route('admin.competition-participants.audit-reset-over-quota') }}" method="POST" onsubmit="return confirm('Yakin ingin menghapus/reset daftar anggota seluruh {{ $overQuotaTeamsCount }} regu yang melebihi kuota? Sekolah terkait akan otomatis ditandai WAJIB INPUT ULANG.');" class="shrink-0">
-                        @csrf
-                        @if($event)
-                            <input type="hidden" name="event_id" value="{{ $event->id }}">
-                        @endif
-                        <button type="submit" class="px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-black text-xs shadow-md transition flex items-center gap-2">
-                            <i class="fa-solid fa-broom"></i>
-                            <span>Reset Semua ({{ $overQuotaTeamsCount }} Regu)</span>
-                        </button>
-                    </form>
-                </div>
+                <button type="button" @click="setLevel('Madya')"
+                        :class="selectedLevel === 'Madya' ? 'bg-blue-600 border-blue-600 text-white shadow-md' : 'bg-white border-slate-200 text-slate-600 hover:border-blue-400'"
+                        class="inline-flex items-center gap-2 px-4 py-2 rounded-xl border-2 text-xs font-extrabold transition">
+                    <span class="w-2.5 h-2.5 rounded-full" :class="selectedLevel === 'Madya' ? 'bg-white' : 'bg-blue-500'"></span>
+                    <span>PMR Madya (SMP/MTs)</span>
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-black" :class="selectedLevel === 'Madya' ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-700'" x-text="(levels.Madya?.total_teams ?? 0) + ' Regu'"></span>
+                </button>
 
-                <!-- Rincian Per Sekolah -->
-                <div class="space-y-4">
-                    @foreach(($overQuotaBySchool ?? collect()) as $regId => $schoolTeams)
-                        @php
-                            $firstReg = $schoolTeams->first()?->registration;
-                            $schoolName = $firstReg?->school_name ?? 'Kontingen';
-                            $regCode = $firstReg?->registration_code ?? '-';
-                            $advisorPhoneRaw = preg_replace('/[^0-9]/', '', (string) ($firstReg?->advisor_phone ?? ''));
-                            if (str_starts_with($advisorPhoneRaw, '0')) {
-                                $advisorPhoneWa = '62'.substr($advisorPhoneRaw, 1);
-                            } else {
-                                $advisorPhoneWa = $advisorPhoneRaw;
-                            }
-                            $teamSummaryLines = $schoolTeams->map(fn ($t) => "- {$t->category?->name} ({$t->category?->gender_category}) {$t->team_label}: terisi {$t->members_count} org (wajib {$t->required_members_count} org)")->implode("\n");
-                            $waText = "Assalamu'alaikum Pembina {$schoolName} ({$regCode}). Berdasarkan hasil audit panitia SBB, terdapat regu dengan jumlah anggota melebihi kuota cabang:\n{$teamSummaryLines}\n\nData anggota regu tersebut telah kami reset. Mohon segera input ulang data anggota sesuai kuota resmi melalui halaman Cek Status: ".route('lomba.status', ['code' => $regCode])."\nTerima kasih.";
-                        @endphp
+                <button type="button" @click="setLevel('Wira')"
+                        :class="selectedLevel === 'Wira' ? 'bg-amber-500 border-amber-500 text-white shadow-md' : 'bg-white border-slate-200 text-slate-600 hover:border-amber-400'"
+                        class="inline-flex items-center gap-2 px-4 py-2 rounded-xl border-2 text-xs font-extrabold transition">
+                    <span class="w-2.5 h-2.5 rounded-full" :class="selectedLevel === 'Wira' ? 'bg-white' : 'bg-amber-500'"></span>
+                    <span>PMR Wira (SMA/SMK/MA)</span>
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-black" :class="selectedLevel === 'Wira' ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-700'" x-text="(levels.Wira?.total_teams ?? 0) + ' Regu'"></span>
+                </button>
+            </div>
 
-                        <div class="border border-slate-200 rounded-2xl overflow-hidden shadow-2xs">
-                            <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
-                                <div>
-                                    <div class="font-black text-sm text-slate-900">{{ $schoolName }}</div>
-                                    <div class="text-[11px] text-slate-500 font-mono">
-                                        {{ $regCode }} &bull; PMR {{ $firstReg?->level ?? '-' }} &bull; {{ $schoolTeams->count() }} Regu Melebihi Kuota
-                                    </div>
-                                </div>
-                                <div class="flex items-center gap-2">
-                                    @if(! empty($advisorPhoneWa))
-                                        <a href="https://wa.me/{{ $advisorPhoneWa }}?text={{ urlencode($waText) }}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 font-bold text-[11px] transition">
-                                            <i class="fa-brands fa-whatsapp text-sm"></i> Info WA Pembina
-                                        </a>
-                                    @endif
-                                    <form action="{{ route('admin.competition-participants.audit-reset-over-quota') }}" method="POST" onsubmit="return confirm('Reset daftar anggota untuk {{ $schoolTeams->count() }} regu kelebihan milik {{ addslashes($schoolName) }}?');">
-                                        @csrf
-                                        @foreach($schoolTeams as $st)
-                                            <input type="hidden" name="team_ids[]" value="{{ $st->id }}">
-                                        @endforeach
-                                        <button type="submit" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold text-[11px] transition">
-                                            <i class="fa-solid fa-rotate-left"></i> Reset Sekolah Ini
-                                        </button>
-                                    </form>
-                                </div>
-                            </div>
+            <div class="flex flex-wrap items-center gap-2">
+                <a :href="exportBaseUrl + (exportBaseUrl.includes('?') ? '&' : '?') + 'level=' + selectedLevel"
+                   class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs shadow-xs transition">
+                    <i class="fa-solid fa-file-excel"></i>
+                    <span>Export Audit Excel</span>
+                </a>
 
-                            <div class="divide-y divide-slate-100 bg-white">
-                                @foreach($schoolTeams as $st)
-                                    @php
-                                        $stMembers = is_array($st->members_list) ? $st->members_list : [];
-                                    @endphp
-                                    <div class="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                                        <div class="space-y-1">
-                                            <div class="flex items-center gap-2 flex-wrap">
-                                                <span class="font-extrabold text-slate-900">{{ $st->category?->name }} ({{ $st->category?->gender_category }})</span>
-                                                <span class="text-slate-500 font-semibold">{{ $st->team_label ?: $st->team_name }}</span>
-                                                <span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-rose-100 text-rose-800 border border-rose-200 font-mono">
-                                                    Terisi {{ $st->members_count }} / Kuota {{ $st->required_members_count }} Org (+{{ $st->members_count - $st->required_members_count }})
-                                                </span>
-                                            </div>
-                                            <div class="text-[11px] text-slate-500">
-                                                Anggota tercatat:
-                                                <span class="text-slate-700 font-medium">
-                                                    {{ collect($stMembers)->map(fn ($m) => is_array($m) ? ($m['name'] ?? ($m['nama'] ?? '')) : $m)->filter()->implode(', ') }}
-                                                </span>
-                                            </div>
-                                        </div>
-
-                                        <form action="{{ route('admin.competition-participants.audit-reset-over-quota') }}" method="POST" onsubmit="return confirm('Reset anggota regu {{ addslashes($st->team_name) }}?');" class="shrink-0">
-                                            @csrf
-                                            <input type="hidden" name="team_ids[]" value="{{ $st->id }}">
-                                            <button type="submit" class="px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold text-[11px] transition">
-                                                <i class="fa-solid fa-trash-can mr-1"></i> Reset Regu
-                                            </button>
-                                        </form>
-                                    </div>
-                                @endforeach
-                            </div>
-                        </div>
-                    @endforeach
-                </div>
-            @endif
+                <form x-show="currentLevelData().over_count > 0"
+                      action="{{ route('admin.competition-participants.audit-reset-over-quota') }}"
+                      method="POST"
+                      @submit="if(!confirm('Reset semua ' + currentLevelData().over_count + ' regu kelebihan pada tingkat PMR ' + selectedLevel + '? Sekolah terkait otomatis ditandai WAJIB INPUT ULANG.')) $event.preventDefault()">
+                    @csrf
+                    @if($event)
+                        <input type="hidden" name="event_id" value="{{ $event->id }}">
+                    @endif
+                    <input type="hidden" name="level" :value="selectedLevel">
+                    <button type="submit" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-extrabold text-xs shadow-xs transition">
+                        <i class="fa-solid fa-broom"></i>
+                        <span x-text="'Reset Semua Kelebihan ' + selectedLevel + ' (' + currentLevelData().over_count + ' Regu)'"></span>
+                    </button>
+                </form>
+            </div>
         </div>
 
-        <div class="px-6 py-3.5 bg-slate-50 border-t border-slate-200 flex items-center justify-end shrink-0">
-            <button type="button" onclick="closeAuditQuotaModal()" class="px-5 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-bold text-xs transition">
-                Tutup
-            </button>
+        <!-- Body -->
+        <div class="p-5 sm:p-6 overflow-y-auto space-y-4 flex-grow text-xs">
+            <!-- 4 KPI Cards -->
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                <div class="rounded-2xl p-3.5 border border-slate-200 bg-white flex items-center justify-between shadow-2xs">
+                    <div>
+                        <div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500" x-text="'Total Regu PMR ' + selectedLevel"></div>
+                        <div class="text-2xl font-black font-mono text-slate-900 mt-0.5" x-text="currentLevelData().total_teams"></div>
+                        <div class="text-[10px] text-slate-500" x-text="'Dari ' + currentLevelData().schools_count + ' Sekolah Terdaftar'"></div>
+                    </div>
+                    <div class="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center text-base shrink-0">
+                        <i class="fa-solid fa-users"></i>
+                    </div>
+                </div>
+
+                <div class="rounded-2xl p-3.5 border border-emerald-200 bg-emerald-50/50 flex items-center justify-between shadow-2xs">
+                    <div>
+                        <div class="text-[10px] font-extrabold uppercase tracking-wider text-emerald-700">Sesuai Kuota</div>
+                        <div class="text-2xl font-black font-mono text-emerald-800 mt-0.5" x-text="currentLevelData().compliant_count"></div>
+                        <div class="text-[10px] text-emerald-700" x-text="compliantPercent() + '% Regu Valid'"></div>
+                    </div>
+                    <div class="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-600 flex items-center justify-center text-base shrink-0">
+                        <i class="fa-solid fa-check"></i>
+                    </div>
+                </div>
+
+                <div class="rounded-2xl p-3.5 border border-rose-200 bg-rose-50/60 flex items-center justify-between shadow-2xs">
+                    <div>
+                        <div class="text-[10px] font-extrabold uppercase tracking-wider text-rose-700">Melebihi Kuota</div>
+                        <div class="text-2xl font-black font-mono text-rose-700 mt-0.5" x-text="currentLevelData().over_count"></div>
+                        <div class="text-[10px] text-rose-700" x-text="'Dari ' + currentLevelData().over_schools_count + ' Sekolah (Perlu Reset)'"></div>
+                    </div>
+                    <div class="w-10 h-10 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center text-base shrink-0">
+                        <i class="fa-solid fa-triangle-exclamation"></i>
+                    </div>
+                </div>
+
+                <div class="rounded-2xl p-3.5 border border-amber-200 bg-amber-50/60 flex items-center justify-between shadow-2xs">
+                    <div>
+                        <div class="text-[10px] font-extrabold uppercase tracking-wider text-amber-800">Kurang / Belum Diisi</div>
+                        <div class="text-2xl font-black font-mono text-amber-800 mt-0.5" x-text="currentLevelData().under_count"></div>
+                        <div class="text-[10px] text-amber-700">Menunggu Input Sekolah</div>
+                    </div>
+                    <div class="w-10 h-10 rounded-xl bg-amber-100 text-amber-600 flex items-center justify-center text-base shrink-0">
+                        <i class="fa-solid fa-hourglass-half"></i>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Status Filter Pills & Search -->
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                <div class="flex flex-wrap items-center gap-1.5">
+                    <button type="button" @click="statusFilter = 'all'"
+                            :class="statusFilter === 'all' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'"
+                            class="px-3 py-1.5 rounded-lg text-[11px] font-extrabold transition"
+                            x-text="'Semua Status (' + currentLevelData().total_teams + ')'"></button>
+                    <button type="button" @click="statusFilter = 'over'"
+                            :class="statusFilter === 'over' ? 'bg-rose-600 text-white' : 'bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100'"
+                            class="px-3 py-1.5 rounded-lg text-[11px] font-extrabold transition"
+                            x-text="'Melebihi Kuota (' + currentLevelData().over_count + ')'"></button>
+                    <button type="button" @click="statusFilter = 'ok'"
+                            :class="statusFilter === 'ok' ? 'bg-emerald-600 text-white' : 'bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100'"
+                            class="px-3 py-1.5 rounded-lg text-[11px] font-extrabold transition"
+                            x-text="'Sesuai Kuota (' + currentLevelData().compliant_count + ')'"></button>
+                    <button type="button" @click="statusFilter = 'under'"
+                            :class="statusFilter === 'under' ? 'bg-amber-500 text-white' : 'bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100'"
+                            class="px-3 py-1.5 rounded-lg text-[11px] font-extrabold transition"
+                            x-text="'Kurang / Kosong (' + currentLevelData().under_count + ')'"></button>
+                </div>
+
+                <div class="relative min-w-[260px]">
+                    <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+                    <input type="text" x-model="searchQuery" placeholder="Cari nama sekolah, kode, atau cabang..." class="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 focus:bg-white focus:outline-none focus:border-blue-500">
+                </div>
+            </div>
+
+            <!-- Unified Audit Table -->
+            <div class="border border-slate-200 rounded-2xl overflow-hidden">
+                <div class="overflow-x-auto">
+                    <table class="w-full text-xs">
+                        <thead class="bg-slate-100 text-slate-600 uppercase text-[10px] font-extrabold border-b border-slate-200">
+                            <tr>
+                                <th class="px-3 py-3 text-center w-10">No</th>
+                                <th class="px-4 py-3 text-left">Sekolah &amp; Kode</th>
+                                <th class="px-4 py-3 text-left">Cabang Lomba, Regu &amp; Daftar Nama</th>
+                                <th class="px-3 py-3 text-center whitespace-nowrap">Terisi / Kuota</th>
+                                <th class="px-3 py-3 text-center whitespace-nowrap">Status Audit</th>
+                                <th class="px-4 py-3 text-right whitespace-nowrap">Aksi Panitia</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100">
+                            <template x-if="filteredRows().length === 0">
+                                <tr>
+                                    <td colspan="6" class="px-6 py-10 text-center text-slate-400 font-semibold">
+                                        Tidak ada data regu yang cocok pada tingkat PMR <span x-text="selectedLevel"></span>.
+                                    </td>
+                                </tr>
+                            </template>
+
+                            <template x-for="(row, idx) in filteredRows()" :key="row.team_id">
+                                <tr :class="row.status === 'over' ? 'bg-rose-50/40' : (row.status === 'under' ? 'bg-amber-50/30' : 'bg-white')" class="hover:bg-slate-50/80 transition">
+                                    <td class="px-3 py-3 text-center font-bold text-slate-400" x-text="idx + 1"></td>
+                                    <td class="px-4 py-3">
+                                        <div class="font-black text-slate-900" x-text="row.school_name"></div>
+                                        <div class="text-[10px] font-mono text-slate-500 mt-0.5" x-text="row.registration_code + ' • Pembina: ' + row.advisor_name"></div>
+                                    </td>
+                                    <td class="px-4 py-3">
+                                        <div class="font-extrabold text-slate-900" x-text="row.category_name + ' (' + row.gender_category + ')'"></div>
+                                        <div class="text-[10px] text-slate-500" x-text="row.team_label + ' • No. Urut: ' + row.order_number"></div>
+                                        <div class="text-[10px] mt-1" :class="row.members_names ? 'text-slate-600' : 'text-amber-700 italic'" x-text="row.members_names ? ('Anggota: ' + row.members_names) : ('Belum diisi / Wajib input ' + row.required_count + ' orang')"></div>
+                                    </td>
+                                    <td class="px-3 py-3 text-center whitespace-nowrap">
+                                        <span class="px-2.5 py-1 rounded-lg font-mono font-black text-[11px] border"
+                                              :class="row.status === 'over' ? 'bg-rose-100 text-rose-800 border-rose-300' : (row.status === 'ok' ? 'bg-emerald-100 text-emerald-800 border-emerald-300' : 'bg-amber-100 text-amber-800 border-amber-300')"
+                                              x-text="row.members_count + ' / ' + row.required_count + ' Org'"></span>
+                                    </td>
+                                    <td class="px-3 py-3 text-center whitespace-nowrap">
+                                        <template x-if="row.status === 'over'">
+                                            <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-black bg-rose-600 text-white">
+                                                <i class="fa-solid fa-triangle-exclamation"></i>
+                                                <span x-text="'Melebihi (+' + row.diff + ')'"></span>
+                                            </span>
+                                        </template>
+                                        <template x-if="row.status === 'ok'">
+                                            <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-black bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                                <i class="fa-solid fa-check"></i> Sesuai Kuota
+                                            </span>
+                                        </template>
+                                        <template x-if="row.status === 'under'">
+                                            <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-black bg-amber-50 text-amber-800 border border-amber-200">
+                                                <i class="fa-solid fa-clock"></i>
+                                                <span x-text="row.members_count === 0 ? 'Belum Diisi' : 'Kurang (' + row.diff + ')'"></span>
+                                            </span>
+                                        </template>
+                                    </td>
+                                    <td class="px-4 py-3 text-right whitespace-nowrap">
+                                        <div class="inline-flex items-center gap-1.5">
+                                            <template x-if="row.wa_url && row.status !== 'ok'">
+                                                <a :href="row.wa_url" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 font-bold text-[10px] transition">
+                                                    <i class="fa-brands fa-whatsapp mr-0.5"></i> WA
+                                                </a>
+                                            </template>
+                                            <template x-if="row.status === 'over'">
+                                                <form action="{{ route('admin.competition-participants.audit-reset-over-quota') }}" method="POST" @submit="if(!confirm('Reset anggota regu ' + row.school_name + ' (' + row.category_name + ')? Sekolah wajib input ulang sesuai kuota.')) $event.preventDefault()">
+                                                    @csrf
+                                                    <input type="hidden" name="team_ids[]" :value="row.team_id">
+                                                    <button type="submit" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold text-[10px] transition">
+                                                        Reset Regu
+                                                    </button>
+                                                </form>
+                                            </template>
+                                            <a :href="row.detail_url" target="_blank" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[10px] transition">
+                                                Detail
+                                            </a>
+                                        </div>
+                                    </td>
+                                </tr>
+                            </template>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Footer -->
+        <div class="px-6 py-3.5 bg-slate-50 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-[11px] text-slate-600 shrink-0">
+            <div>
+                Menampilkan <strong x-text="'PMR ' + selectedLevel"></strong> &bull;
+                <span x-text="filteredRows().length + ' dari ' + currentLevelData().total_teams + ' regu'"></span>
+            </div>
+            <div class="font-bold text-slate-700">
+                Standar Kuota: PP 3 &bull; LCT 3 &bull; Tandu/PRS/Cuci Tangan/Mading/Favorit 2 &bull; Olimpiade/Mewarnai 1
+            </div>
         </div>
     </div>
 </div>
+
+<script>
+    function auditQuotaCenter(levelsData, defaultLevel, exportBaseUrl) {
+        return {
+            levels: levelsData || {},
+            selectedLevel: (levelsData && levelsData[defaultLevel]) ? defaultLevel : 'Madya',
+            statusFilter: 'all',
+            searchQuery: '',
+            exportBaseUrl: exportBaseUrl,
+            setLevel(lvl) {
+                this.selectedLevel = lvl;
+                this.statusFilter = 'all';
+            },
+            currentLevelData() {
+                return this.levels[this.selectedLevel] || {
+                    total_teams: 0,
+                    schools_count: 0,
+                    compliant_count: 0,
+                    over_count: 0,
+                    under_count: 0,
+                    over_schools_count: 0,
+                    rows: []
+                };
+            },
+            compliantPercent() {
+                const d = this.currentLevelData();
+                if (!d.total_teams) return 0;
+                return Math.round((d.compliant_count / d.total_teams) * 1000) / 10;
+            },
+            filteredRows() {
+                const rows = this.currentLevelData().rows || [];
+                const q = (this.searchQuery || '').toLowerCase().trim();
+                return rows.filter(r => {
+                    if (this.statusFilter !== 'all' && r.status !== this.statusFilter) return false;
+                    if (q !== '') {
+                        const hay = (r.school_name + ' ' + r.registration_code + ' ' + r.category_name + ' ' + r.team_label + ' ' + r.members_names).toLowerCase();
+                        return hay.includes(q);
+                    }
+                    return true;
+                });
+            }
+        };
+    }
+</script>
 @endpush

@@ -303,6 +303,128 @@ class CompetitionParticipantController extends Controller
             $teams = $overQuotaTeams;
         }
 
+        // Audit komprehensif seluruh tingkat (Mula, Madya, Wira) independen dari filter halaman
+        $allAuditTeams = CompetitionParticipantTeam::where(function ($q) {
+            $q->where('is_active', true)->orWhereNull('is_active');
+        })
+            ->where(function ($q) use ($event) {
+                $q->whereHas('registration', function ($rq) use ($event) {
+                    $rq->where('status', '!=', 'rejected');
+                    if ($event) {
+                        $rq->where('competition_event_id', $event->id);
+                    }
+                });
+            })
+            ->with(['registration', 'category'])
+            ->get()
+            ->sortBy(function ($t) {
+                $school = strtolower($t->registration?->school_name ?? 'zzz');
+                $catPos = $t->category ? str_pad((string) $t->category->order_position, 3, '0', STR_PAD_LEFT) : '999';
+
+                return "{$school}-{$catPos}-{$t->team_label}";
+            });
+
+        $auditDataByLevel = [];
+        $globalOverQuotaCount = 0;
+
+        foreach (['Mula', 'Madya', 'Wira'] as $lvlKey) {
+            $lvlTeams = $allAuditTeams->filter(fn ($t) => ($t->category?->level ?? $t->registration?->level) === $lvlKey)->values();
+            $rows = [];
+            $compliantCount = 0;
+            $overCount = 0;
+            $underCount = 0;
+            $schoolIds = [];
+            $overSchoolIds = [];
+
+            foreach ($lvlTeams as $t) {
+                $reg = $t->registration;
+                $cat = $t->category;
+                $mCount = $t->members_count;
+                $reqCount = $t->required_members_count;
+
+                if ($mCount > $reqCount) {
+                    $status = 'over';
+                    $overCount++;
+                    $globalOverQuotaCount++;
+                    if ($reg) {
+                        $overSchoolIds[$reg->id] = true;
+                    }
+                } elseif ($mCount === $reqCount) {
+                    $status = 'ok';
+                    $compliantCount++;
+                } else {
+                    $status = 'under';
+                    $underCount++;
+                }
+
+                if ($reg) {
+                    $schoolIds[$reg->id] = true;
+                }
+
+                $rawMembers = is_array($t->members_list) ? $t->members_list : (is_string($t->members_list) ? (json_decode($t->members_list, true) ?: []) : []);
+                $memberNames = collect($rawMembers)
+                    ->map(fn ($m) => is_array($m) ? trim((string) ($m['name'] ?? ($m['nama'] ?? ''))) : trim((string) $m))
+                    ->filter()
+                    ->values()
+                    ->implode(', ');
+
+                $phoneRaw = preg_replace('/[^0-9]/', '', (string) ($reg?->advisor_phone ?? ''));
+                $phoneWa = str_starts_with($phoneRaw, '0') ? '62'.substr($phoneRaw, 1) : $phoneRaw;
+                $regCode = $reg?->registration_code ?? '-';
+                $schoolName = $reg?->school_name ?? 'Kontingen';
+                $catName = $cat?->name ?? 'Cabang Lomba';
+                $genderCat = $cat?->gender_category ?? 'Umum';
+                $teamLbl = $t->team_label ?: $t->team_name;
+
+                $waMsg = $status === 'over'
+                    ? "Assalamu'alaikum Pembina {$schoolName} ({$regCode}). Berdasarkan hasil audit panitia, regu {$catName} ({$genderCat}) - {$teamLbl} tercatat {$mCount} anggota (melebihi kuota wajib {$reqCount} orang/regu). Mohon segera sesuaikan/input ulang anggota regu melalui: ".route('lomba.status', ['code' => $regCode])
+                    : "Assalamu'alaikum Pembina {$schoolName} ({$regCode}). Mohon melengkapi data anggota regu {$catName} ({$genderCat}) - {$teamLbl} (wajib tepat {$reqCount} orang/regu, saat ini {$mCount} orang) melalui: ".route('lomba.status', ['code' => $regCode]);
+
+                $rows[] = [
+                    'team_id' => $t->id,
+                    'registration_id' => $reg?->id,
+                    'registration_code' => $regCode,
+                    'school_name' => $schoolName,
+                    'advisor_name' => $reg?->advisor_name ?: '-',
+                    'category_name' => $catName,
+                    'gender_category' => $genderCat,
+                    'team_label' => $teamLbl,
+                    'team_name' => $t->team_name,
+                    'order_number' => $t->order_number ?: '-',
+                    'members_count' => $mCount,
+                    'required_count' => $reqCount,
+                    'diff' => $mCount - $reqCount,
+                    'members_names' => $memberNames,
+                    'status' => $status,
+                    'detail_url' => $reg ? route('admin.competition-registrations.show', $reg->id) : '#',
+                    'wa_url' => $phoneWa !== '' ? 'https://wa.me/'.$phoneWa.'?text='.rawurlencode($waMsg) : null,
+                ];
+            }
+
+            // Urutkan: Melebihi Kuota paling atas, lalu Kurang/Kosong, lalu Sesuai Kuota
+            usort($rows, function ($a, $b) {
+                $prio = ['over' => 1, 'under' => 2, 'ok' => 3];
+                $pa = $prio[$a['status']] ?? 9;
+                $pb = $prio[$b['status']] ?? 9;
+                if ($pa !== $pb) {
+                    return $pa <=> $pb;
+                }
+
+                return strcmp($a['school_name'], $b['school_name']);
+            });
+
+            $auditDataByLevel[$lvlKey] = [
+                'level' => $lvlKey,
+                'total_teams' => count($rows),
+                'schools_count' => count($schoolIds),
+                'compliant_count' => $compliantCount,
+                'over_count' => $overCount,
+                'under_count' => $underCount,
+                'over_schools_count' => count($overSchoolIds),
+                'rows' => $rows,
+            ];
+        }
+
         // Group teams by Category for clean accordion/table display
         $teamsByCategory = $teams->groupBy('competition_category_id');
 
@@ -324,7 +446,9 @@ class CompetitionParticipantController extends Controller
             'allEventCategories',
             'overQuotaTeamsCount',
             'overQuotaOnly',
-            'overQuotaBySchool'
+            'overQuotaBySchool',
+            'auditDataByLevel',
+            'globalOverQuotaCount'
         ));
     }
 
@@ -412,6 +536,7 @@ class CompetitionParticipantController extends Controller
     {
         $validated = $request->validate([
             'event_id' => 'nullable|integer|exists:competition_events,id',
+            'level' => 'nullable|in:Mula,Madya,Wira',
             'team_ids' => 'nullable|array',
             'team_ids.*' => 'integer|exists:competition_participant_teams,id',
         ]);
@@ -424,9 +549,15 @@ class CompetitionParticipantController extends Controller
 
         if (! empty($validated['team_ids'])) {
             $query->whereIn('id', $validated['team_ids']);
-        } elseif (! empty($validated['event_id'])) {
-            $eventId = (int) $validated['event_id'];
-            $query->whereHas('registration', fn ($rq) => $rq->where('competition_event_id', $eventId));
+        } else {
+            if (! empty($validated['event_id'])) {
+                $eventId = (int) $validated['event_id'];
+                $query->whereHas('registration', fn ($rq) => $rq->where('competition_event_id', $eventId));
+            }
+            if (! empty($validated['level'])) {
+                $lvl = $validated['level'];
+                $query->whereHas('category', fn ($cq) => $cq->where('level', $lvl));
+            }
         }
 
         $overQuotaTeams = $query->get()->filter(fn ($t) => $t->isOverMemberQuota());
@@ -456,11 +587,90 @@ class CompetitionParticipantController extends Controller
         }
 
         $schoolCount = count($affectedSchools);
+        $levelLabel = ! empty($validated['level']) ? " tingkat PMR {$validated['level']}" : '';
 
         return redirect()->back()->with(
             'success',
-            "Audit & Reset berhasil! Sebanyak {$resetCount} regu dari {$schoolCount} sekolah yang melebihi kuota anggota telah dikosongkan dan ditandai WAJIB INPUT ULANG sesuai kuota masing-masing cabang."
+            "Audit & Reset berhasil! Sebanyak {$resetCount} regu{$levelLabel} dari {$schoolCount} sekolah yang melebihi kuota anggota telah dikosongkan dan ditandai WAJIB INPUT ULANG sesuai kuota masing-masing cabang."
         );
+    }
+
+    /**
+     * Export tabel hasil audit kuota anggota per regu ke file CSV/Excel (per tingkat atau semua).
+     */
+    public function exportAuditExcel(Request $request)
+    {
+        $eventId = $request->query('event_id');
+        $level = $request->query('level');
+
+        $event = $eventId
+            ? CompetitionEvent::find($eventId)
+            : (CompetitionEvent::where('is_active', true)->first() ?: CompetitionEvent::latest()->first());
+
+        $query = CompetitionParticipantTeam::with(['registration', 'category'])
+            ->where(function ($q) {
+                $q->where('is_active', true)->orWhereNull('is_active');
+            })
+            ->whereHas('registration', function ($rq) use ($event) {
+                $rq->where('status', '!=', 'rejected');
+                if ($event) {
+                    $rq->where('competition_event_id', $event->id);
+                }
+            });
+
+        if ($level && in_array($level, ['Mula', 'Madya', 'Wira'], true)) {
+            $query->whereHas('category', fn ($cq) => $cq->where('level', $level));
+        }
+
+        $teams = $query->get()->sortBy(fn ($t) => ($t->category?->level ?? '').'-'.strtolower($t->registration?->school_name ?? ''));
+
+        $filename = 'Audit_Kuota_Anggota_'.($level ?: 'Semua_Tingkat').'_'.date('Ymd_His').'.csv';
+
+        return response()->streamDownload(function () use ($teams) {
+            $out = fopen('php://output', 'w');
+            // UTF-8 BOM agar terbuka rapi di Microsoft Excel
+            fwrite($out, "\xEF\xBB\xBF");
+            fputcsv($out, [
+                'No', 'Tingkat', 'Kode Registrasi', 'Nama Sekolah', 'Pembina',
+                'Cabang Lomba', 'Gender', 'Label Regu', 'No. Urut',
+                'Jumlah Terisi', 'Kuota Wajib', 'Status Audit', 'Daftar Anggota',
+            ]);
+
+            $no = 1;
+            foreach ($teams as $t) {
+                $mCount = $t->members_count;
+                $req = $t->required_members_count;
+                $status = $mCount > $req
+                    ? 'MELEBIHI KUOTA (+'.($mCount - $req).')'
+                    : ($mCount === $req ? 'SESUAI KUOTA' : 'KURANG / BELUM DIISI');
+
+                $rawMembers = is_array($t->members_list) ? $t->members_list : [];
+                $names = collect($rawMembers)
+                    ->map(fn ($m) => is_array($m) ? trim((string) ($m['name'] ?? ($m['nama'] ?? ''))) : trim((string) $m))
+                    ->filter()
+                    ->implode('; ');
+
+                fputcsv($out, [
+                    $no++,
+                    $t->category?->level ?? $t->registration?->level ?? '-',
+                    $t->registration?->registration_code ?? '-',
+                    $t->registration?->school_name ?? '-',
+                    $t->registration?->advisor_name ?? '-',
+                    $t->category?->name ?? '-',
+                    $t->category?->gender_category ?? '-',
+                    $t->team_label ?: $t->team_name,
+                    $t->order_number ?: '-',
+                    $mCount,
+                    $req,
+                    $status,
+                    $names,
+                ]);
+            }
+
+            fclose($out);
+        }, $filename, [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+        ]);
     }
 
     public function bulkUpdateOrders(Request $request)

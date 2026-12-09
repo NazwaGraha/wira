@@ -242,4 +242,120 @@ class CompetitionMemberQuotaAuditTest extends TestCase
 
         $this->assertSame(0, $team->fresh()->members_count);
     }
+
+    public function test_audit_covers_all_three_levels_with_level_scoped_reset_and_export(): void
+    {
+        $admin = $this->createAdmin();
+        ['event' => $event, 'team' => $madyaTeam] = $this->seedFixture();
+
+        // Madya over-quota (5/3)
+        $madyaTeam->update([
+            'members_list' => [
+                ['name' => 'M1'], ['name' => 'M2'], ['name' => 'M3'], ['name' => 'M4'], ['name' => 'M5'],
+            ],
+        ]);
+
+        // Wira over-quota (4/2)
+        $wiraCat = CompetitionCategory::create([
+            'competition_event_id' => $event->id,
+            'name' => 'Ketangkasan Tandu Reguler',
+            'level' => 'Wira',
+            'gender_category' => 'Putra',
+            'code' => 'TANDU-W-PA',
+            'registration_fee' => 70000,
+            'max_team_members' => 2,
+            'is_active' => true,
+            'order_position' => 2,
+        ]);
+
+        $wiraReg = CompetitionRegistration::create([
+            'competition_event_id' => $event->id,
+            'registration_code' => 'SBB-W77711Z',
+            'school_name' => 'SMAN 1 WIRA AUDIT',
+            'level' => 'Wira',
+            'advisor_name' => 'Pembina Wira',
+            'advisor_phone' => '081277778888',
+            'advisor_email' => 'wira@sekolah.sch.id',
+            'total_payment' => 70000,
+            'registration_wave' => 2,
+            'status' => 'verified',
+        ]);
+
+        $wiraTeam = CompetitionParticipantTeam::create([
+            'competition_registration_id' => $wiraReg->id,
+            'competition_category_id' => $wiraCat->id,
+            'team_name' => 'SMAN 1 WIRA AUDIT Regu A',
+            'team_label' => 'Regu A',
+            'members_list' => [['name' => 'W1'], ['name' => 'W2'], ['name' => 'W3'], ['name' => 'W4']],
+            'is_active' => true,
+        ]);
+
+        // Mula compliant (1/1)
+        $mulaCat = CompetitionCategory::create([
+            'competition_event_id' => $event->id,
+            'name' => 'Lomba Mewarnai',
+            'level' => 'Mula',
+            'gender_category' => 'Umum',
+            'code' => 'WARNA-MU',
+            'registration_fee' => 50000,
+            'max_team_members' => 1,
+            'is_active' => true,
+            'order_position' => 3,
+        ]);
+
+        $mulaReg = CompetitionRegistration::create([
+            'competition_event_id' => $event->id,
+            'registration_code' => 'SBB-U11122K',
+            'school_name' => 'SDN 1 MULA AUDIT',
+            'level' => 'Mula',
+            'advisor_name' => 'Pembina Mula',
+            'advisor_phone' => '081211112222',
+            'advisor_email' => 'mula@sekolah.sch.id',
+            'total_payment' => 50000,
+            'registration_wave' => 2,
+            'status' => 'verified',
+        ]);
+
+        CompetitionParticipantTeam::create([
+            'competition_registration_id' => $mulaReg->id,
+            'competition_category_id' => $mulaCat->id,
+            'team_name' => 'SDN 1 MULA AUDIT Regu A',
+            'team_label' => 'Regu A',
+            'members_list' => [['name' => 'Siswa Mula 1']],
+            'is_active' => true,
+        ]);
+
+        // 1. Halaman index (walau sedang filter level=Mula) tetap memuat audit ketiga tingkat (Mula, Madya, Wira)
+        $res = $this->actingAs($admin)
+            ->get(route('admin.competition-participants.index', ['level' => 'Mula']));
+
+        $res->assertStatus(200)
+            ->assertSee('PMR Mula (SD/MI)')
+            ->assertSee('PMR Madya (SMP/MTs)')
+            ->assertSee('PMR Wira (SMA/SMK/MA)')
+            ->assertSee('SMPN 1 AUDIT BOGOR')
+            ->assertSee('SMAN 1 WIRA AUDIT')
+            ->assertSee('SDN 1 MULA AUDIT');
+
+        // 2. Reset khusus tingkat Madya tidak boleh menyentuh Wira
+        $this->actingAs($admin)
+            ->post(route('admin.competition-participants.audit-reset-over-quota'), [
+                'event_id' => $event->id,
+                'level' => 'Madya',
+            ])
+            ->assertRedirect()
+            ->assertSessionHas('success');
+
+        $this->assertSame(0, $madyaTeam->fresh()->members_count);
+        $this->assertTrue($madyaTeam->fresh()->needs_member_reinput);
+        $this->assertSame(4, $wiraTeam->fresh()->members_count);
+
+        // 3. Export Audit Excel (CSV) untuk Wira berhasil dan memuat data Wira
+        $exportRes = $this->actingAs($admin)
+            ->get(route('admin.competition-participants.audit-export', ['event_id' => $event->id, 'level' => 'Wira']));
+
+        $exportRes->assertStatus(200);
+        $this->assertStringContainsString('SMAN 1 WIRA AUDIT', $exportRes->streamedContent());
+        $this->assertStringContainsString('MELEBIHI KUOTA', $exportRes->streamedContent());
+    }
 }
