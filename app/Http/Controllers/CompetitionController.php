@@ -23,6 +23,7 @@ use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 class CompetitionController extends Controller
@@ -795,6 +796,14 @@ class CompetitionController extends Controller
                 }
             }
 
+            $maxMembersForCat = $cat ? $cat->getRequiredTeamMembers() : 2;
+            $needsReinput = false;
+            if (! empty($membersList) && count($membersList) !== $maxMembersForCat) {
+                $membersList = [];
+                $membersFilePath = null;
+                $needsReinput = true;
+            }
+
             $orderNumber = $cat ? $cat->generateNextOrderNumber($idx, $label) : null;
 
             $teamPayload = [
@@ -805,6 +814,10 @@ class CompetitionController extends Controller
                 'team_label' => $label,
                 'members_list' => $membersList,
             ];
+
+            if (Schema::hasColumn('competition_participant_teams', 'needs_member_reinput')) {
+                $teamPayload['needs_member_reinput'] = $needsReinput;
+            }
 
             if ($hasMembersFileColumn && ! empty($membersFilePath)) {
                 $teamPayload['members_file'] = $membersFilePath;
@@ -1369,12 +1382,13 @@ class CompetitionController extends Controller
                 return back()->with('error', 'Berkas Excel berhasil diunggah namun tidak ada data nama peserta yang terbaca. Pastikan Anda mengunduh dan menggunakan Template Excel resmi.');
             }
 
-            $updatedTeams = 0;
-            $totalParticipants = 0;
+            $matchedPayloads = [];
+            $overQuotaErrors = [];
 
             foreach ($registration->teams as $team) {
                 $cat = $team->category;
                 $label = $team->team_label ?? 'Regu A';
+                $maxMembers = $cat ? $cat->getRequiredTeamMembers() : 2;
 
                 foreach ($parsedMass['grouped'] as $grp) {
                     $catMatches = (strcasecmp(trim($grp['category_name']), trim($cat?->name ?? '')) === 0);
@@ -1390,36 +1404,76 @@ class CompetitionController extends Controller
                     }
 
                     if ($catMatches && $genderMatches && $labelMatches && ! empty($grp['members'])) {
-                        $team->members_list = $grp['members'];
-                        $team->members_file = $massFilePath;
-                        $team->save();
-                        $updatedTeams++;
-                        $totalParticipants += count($grp['members']);
+                        $memberCount = count($grp['members']);
+                        if ($memberCount !== $maxMembers) {
+                            $genderTxt = ($cat?->gender_category && $cat->gender_category !== 'Umum') ? " ({$cat->gender_category})" : '';
+                            $statusKet = $memberCount > $maxMembers ? 'melebihi batas' : 'kurang dari batas';
+                            $overQuotaErrors[] = "{$cat?->name}{$genderTxt} - {$label}: berisi {$memberCount} orang ({$statusKet}, wajib tepat {$maxMembers} orang/regu)";
+                        } else {
+                            $matchedPayloads[$team->id] = [
+                                'team' => $team,
+                                'members' => $grp['members'],
+                            ];
+                        }
                         break;
                     }
                 }
             }
 
-            if ($updatedTeams === 0) {
+            if (empty($matchedPayloads) && empty($overQuotaErrors)) {
                 // Fallback: jika label tidak persis cocok, petakan berdasarkan nama kategori secara berurutan
                 $usedGroupIdx = [];
                 foreach ($registration->teams as $team) {
                     $cat = $team->category;
+                    $label = $team->team_label ?? 'Regu A';
+                    $maxMembers = $cat ? $cat->getRequiredTeamMembers() : 2;
                     foreach ($parsedMass['grouped'] as $gIdx => $grp) {
                         if (in_array($gIdx, $usedGroupIdx)) {
                             continue;
                         }
                         if (strcasecmp(trim($grp['category_name']), trim($cat?->name ?? '')) === 0 && ! empty($grp['members'])) {
-                            $team->members_list = $grp['members'];
-                            $team->members_file = $massFilePath;
-                            $team->save();
+                            $memberCount = count($grp['members']);
+                            if ($memberCount !== $maxMembers) {
+                                $genderTxt = ($cat?->gender_category && $cat->gender_category !== 'Umum') ? " ({$cat->gender_category})" : '';
+                                $statusKet = $memberCount > $maxMembers ? 'melebihi batas' : 'kurang dari batas';
+                                $overQuotaErrors[] = "{$cat?->name}{$genderTxt} - {$label}: berisi {$memberCount} orang ({$statusKet}, wajib tepat {$maxMembers} orang/regu)";
+                            } else {
+                                $matchedPayloads[$team->id] = [
+                                    'team' => $team,
+                                    'members' => $grp['members'],
+                                ];
+                            }
                             $usedGroupIdx[] = $gIdx;
-                            $updatedTeams++;
-                            $totalParticipants += count($grp['members']);
                             break;
                         }
                     }
                 }
+            }
+
+            if (! empty($overQuotaErrors)) {
+                if (Storage::disk('public')->exists($massFilePath)) {
+                    Storage::disk('public')->delete($massFilePath);
+                }
+
+                return back()->with(
+                    'error',
+                    'Upload Excel ditolak karena jumlah peserta tidak sesuai kuota regu: '.implode('; ', $overQuotaErrors).'. Pastikan kolom Label Regu (Regu A / Regu B) dibedakan dan jumlah anggota tepat sesuai kuota masing-masing cabang.'
+                );
+            }
+
+            $updatedTeams = 0;
+            $totalParticipants = 0;
+
+            foreach ($matchedPayloads as $payload) {
+                $team = $payload['team'];
+                $team->members_list = $payload['members'];
+                $team->members_file = $massFilePath;
+                if (Schema::hasColumn('competition_participant_teams', 'needs_member_reinput')) {
+                    $team->needs_member_reinput = false;
+                }
+                $team->save();
+                $updatedTeams++;
+                $totalParticipants += count($payload['members']);
             }
 
             return redirect()->route('lomba.status', ['code' => $registration->registration_code])
@@ -1523,6 +1577,21 @@ class CompetitionController extends Controller
                     ];
                     $idxCount++;
                 }
+            }
+
+            // Jika regu tidak diisi sama sekali pada mode "Simpan Semua" (bukan target regu spesifik), lewati
+            if (! $targetTeamId && count($members) === 0) {
+                continue;
+            }
+
+            if (count($members) !== $requiredQuota) {
+                $errMsg = "Jumlah peserta regu {$team->team_name} ({$team->category?->name}) wajib tepat {$requiredQuota} orang/regu (saat ini terisi ".count($members).' orang).';
+                if ($request->wantsJson() || $request->ajax()) {
+                    return response()->json(['success' => false, 'message' => $errMsg], 422);
+                }
+
+                return redirect()->route('lomba.status', ['code' => $registration->registration_code])
+                    ->with('error', $errMsg);
             }
 
             $team->members_list = $members;

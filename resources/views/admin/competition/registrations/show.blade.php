@@ -164,9 +164,14 @@
                             @if(!empty($members) || $team->members_file_url)
                                 <div class="bg-white border border-slate-200 rounded-xl p-3 text-xs space-y-2">
                                     <div class="flex items-center justify-between">
-                                        <span class="font-bold text-slate-700 flex items-center gap-1.5 text-xs">
+                                        <span class="font-bold text-slate-700 flex items-center gap-1.5 text-xs flex-wrap">
                                             <i class="fa-solid fa-users text-blue-600"></i>
-                                            Daftar Anggota / Peserta ({{ count($members) }} Orang):
+                                            <span>Daftar Anggota / Peserta ({{ count($members) }} / {{ $team->required_members_count }} Orang):</span>
+                                            @if($team->isOverMemberQuota())
+                                                <span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-rose-100 text-rose-800 border border-rose-300">
+                                                    <i class="fa-solid fa-triangle-exclamation text-rose-600 mr-0.5"></i> Melebihi Kuota Regu!
+                                                </span>
+                                            @endif
                                         </span>
                                         <div class="flex items-center gap-2">
                                             @if($team->members_file_url)

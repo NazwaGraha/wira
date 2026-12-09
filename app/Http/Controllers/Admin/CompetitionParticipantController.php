@@ -294,6 +294,15 @@ class CompetitionParticipantController extends Controller
             'total_schools' => $schoolsCountQuery->count(),
         ];
 
+        $overQuotaOnly = $request->boolean('over_quota');
+        $overQuotaTeams = $teams->filter(fn ($t) => $t->isOverMemberQuota())->values();
+        $overQuotaTeamsCount = $overQuotaTeams->count();
+        $overQuotaBySchool = $overQuotaTeams->groupBy(fn ($t) => $t->competition_registration_id ?: 0);
+
+        if ($overQuotaOnly) {
+            $teams = $overQuotaTeams;
+        }
+
         // Group teams by Category for clean accordion/table display
         $teamsByCategory = $teams->groupBy('competition_category_id');
 
@@ -312,7 +321,10 @@ class CompetitionParticipantController extends Controller
             'categoryWinners',
             'teamAwards',
             'schoolPortfolios',
-            'allEventCategories'
+            'allEventCategories',
+            'overQuotaTeamsCount',
+            'overQuotaOnly',
+            'overQuotaBySchool'
         ));
     }
 
@@ -386,9 +398,69 @@ class CompetitionParticipantController extends Controller
         $team->update([
             'members_list' => null,
             'members_file' => null,
+            'needs_member_reinput' => true,
         ]);
 
         return redirect()->back()->with('success', "Daftar anggota peserta regu {$teamName} berhasil dihapus. Silakan input ulang data peserta.");
+    }
+
+    /**
+     * Audit & reset otomatis seluruh regu (atau regu terpilih) yang jumlah anggotanya melebihi kuota cabang,
+     * lalu menandai needs_member_reinput = true agar sekolah wajib menginput ulang sesuai kuota.
+     */
+    public function resetOverQuotaMembers(Request $request)
+    {
+        $validated = $request->validate([
+            'event_id' => 'nullable|integer|exists:competition_events,id',
+            'team_ids' => 'nullable|array',
+            'team_ids.*' => 'integer|exists:competition_participant_teams,id',
+        ]);
+
+        $query = CompetitionParticipantTeam::with(['registration', 'category'])
+            ->where(function ($q) {
+                $q->where('is_active', true)->orWhereNull('is_active');
+            })
+            ->whereHas('registration', fn ($rq) => $rq->where('status', '!=', 'rejected'));
+
+        if (! empty($validated['team_ids'])) {
+            $query->whereIn('id', $validated['team_ids']);
+        } elseif (! empty($validated['event_id'])) {
+            $eventId = (int) $validated['event_id'];
+            $query->whereHas('registration', fn ($rq) => $rq->where('competition_event_id', $eventId));
+        }
+
+        $overQuotaTeams = $query->get()->filter(fn ($t) => $t->isOverMemberQuota());
+
+        if ($overQuotaTeams->isEmpty()) {
+            return redirect()->back()->with('info', 'Audit selesai: Tidak ditemukan regu yang jumlah anggotanya melebihi kuota cabang.');
+        }
+
+        $resetCount = 0;
+        $affectedSchools = [];
+
+        foreach ($overQuotaTeams as $team) {
+            if ($team->members_file && Storage::disk('public')->exists($team->members_file)) {
+                Storage::disk('public')->delete($team->members_file);
+            }
+
+            $team->update([
+                'members_list' => null,
+                'members_file' => null,
+                'needs_member_reinput' => true,
+            ]);
+
+            $resetCount++;
+            if ($team->registration?->school_name) {
+                $affectedSchools[$team->registration->id] = $team->registration->school_name;
+            }
+        }
+
+        $schoolCount = count($affectedSchools);
+
+        return redirect()->back()->with(
+            'success',
+            "Audit & Reset berhasil! Sebanyak {$resetCount} regu dari {$schoolCount} sekolah yang melebihi kuota anggota telah dikosongkan dan ditandai WAJIB INPUT ULANG sesuai kuota masing-masing cabang."
+        );
     }
 
     public function bulkUpdateOrders(Request $request)

@@ -559,6 +559,49 @@
                         </div>
 
                         <!-- Progress Bar Keterisian Kuota Kontingen -->
+                        @php
+                            $overQuotaTeams = $registration->teams->filter(fn ($t) => $t->is_active !== false && $t->isOverMemberQuota());
+                            $reinputTeams = $registration->teams->filter(fn ($t) => $t->is_active !== false && ! empty($t->needs_member_reinput));
+                        @endphp
+                        @if($reinputTeams->isNotEmpty())
+                            <div class="bg-amber-50 border-2 border-amber-300 rounded-2xl p-4 shadow-xs space-y-2 text-xs text-amber-950">
+                                <div class="font-black text-amber-900 flex items-center gap-2 text-sm">
+                                    <i class="fa-solid fa-rotate-left text-amber-600"></i>
+                                    <span>Wajib Input Ulang Anggota Peserta ({{ $reinputTeams->count() }} Regu)</span>
+                                </div>
+                                <p class="text-amber-900/90 leading-relaxed">
+                                    Data anggota regu berikut telah di-reset oleh panitia (karena sebelumnya melebihi kuota cabang atau hasil perpindahan cabang). Silakan input ulang anggota regu <strong>tepat sesuai kuota masing-masing cabang</strong> di bawah ini:
+                                </p>
+                                <ul class="list-disc list-inside space-y-0.5 font-bold text-amber-950">
+                                    @foreach($reinputTeams as $riTeam)
+                                        <li>
+                                            {{ $riTeam->category?->name }} ({{ $riTeam->category?->gender_category }}) &mdash; {{ $riTeam->team_label ?: $riTeam->team_name }}:
+                                            <span class="font-mono bg-amber-100 px-1.5 py-0.5 rounded">Wajib Tepat {{ $riTeam->required_members_count }} Orang</span>
+                                        </li>
+                                    @endforeach
+                                </ul>
+                            </div>
+                        @endif
+                        @if($overQuotaTeams->isNotEmpty())
+                            <div class="bg-rose-50 border-2 border-rose-300 rounded-2xl p-4 shadow-xs space-y-2 text-xs text-rose-900">
+                                <div class="font-black text-rose-800 flex items-center gap-2 text-sm">
+                                    <i class="fa-solid fa-triangle-exclamation text-rose-600"></i>
+                                    <span>Perhatian: {{ $overQuotaTeams->count() }} Regu Memiliki Jumlah Peserta Melebihi Kuota Cabang!</span>
+                                </div>
+                                <p class="text-rose-800/90 leading-relaxed">
+                                    Sistem mendeteksi unggahan peserta sebelumnya melebihi batas anggota per regu. Mohon periksa kembali nama anggota resmi pada form di bawah ini lalu klik <strong>Simpan</strong> (atau unggah ulang file Excel yang sudah diperbaiki):
+                                </p>
+                                <ul class="list-disc list-inside space-y-0.5 font-bold text-rose-900">
+                                    @foreach($overQuotaTeams as $oqTeam)
+                                        <li>
+                                            {{ $oqTeam->category?->name }} ({{ $oqTeam->category?->gender_category }}) &mdash; {{ $oqTeam->team_label ?: $oqTeam->team_name }}:
+                                            <span class="font-mono bg-rose-100 px-1.5 py-0.5 rounded">Terisi {{ $oqTeam->members_count }} / Maks {{ $oqTeam->required_members_count }} Orang</span>
+                                        </li>
+                                    @endforeach
+                                </ul>
+                            </div>
+                        @endif
+
                         <div class="bg-white/90 border border-emerald-200 rounded-2xl p-4 shadow-2xs space-y-2">
                             <div class="flex items-center justify-between text-xs">
                                 <div class="flex items-center gap-2">
@@ -590,13 +633,19 @@
                                                 : (is_string($team->members_list) ? json_decode($team->members_list, true) : []);
                                             if (!is_array($existingMembers)) $existingMembers = [];
                                             $filledCount = count(array_filter($existingMembers, fn($item) => !empty(is_array($item) ? ($item['name'] ?? '') : $item)));
-                                            $isTeamComplete = ($filledCount >= $quota);
+                                            $isTeamOverQuota = ($filledCount > $quota);
+                                            $isTeamComplete = ($filledCount === $quota);
                                         @endphp
 
                                         <input type="hidden" name="teams[{{ $team->id }}][team_id]" value="{{ $team->id }}">
 
                                         <!-- Kartu Per Regu -->
-                                        <div class="bg-white border-2 {{ $isTeamComplete ? 'border-emerald-300 shadow-2xs' : 'border-slate-200 hover:border-slate-300' }} rounded-2xl overflow-hidden transition space-y-0">
+                                        <div class="bg-white border-2 {{ $isTeamOverQuota ? 'border-rose-400 shadow-xs' : ($isTeamComplete ? 'border-emerald-300 shadow-2xs' : 'border-slate-200 hover:border-slate-300') }} rounded-2xl overflow-hidden transition space-y-0">
+                                            @if($isTeamOverQuota)
+                                                <div class="px-4 py-2 bg-rose-600 text-white text-[11px] font-bold flex items-center justify-between gap-2">
+                                                    <span><i class="fa-solid fa-circle-exclamation mr-1"></i> Regu ini tercatat {{ $filledCount }} peserta (maksimal {{ $quota }} orang). Form di bawah menampilkan {{ $quota }} slot resmi &mdash; sesuaikan lalu klik Simpan.</span>
+                                                </div>
+                                            @endif
                                             
                                             <!-- Team Card Header -->
                                             <div class="p-4 bg-gradient-to-r from-slate-50 via-emerald-50/40 to-slate-50 border-b border-slate-200 flex flex-col md:flex-row md:items-center justify-between gap-3">

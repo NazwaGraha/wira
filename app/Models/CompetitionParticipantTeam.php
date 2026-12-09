@@ -123,4 +123,42 @@ class CompetitionParticipantTeam extends Model
     {
         return $this->order_number ?: '-';
     }
+
+    /**
+     * Hitung jumlah anggota valid yang terisi pada regu ini.
+     */
+    public function getMembersCountAttribute(): int
+    {
+        $members = is_array($this->members_list)
+            ? $this->members_list
+            : (is_string($this->members_list) ? json_decode($this->members_list, true) : []);
+
+        if (! is_array($members)) {
+            return 0;
+        }
+
+        return count(array_filter($members, function ($item) {
+            if (is_array($item)) {
+                return trim((string) ($item['name'] ?? ($item['nama'] ?? ''))) !== '';
+            }
+
+            return trim((string) $item) !== '';
+        }));
+    }
+
+    /**
+     * Batas standar jumlah anggota per regu dari cabang lomba.
+     */
+    public function getRequiredMembersCountAttribute(): int
+    {
+        return $this->category ? $this->category->getRequiredTeamMembers() : 2;
+    }
+
+    /**
+     * Cek apakah jumlah anggota regu saat ini melebihi kuota cabang lomba.
+     */
+    public function isOverMemberQuota(): bool
+    {
+        return $this->members_count > $this->required_members_count;
+    }
 }
