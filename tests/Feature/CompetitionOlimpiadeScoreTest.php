@@ -330,6 +330,7 @@ class CompetitionOlimpiadeScoreTest extends TestCase
         $jury = User::factory()->create([
             'role' => 'jury',
         ]);
+        $jury->assignedCategories()->attach($this->madyaCategory->id);
 
         $reg = CompetitionRegistration::create([
             'registration_code' => 'REG-JURY-1',

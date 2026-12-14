@@ -32,6 +32,15 @@ class User extends Authenticatable
         ];
     }
 
+    /**
+     * Identifier sesi diberi prefix agar tidak bentrok dengan ID Member/Advisor
+     * pada PmrUserProvider (guard "web" dipakai bersama).
+     */
+    public function getAuthIdentifier(): string
+    {
+        return 'user_'.$this->getKey();
+    }
+
     public function assignedCategories(): BelongsToMany
     {
         return $this->belongsToMany(

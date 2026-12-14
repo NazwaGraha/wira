@@ -78,6 +78,10 @@ class PmrUserProvider implements UserProvider
             return self::createTempAdmin();
         }
 
+        if (is_string($identifier) && str_starts_with($identifier, 'user_')) {
+            return User::find((int) substr($identifier, 5));
+        }
+
         if (is_string($identifier) && str_starts_with($identifier, 'advisor_')) {
             $advisorId = (int) substr($identifier, 8);
             $advisor = Advisor::find($advisorId);
@@ -106,7 +110,9 @@ class PmrUserProvider implements UserProvider
             return null;
         }
 
-        if (is_string($identifier) && str_starts_with($identifier, 'advisor_')) {
+        if (is_string($identifier) && str_starts_with($identifier, 'user_')) {
+            $model = User::find((int) substr($identifier, 5));
+        } elseif (is_string($identifier) && str_starts_with($identifier, 'advisor_')) {
             $advisorId = (int) substr($identifier, 8);
             $model = Advisor::find($advisorId);
         } else {

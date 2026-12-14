@@ -397,7 +397,7 @@ class ParkingManagementController extends Controller
 
         if ($status === 'parked' && empty($ticket->check_in_at)) {
             $updates['check_in_at'] = now();
-            $updates['checked_by_user_id'] = auth()->id();
+            $updates['checked_by_user_id'] = auth()->user()?->getKey();
         } elseif ($status === 'checked_out') {
             $updates['check_out_at'] = now();
         }

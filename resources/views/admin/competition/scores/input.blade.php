@@ -1016,7 +1016,7 @@
                                 <!-- Dynamic Inputs -->
                                 @if($isPertolonganPertama)
                                     <td class="px-4 py-3">
-                                        <input type="number" step="0.01" name="scores[{{ $team->id }}][practical_score]" value="{{ $details['practical_score'] ?? ($details['score'] ?? '') }}" placeholder="0 - 100" class="input-practical-score w-full p-2 bg-slate-50 border border-slate-200 rounded-lg text-xs focus:bg-white focus:outline-none focus:border-red-500 font-semibold text-center">
+                                        <input type="number" step="0.01" name="scores[{{ $team->id }}][practical_score]" value="{{ $details['practical_score'] ?? ($details['score'] ?? ($score?->final_score ?? '')) }}" placeholder="0 - 100" class="input-practical-score w-full p-2 bg-slate-50 border border-slate-200 rounded-lg text-xs focus:bg-white focus:outline-none focus:border-red-500 font-semibold text-center">
                                     </td>
                                     <td class="px-4 py-3">
                                         <input type="text" name="scores[{{ $team->id }}][practical_time]" value="{{ $details['practical_time'] ?? ($score?->time_recorded ?? '') }}" placeholder="06:30" class="input-practical-time w-full p-2 bg-slate-50 border border-slate-200 rounded-lg text-xs focus:bg-white focus:outline-none focus:border-red-500 font-mono text-center">
@@ -1035,7 +1035,7 @@
                                     </td>
                                 @elseif($isOlimpiade)
                                     <td class="px-4 py-3">
-                                        <input type="number" step="0.01" name="scores[{{ $team->id }}][written_score]" value="{{ $details['written_score'] ?? ($details['score'] ?? '') }}" placeholder="0 - 100" class="input-written-score w-full p-2 bg-slate-50 border border-slate-200 rounded-lg text-xs focus:bg-white focus:outline-none focus:border-red-500 font-semibold text-center">
+                                        <input type="number" step="0.01" name="scores[{{ $team->id }}][written_score]" value="{{ $details['written_score'] ?? ($details['score'] ?? ($score?->final_score ?? '')) }}" placeholder="0 - 100" class="input-written-score w-full p-2 bg-slate-50 border border-slate-200 rounded-lg text-xs focus:bg-white focus:outline-none focus:border-red-500 font-semibold text-center">
                                     </td>
                                     <td class="px-4 py-3">
                                         <input type="text" name="scores[{{ $team->id }}][written_time]" value="{{ $details['written_time'] ?? ($score?->time_recorded ?? '') }}" placeholder="25:00" class="input-written-time w-full p-2 bg-slate-50 border border-slate-200 rounded-lg text-xs focus:bg-white focus:outline-none focus:border-red-500 font-mono text-center">
@@ -1105,7 +1105,7 @@
                                     </td>
                                 @else
                                     <td class="px-4 py-3">
-                                        <input type="number" step="0.01" name="scores[{{ $team->id }}][score]" value="{{ $details['score'] ?? '' }}" placeholder="Nilai Murni" class="input-generic-score w-full p-2 bg-slate-50 border border-slate-200 rounded-lg text-xs focus:bg-white focus:outline-none focus:border-red-500 font-semibold">
+                                        <input type="number" step="0.01" name="scores[{{ $team->id }}][score]" value="{{ $details['score'] ?? ($details['practical_score'] ?? ($score?->final_score ?? '')) }}" placeholder="Nilai Murni" class="input-generic-score w-full p-2 bg-slate-50 border border-slate-200 rounded-lg text-xs focus:bg-white focus:outline-none focus:border-red-500 font-semibold">
                                     </td>
                                     <td class="px-4 py-3">
                                         <input type="text" name="scores[{{ $team->id }}][time_recorded]" value="{{ $score?->time_recorded ?? ($details['time_recorded'] ?? '') }}" placeholder="00:04:42" class="input-generic-time w-full p-2 bg-slate-50 border border-slate-200 rounded-lg text-xs focus:bg-white focus:outline-none focus:border-red-500">

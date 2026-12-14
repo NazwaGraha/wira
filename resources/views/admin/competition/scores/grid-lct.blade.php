@@ -233,7 +233,7 @@
                         <table class="w-full text-left text-xs border-collapse">
                             <thead>
                                 <tr class="bg-slate-900 text-white uppercase text-[11px] tracking-wider font-black">
-                                    <th class="py-3.5 px-4 w-16 text-center border-r border-slate-800">NO URUT</th>
+                                    <th class="sticky left-0 z-30 bg-slate-900 py-3.5 px-4 w-16 text-center border-r border-slate-800">NO URUT</th>
                                     <th class="py-3.5 px-5 border-r border-slate-800">NAMA SEKOLAH / REGU</th>
                                     <th class="py-3.5 px-4 text-center border-r border-slate-800 w-40">NILAI / POINT</th>
                                     <th class="py-3.5 px-4 text-center border-r border-slate-800 w-44">WAKTU / TEMPUH ([MM]:SS)</th>
@@ -265,7 +265,7 @@
                                         }
                                     @endphp
                                     <tr class="{{ $rowBg }} transition" id="row-team-{{ $t->id }}">
-                                        <td class="py-3 px-4 text-center font-mono font-black text-slate-800">
+                                        <td class="sticky left-0 z-10 bg-white py-3 px-4 text-center font-mono font-black text-slate-800">
                                             {{ $t->order_number ?? ($idx + 1) }}
                                         </td>
                                         <td class="py-3 px-5">
@@ -444,7 +444,7 @@
                                     <table class="w-full text-left text-xs border-collapse">
                                         <thead>
                                             <tr class="bg-slate-900 text-white uppercase text-[11px] tracking-wider font-black">
-                                                <th class="py-3 px-4 w-16 text-center border-r border-slate-800">NO</th>
+                                                <th class="sticky left-0 z-30 bg-slate-900 py-3 px-4 w-16 text-center border-r border-slate-800">NO</th>
                                                 <th class="py-3 px-5 border-r border-slate-800">NAMA SEKOLAH / REGU</th>
                                                 <th class="py-3 px-4 text-center border-r border-slate-800 w-44">TOTAL NILAI SOAL AMPLOP</th>
                                                 <th class="py-3 px-4 text-center border-r border-slate-800 w-48">TOTAL NILAI SOAL REBUTAN</th>
@@ -460,7 +460,7 @@
                                                     $rowBg = $isWinner ? 'bg-emerald-50/70 font-bold border-l-4 border-l-emerald-500' : 'hover:bg-slate-50 border-l-4 border-l-transparent';
                                                 @endphp
                                                 <tr class="{{ $rowBg }} transition" id="row-semi-{{ $t->id }}" data-termin="{{ $tNum }}">
-                                                    <td class="py-3.5 px-4 text-center font-mono font-bold text-slate-800">
+                                                    <td class="sticky left-0 z-10 bg-white py-3.5 px-4 text-center font-mono font-bold text-slate-800">
                                                         <input type="hidden" name="semi_termin[{{ $t->id }}]" value="{{ $tNum }}">
                                                         {{ $tIdx + 1 }}
                                                     </td>
@@ -551,7 +551,7 @@
                     <table class="w-full text-left text-xs border-collapse">
                         <thead>
                             <tr class="bg-slate-900 text-white uppercase text-[11px] tracking-wider font-black">
-                                <th class="py-3 px-4 w-16 text-center border-r border-slate-800">NO</th>
+                                <th class="sticky left-0 z-30 bg-slate-900 py-3 px-4 w-16 text-center border-r border-slate-800">NO</th>
                                 <th class="py-3 px-5 border-r border-slate-800">NAMA SEKOLAH / REGU</th>
                                 <th class="py-3 px-4 text-center border-r border-slate-800 w-36">TERMIN ASAL</th>
                                 <th class="py-3 px-4 text-center border-r border-slate-800 w-44">POIN TOTAL SEMIFINAL</th>
@@ -566,7 +566,7 @@
                                     $rowClass = $isH1 ? 'bg-amber-50/80 font-bold' : ($isH2 ? 'bg-amber-50/40 font-bold' : '');
                                 @endphp
                                 <tr class="{{ $rowClass }}">
-                                    <td class="py-3.5 px-4 text-center font-mono font-bold text-slate-800">
+                                    <td class="sticky left-0 z-10 bg-white py-3.5 px-4 text-center font-mono font-bold text-slate-800">
                                         {{ $nIdx + 1 }}
                                     </td>
                                     <td class="py-3.5 px-5">
@@ -667,7 +667,7 @@
                         <table class="w-full text-left text-xs border-collapse">
                             <thead>
                                 <tr class="bg-slate-900 text-white uppercase text-[11px] tracking-wider font-black">
-                                    <th class="py-3.5 px-4 w-16 text-center border-r border-slate-800">NO</th>
+                                    <th class="sticky left-0 z-30 bg-slate-900 py-3.5 px-4 w-16 text-center border-r border-slate-800">NO</th>
                                     <th class="py-3.5 px-5 border-r border-slate-800">NAMA SEKOLAH / REGU FINALIS</th>
                                     <th class="py-3.5 px-4 text-center border-r border-slate-800 w-44">TOTAL NILAI SOAL AMPLOP</th>
                                     <th class="py-3.5 px-4 text-center border-r border-slate-800 w-52">TOTAL NILAI REBUTAN BERTINGKAT</th>
@@ -687,7 +687,7 @@
                                         $teamName = $ft->team_name ?? ($ft->registration?->school_name ?? 'Finalis ' . ($fIdx + 1));
                                     @endphp
                                     <tr class="{{ $isJuara1 ? 'bg-amber-50/70 font-bold border-l-4 border-l-amber-500' : ($isJuara2 ? 'bg-slate-100/60 font-bold border-l-4 border-l-slate-400' : ($isJuara3 ? 'bg-amber-50/40 font-bold border-l-4 border-l-amber-700' : 'hover:bg-slate-50 border-l-4 border-l-transparent')) }} transition" id="row-final-{{ $ft->id }}" data-team-id="{{ $ft->id }}" data-team-name="{{ $teamName }}">
-                                        <td class="py-3.5 px-4 text-center font-mono font-bold text-slate-800" id="final-no-{{ $ft->id }}">
+                                        <td class="sticky left-0 z-10 bg-white py-3.5 px-4 text-center font-mono font-bold text-slate-800" id="final-no-{{ $ft->id }}">
                                             {{ $fIdx + 1 }}
                                         </td>
                                         <td class="py-3.5 px-5">

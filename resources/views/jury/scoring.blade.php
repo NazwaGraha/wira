@@ -7,6 +7,19 @@
     .pill-active-theme {
         {!! $pillActiveStyle ?? '' !!}
     }
+    .input-time-lg {
+        font-size: 1.65rem !important;
+        line-height: 1 !important;
+    }
+    .no-native-spinner::-webkit-outer-spin-button,
+    .no-native-spinner::-webkit-inner-spin-button {
+        -webkit-appearance: none;
+        margin: 0;
+    }
+    .no-native-spinner {
+        -moz-appearance: textfield;
+        appearance: textfield;
+    }
 </style>
 @endpush
 
@@ -65,7 +78,7 @@
     $existingSubtotals = $existingSubtotals ?? [];
 @endphp
 
-<div class="flex-1 flex flex-col bg-slate-950 text-slate-100 min-h-screen pb-28">
+<div class="flex-1 flex flex-col bg-slate-950 text-slate-100 min-h-screen pb-4">
 
     <!-- ================= HEADER CARD (DENGAN TEMA WARNA SESUAI TINGKATAN) ================= -->
     <div class="bg-gradient-to-r {{ $headerGradient }} px-4 pt-3 pb-3.5 shrink-0">
@@ -140,41 +153,142 @@
         </div>
     @endif
 
-    <!-- Carousel Horizontal No. Urut Peserta (Dapat Di-toggle) -->
-    <div id="carousel-teams-box" class="bg-slate-900 border-b border-slate-800 px-3 py-2 shrink-0">
-        <div class="flex items-center justify-between text-[9px] font-bold text-slate-400 uppercase tracking-wider mb-1.5">
-            <span>PILIH NO. URUT PESERTA:</span>
-            <span class="text-emerald-400 font-bold">
-                {{ $teams->filter(fn($t) => $t->scores->isNotEmpty())->count() }} / {{ $teams->count() }} Dinilai
+    @if ($errors->any())
+        <div role="alert" class="m-3 p-3 rounded-xl bg-rose-950/80 border border-rose-500/40 text-rose-300 text-xs shadow-xs">
+            <p class="font-bold mb-1">Nilai belum tersimpan. Periksa kembali input berikut:</p>
+            <ul class="list-disc pl-4 space-y-1">
+                @foreach ($errors->all() as $error)
+                    <li>{{ $error }}</li>
+                @endforeach
+            </ul>
+        </div>
+    @endif
+
+    <!-- Grid No. Urut Peserta Mobile (5 Kolom x Maks. 3 Baris / 15 Kartu per Halaman) -->
+    @php
+        $orderedTeams = $teams->values();
+        $totalTeamsCount = $orderedTeams->count();
+        $scoredTeamsCount = $isJury
+            ? $juryScoresByTeam->count()
+            : $orderedTeams->filter(fn ($t) => $t->scores->isNotEmpty())->count();
+        $teamsPerPage = 15; // 5 kolom x 3 baris
+        $teamPages = $orderedTeams->chunk($teamsPerPage);
+        $totalTeamPages = max(1, $teamPages->count());
+        $activeTeamIndex = $activeTeam
+            ? $orderedTeams->search(fn ($t) => $t->id === $activeTeam->id)
+            : 0;
+        $initialTeamPage = $activeTeamIndex !== false
+            ? ((int) floor($activeTeamIndex / $teamsPerPage)) + 1
+            : 1;
+        $isWiraLevel = $catLevel === 'Wira';
+        $activePillBg = $isWiraLevel ? 'bg-slate-950/20 text-slate-950' : 'bg-black/25 text-white';
+        $pageBtnActiveClass = $isWiraLevel
+            ? 'bg-amber-500 text-slate-950 border-amber-400 shadow-sm'
+            : ($catLevel === 'Mula'
+                ? 'bg-emerald-600 text-white border-emerald-400 shadow-sm'
+                : 'bg-blue-600 text-white border-sky-400 shadow-sm');
+        $pageBtnInactiveClass = 'bg-slate-800 text-slate-300 border-slate-700 hover:border-slate-500';
+    @endphp
+    <div id="carousel-teams-box" class="bg-slate-900 border-b {{ $activeBorder }} px-3 py-3 shrink-0" data-current-page="{{ $initialTeamPage }}" data-total-pages="{{ $totalTeamPages }}">
+        <div class="flex items-center justify-between gap-2 mb-2.5">
+            <span class="text-[10px] font-extrabold text-slate-300 uppercase tracking-wider">PILIH NO. URUT PESERTA:</span>
+            <span class="text-[10px] font-extrabold text-emerald-400 bg-emerald-950/70 border border-emerald-500/40 px-2.5 py-0.5 rounded-full tracking-wide shrink-0">
+                {{ $scoredTeamsCount }} / {{ $totalTeamsCount }} DINILAI
             </span>
         </div>
-        
-        <div class="flex items-center gap-1.5 overflow-x-auto scroll-hidden pb-1">
-            @forelse ($teams as $t)
+
+        @if ($totalTeamsCount === 0)
+            <div class="text-xs text-slate-500 py-2 italic text-center bg-slate-950/50 rounded-xl border border-dashed border-slate-800">
+                Belum ada regu terdaftar di cabang lomba ini.
+            </div>
+        @else
+            @foreach ($teamPages as $pageIdx => $pageTeams)
                 @php
-                    $isActive = $activeTeam && $activeTeam->id === $t->id;
-                    $hasScore = $t->scores->isNotEmpty();
-                    $scoreVal = $hasScore ? number_format($t->scores->first()->final_score, 0) : null;
-                    $badgeNo = $t->order_number ?: ($t->team_label ?: $loop->iteration);
+                    $pageNum = $pageIdx + 1;
                 @endphp
-                <a href="{{ route('jury.scoring', ['category' => $category->id, 'team_id' => $t->id]) }}"
-                    class="shrink-0 px-2.5 py-1.5 rounded-xl flex flex-col items-center transition active:scale-95
-                    {{ $isActive ? $orderBadge . ' ring-2 ring-white/50 scale-105' : ($hasScore ? 'bg-slate-800 text-emerald-400 border border-emerald-500/40' : 'bg-slate-900 text-slate-400 border border-slate-800') }}">
-                    <span class="font-mono text-xs font-black">{{ $badgeNo }}</span>
-                    <span class="text-[7.5px] leading-tight {{ $isActive ? 'text-white/90 font-bold' : ($hasScore ? 'text-emerald-400' : 'text-slate-500') }}">
-                        @if ($isActive)
-                            Menilai
-                        @elseif ($hasScore)
-                            ✓ {{ $scoreVal }}
-                        @else
-                            Belum
-                        @endif
+                <div class="team-page-grid grid grid-cols-5 gap-2 {{ $pageNum !== $initialTeamPage ? 'hidden' : '' }}" data-team-page="{{ $pageNum }}">
+                    @foreach ($pageTeams as $t)
+                        @php
+                            $globalNumber = ($pageIdx * $teamsPerPage) + $loop->iteration;
+                            $isActive = $activeTeam && $activeTeam->id === $t->id;
+                            $teamScore = $isJury ? $juryScoresByTeam->get($t->id) : $t->scores->first();
+                            $hasScore = $teamScore !== null;
+                            $scoreVal = $hasScore ? number_format((float) $teamScore->final_score, 0) : null;
+                            $badgeNo = $t->order_number ?: $globalNumber;
+                        @endphp
+                        <a href="{{ route('jury.scoring', ['category' => $category->id, 'team_id' => $t->id]) }}"
+                            title="Peserta {{ $badgeNo }}{{ $t->school_name ? ' - ' . $t->school_name : '' }}"
+                            class="relative w-full min-w-0 min-h-[58px] px-1 py-2 rounded-xl flex flex-col items-center justify-center gap-1 transition active:scale-95 select-none
+                            {{ $isActive
+                                ? $orderBadge . ' ring-2 ring-white/90 shadow-lg'
+                                : ($hasScore
+                                    ? 'bg-slate-800/95 text-white border border-emerald-500/60 hover:border-emerald-400'
+                                    : 'bg-slate-950/80 text-slate-200 border border-slate-700/80 hover:border-slate-500') }}">
+                            @if ($hasScore && ! $isActive)
+                                <span class="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-emerald-950 border border-emerald-400/90 flex items-center justify-center text-emerald-400 text-[8px] shadow-xs">
+                                    <i class="fa-solid fa-check"></i>
+                                </span>
+                            @endif
+
+                            <span class="font-mono-num text-[13px] font-black leading-none tracking-tight whitespace-nowrap {{ $isActive ? '' : ($hasScore ? 'text-white' : 'text-slate-200') }}">
+                                {{ $badgeNo }}
+                            </span>
+
+                            @if ($isActive)
+                                <span class="text-[8.5px] font-extrabold leading-none px-1.5 py-0.5 rounded-full whitespace-nowrap {{ $activePillBg }}">
+                                    ● Menilai
+                                </span>
+                            @elseif ($hasScore)
+                                <span class="font-mono-num text-[10px] font-extrabold leading-none px-1.5 py-0.5 rounded-md bg-emerald-950/90 border border-emerald-500/30 text-emerald-300 whitespace-nowrap">
+                                    {{ $scoreVal }}
+                                </span>
+                            @else
+                                <span class="text-[9.5px] font-semibold leading-none text-slate-500 whitespace-nowrap">
+                                    Belum
+                                </span>
+                            @endif
+                        </a>
+                    @endforeach
+                </div>
+            @endforeach
+
+            @if ($totalTeamPages > 1)
+                <div class="mt-3 pt-2.5 border-t border-slate-800/90 flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-1.5 overflow-x-auto scroll-hidden">
+                        <button type="button" id="team-page-prev" onclick="changeTeamPage(-1)"
+                            aria-label="Halaman peserta sebelumnya"
+                            class="w-7 h-7 rounded-lg bg-slate-800 border border-slate-700 text-slate-200 hover:border-slate-500 disabled:opacity-35 disabled:cursor-not-allowed flex items-center justify-center text-[11px] shrink-0 active:scale-95 transition">
+                            <i class="fa-solid fa-chevron-left"></i>
+                        </button>
+
+                        @for ($p = 1; $p <= $totalTeamPages; $p++)
+                            @php
+                                $rangeStart = (($p - 1) * $teamsPerPage) + 1;
+                                $rangeEnd = min($p * $teamsPerPage, $totalTeamsCount);
+                            @endphp
+                            <button type="button"
+                                onclick="goToTeamPage({{ $p }})"
+                                data-team-page-btn="{{ $p }}"
+                                data-active-class="{{ $pageBtnActiveClass }}"
+                                data-inactive-class="{{ $pageBtnInactiveClass }}"
+                                class="px-2.5 h-7 rounded-lg border text-[11px] font-extrabold whitespace-nowrap shrink-0 active:scale-95 transition {{ $p === $initialTeamPage ? $pageBtnActiveClass : $pageBtnInactiveClass }}">
+                                {{ $rangeStart }}–{{ $rangeEnd }}
+                            </button>
+                        @endfor
+
+                        <button type="button" id="team-page-next" onclick="changeTeamPage(1)"
+                            aria-label="Halaman peserta berikutnya"
+                            class="w-7 h-7 rounded-lg bg-slate-800 border border-slate-700 text-slate-200 hover:border-slate-500 disabled:opacity-35 disabled:cursor-not-allowed flex items-center justify-center text-[11px] shrink-0 active:scale-95 transition">
+                            <i class="fa-solid fa-chevron-right"></i>
+                        </button>
+                    </div>
+
+                    <span id="team-page-indicator" class="text-[10px] font-bold text-slate-400 whitespace-nowrap shrink-0">
+                        Hal {{ $initialTeamPage }} / {{ $totalTeamPages }}
                     </span>
-                </a>
-            @empty
-                <div class="text-xs text-slate-500 py-1 italic">Belum ada regu terdaftar di cabang lomba ini.</div>
-            @endforelse
-        </div>
+                </div>
+            @endif
+        @endif
     </div>
 
     @if ($activeTeam)
@@ -226,8 +340,10 @@
         </div>
 
         <!-- ================= FORM PENILAIAN GRID SESUAI KATEGORI (DARK SLATE NETRAL) ================= -->
-        <form id="scoring-form" action="{{ route('jury.save-score', ['category' => $category->id, 'team' => $activeTeam->id]) }}" method="POST" class="p-3 space-y-3 flex-1">
+        <form id="scoring-form" action="{{ route('jury.save-score', ['category' => $category->id, 'team' => $activeTeam->id]) }}" method="POST" novalidate class="p-3 space-y-3 flex-1">
             @csrf
+
+            <div id="score-save-feedback" hidden role="alert" class="p-3 rounded-xl bg-rose-950/80 border border-rose-500/40 text-rose-300 text-xs"></div>
 
             <!-- Hidden Inputs Penampung Skor & Waktu -->
             <input type="hidden" name="final_score" id="input-final-score" value="{{ old('final_score', $activeScore ? $activeScore->final_score : '0') }}">
@@ -302,16 +418,44 @@
                         </span>
                     </div>
 
-                    <!-- Manual Time Inputs (Bisa diketik menit & detik secara langsung) -->
-                    <div class="bg-slate-950/70 p-2.5 rounded-xl border border-slate-800 flex items-center justify-between text-xs">
-                        <span class="text-[10px] text-slate-300 font-bold flex items-center gap-1">
-                            <i class="fa-solid fa-pen text-[9px] text-slate-400"></i> Ketik Manual:
-                        </span>
-                        <div class="flex items-center gap-1 font-mono font-black">
-                            <input type="number" id="input-minutes-box" min="0" max="59" value="{{ $recordedMinutes }}" oninput="handleManualTimeChange()" class="w-12 h-7 text-center font-bold text-xs bg-slate-900 text-white border border-slate-700 rounded-lg focus:outline-none focus:border-blue-500" placeholder="00">
-                            <span class="text-slate-400">:</span>
-                            <input type="number" id="input-seconds-box" min="0" max="59" value="{{ $recordedSeconds }}" oninput="handleManualTimeChange()" class="w-12 h-7 text-center font-bold text-xs bg-slate-900 text-white border border-slate-700 rounded-lg focus:outline-none focus:border-blue-500" placeholder="00">
-                            <span class="text-[9px] text-slate-400 ml-1">m:d</span>
+                    <!-- Manual Time Inputs (Diperbesar agar mudah dibaca & diketik di mobile) -->
+                    <div class="bg-slate-950/80 p-3 rounded-xl border border-slate-700/80 space-y-2.5">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs text-slate-200 font-extrabold flex items-center gap-1.5">
+                                <i class="fa-solid fa-pen text-[11px] text-amber-400"></i> Ketik Manual Waktu:
+                            </span>
+                            <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Menit : Detik</span>
+                        </div>
+                        <div class="grid grid-cols-[1fr_auto_1fr] items-center gap-2.5">
+                            <div class="flex flex-col items-center gap-1">
+                                <div class="w-full h-16 flex items-stretch bg-slate-900 border-2 border-slate-700 rounded-xl overflow-hidden focus-within:border-amber-400 focus-within:ring-2 focus-within:ring-amber-400/30 transition">
+                                    <input type="number" id="input-minutes-box" inputmode="numeric" min="0" max="59" value="{{ $recordedMinutes }}" oninput="handleManualTimeChange()" class="input-time-lg no-native-spinner flex-1 min-w-0 h-full text-center font-mono-num font-black bg-transparent text-white focus:outline-none" placeholder="00">
+                                    <div class="w-11 shrink-0 flex flex-col border-l border-slate-700/90 bg-slate-800/90">
+                                        <button type="button" onclick="stepManualTime('input-minutes-box', 1)" aria-label="Tambah menit" class="flex-1 flex items-center justify-center text-slate-100 hover:bg-amber-500/25 hover:text-amber-300 active:bg-amber-500 active:text-slate-950 border-b border-slate-700/90 transition">
+                                            <i class="fa-solid fa-chevron-up text-sm"></i>
+                                        </button>
+                                        <button type="button" onclick="stepManualTime('input-minutes-box', -1)" aria-label="Kurangi menit" class="flex-1 flex items-center justify-center text-slate-100 hover:bg-amber-500/25 hover:text-amber-300 active:bg-amber-500 active:text-slate-950 transition">
+                                            <i class="fa-solid fa-chevron-down text-sm"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                                <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Menit</span>
+                            </div>
+                            <span class="text-3xl font-mono-num font-black text-slate-400 pb-4">:</span>
+                            <div class="flex flex-col items-center gap-1">
+                                <div class="w-full h-16 flex items-stretch bg-slate-900 border-2 border-slate-700 rounded-xl overflow-hidden focus-within:border-amber-400 focus-within:ring-2 focus-within:ring-amber-400/30 transition">
+                                    <input type="number" id="input-seconds-box" inputmode="numeric" min="0" max="59" value="{{ $recordedSeconds }}" oninput="handleManualTimeChange()" class="input-time-lg no-native-spinner flex-1 min-w-0 h-full text-center font-mono-num font-black bg-transparent text-white focus:outline-none" placeholder="00">
+                                    <div class="w-11 shrink-0 flex flex-col border-l border-slate-700/90 bg-slate-800/90">
+                                        <button type="button" onclick="stepManualTime('input-seconds-box', 1)" aria-label="Tambah detik" class="flex-1 flex items-center justify-center text-slate-100 hover:bg-amber-500/25 hover:text-amber-300 active:bg-amber-500 active:text-slate-950 border-b border-slate-700/90 transition">
+                                            <i class="fa-solid fa-chevron-up text-sm"></i>
+                                        </button>
+                                        <button type="button" onclick="stepManualTime('input-seconds-box', -1)" aria-label="Kurangi detik" class="flex-1 flex items-center justify-center text-slate-100 hover:bg-amber-500/25 hover:text-amber-300 active:bg-amber-500 active:text-slate-950 transition">
+                                            <i class="fa-solid fa-chevron-down text-sm"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                                <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Detik</span>
+                            </div>
                         </div>
                     </div>
 
@@ -710,62 +854,59 @@
                 <!-- 3. RUBRIK LOMBA MEWARNAI (MULA) -->
                 <!-- ========================================================================= -->
                 @php
-                    $v1 = floatval($existingRubric['criteria_1'] ?? 38);
-                    $v2 = floatval($existingRubric['criteria_2'] ?? 36);
-                    $v3 = floatval($existingRubric['criteria_3'] ?? 18);
+                    $v1 = old('rubric.criteria_1', $existingRubric['criteria_1'] ?? '');
+                    $v2 = old('rubric.criteria_2', $existingRubric['criteria_2'] ?? '');
+                    $v3 = old('rubric.criteria_3', $existingRubric['criteria_3'] ?? '');
                 @endphp
-
-                <input type="hidden" name="rubric[criteria_1]" id="rubric_c1" value="{{ $v1 }}" class="rubric-mewarnai-item">
-                <input type="hidden" name="rubric[criteria_2]" id="rubric_c2" value="{{ $v2 }}" class="rubric-mewarnai-item">
-                <input type="hidden" name="rubric[criteria_3]" id="rubric_c3" value="{{ $v3 }}" class="rubric-mewarnai-item">
 
                 <div class="space-y-2.5">
                     <!-- Kriteria 1: Kerapihan & Kebersihan (Max 40) -->
                     <div class="bg-slate-900 rounded-2xl p-3 border border-slate-800">
-                        <div class="flex items-center justify-between mb-1">
+                        <div class="flex items-center justify-between gap-2 mb-1.5">
                             <span class="text-[11px] font-bold text-slate-200">1. Kerapihan & Kebersihan</span>
-                            <span id="display_c1" class="font-mono font-black text-xs text-sky-400">{{ $v1 }} / 40</span>
+                            <span class="shrink-0 rounded-full bg-amber-200/80 px-2.5 py-0.5 text-[10px] font-mono font-bold text-amber-900">1 - 40 poin</span>
                         </div>
-                        <p class="text-[8.5px] text-slate-400 mb-2">Goresan tidak keluar batas pola dan kertas bersih tanpa noda.</p>
-                        <input type="range" min="1" max="40" value="{{ $v1 }}" oninput="setMewarnaiScore('c1', this.value)" class="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer mb-2 accent-sky-400">
-                        <div class="grid grid-cols-4 gap-1">
-                            <button type="button" onclick="setMewarnaiScore('c1', 20)" class="py-1 rounded bg-slate-800 hover:bg-slate-700 text-[9px] text-slate-300 font-bold">20</button>
-                            <button type="button" onclick="setMewarnaiScore('c1', 30)" class="py-1 rounded bg-slate-800 hover:bg-slate-700 text-[9px] text-slate-300 font-bold">30</button>
-                            <button type="button" onclick="setMewarnaiScore('c1', 38)" class="py-1 rounded bg-blue-600 text-white text-[9px] font-black shadow">38</button>
-                            <button type="button" onclick="setMewarnaiScore('c1', 40)" class="py-1 rounded bg-slate-800 hover:bg-slate-700 text-[9px] text-slate-300 font-bold">40</button>
-                        </div>
+                        <input type="number" name="rubric[criteria_1]" id="rubric_c1" class="rubric-mewarnai-item w-full rounded-xl border border-amber-300 bg-amber-50/80 px-3 py-2 text-center font-mono font-black text-base text-amber-900 focus:outline-none focus:ring-2 focus:ring-amber-500" min="0" max="40" step="0.01" value="{{ $v1 }}" placeholder="1 - 40" aria-label="Nilai kerapihan dan kebersihan" oninput="recalculateMewarnai()">
+                        <p class="text-[8.5px] text-slate-400 mt-2">Goresan tidak keluar batas pola dan kertas bersih tanpa noda.</p>
                     </div>
 
                     <!-- Kriteria 2: Kombinasi Warna (Max 40) -->
                     <div class="bg-slate-900 rounded-2xl p-3 border border-slate-800">
-                        <div class="flex items-center justify-between mb-1">
+                        <div class="flex items-center justify-between gap-2 mb-1.5">
                             <span class="text-[11px] font-bold text-slate-200">2. Kombinasi Warna & Estetika</span>
-                            <span id="display_c2" class="font-mono font-black text-xs text-sky-400">{{ $v2 }} / 40</span>
+                            <span class="shrink-0 rounded-full bg-sky-200/80 px-2.5 py-0.5 text-[10px] font-mono font-bold text-sky-900">1 - 40 poin</span>
                         </div>
-                        <p class="text-[8.5px] text-slate-400 mb-2">Harmonisasi pencampuran warna, gradasi halus & teknik.</p>
-                        <input type="range" min="1" max="40" value="{{ $v2 }}" oninput="setMewarnaiScore('c2', this.value)" class="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer mb-2 accent-sky-400">
-                        <div class="grid grid-cols-4 gap-1">
-                            <button type="button" onclick="setMewarnaiScore('c2', 20)" class="py-1 rounded bg-slate-800 hover:bg-slate-700 text-[9px] text-slate-300 font-bold">20</button>
-                            <button type="button" onclick="setMewarnaiScore('c2', 30)" class="py-1 rounded bg-slate-800 hover:bg-slate-700 text-[9px] text-slate-300 font-bold">30</button>
-                            <button type="button" onclick="setMewarnaiScore('c2', 36)" class="py-1 rounded bg-blue-600 text-white text-[9px] font-black shadow">36</button>
-                            <button type="button" onclick="setMewarnaiScore('c2', 40)" class="py-1 rounded bg-slate-800 hover:bg-slate-700 text-[9px] text-slate-300 font-bold">40</button>
-                        </div>
+                        <input type="number" name="rubric[criteria_2]" id="rubric_c2" class="rubric-mewarnai-item w-full rounded-xl border border-sky-300 bg-sky-50/80 px-3 py-2 text-center font-mono font-black text-base text-sky-900 focus:outline-none focus:ring-2 focus:ring-sky-500" min="0" max="40" step="0.01" value="{{ $v2 }}" placeholder="1 - 40" aria-label="Nilai kombinasi warna dan estetika" oninput="recalculateMewarnai()">
+                        <p class="text-[8.5px] text-slate-400 mt-2">Harmonisasi pencampuran warna, gradasi halus & teknik.</p>
                     </div>
 
                     <!-- Kriteria 3: Kreativitas (Max 20) -->
                     <div class="bg-slate-900 rounded-2xl p-3 border border-slate-800">
-                        <div class="flex items-center justify-between mb-1">
+                        <div class="flex items-center justify-between gap-2 mb-1.5">
                             <span class="text-[11px] font-bold text-slate-200">3. Kreativitas & Inovasi</span>
-                            <span id="display_c3" class="font-mono font-black text-xs text-sky-400">{{ $v3 }} / 20</span>
+                            <span class="shrink-0 rounded-full bg-emerald-200/80 px-2.5 py-0.5 text-[10px] font-mono font-bold text-emerald-900">1 - 20 poin</span>
                         </div>
-                        <p class="text-[8.5px] text-slate-400 mb-2">Penambahan ornamen latar belakang kreatif dan keberanian inovasi.</p>
-                        <input type="range" min="1" max="20" value="{{ $v3 }}" oninput="setMewarnaiScore('c3', this.value)" class="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer mb-2 accent-sky-400">
-                        <div class="grid grid-cols-4 gap-1">
-                            <button type="button" onclick="setMewarnaiScore('c3', 10)" class="py-1 rounded bg-slate-800 hover:bg-slate-700 text-[9px] text-slate-300 font-bold">10</button>
-                            <button type="button" onclick="setMewarnaiScore('c3', 15)" class="py-1 rounded bg-slate-800 hover:bg-slate-700 text-[9px] text-slate-300 font-bold">15</button>
-                            <button type="button" onclick="setMewarnaiScore('c3', 18)" class="py-1 rounded bg-blue-600 text-white text-[9px] font-black shadow">18</button>
-                            <button type="button" onclick="setMewarnaiScore('c3', 20)" class="py-1 rounded bg-slate-800 hover:bg-slate-700 text-[9px] text-slate-300 font-bold">20</button>
-                        </div>
+                        <input type="number" name="rubric[criteria_3]" id="rubric_c3" class="rubric-mewarnai-item w-full rounded-xl border border-emerald-300 bg-emerald-50/80 px-3 py-2 text-center font-mono font-black text-base text-emerald-900 focus:outline-none focus:ring-2 focus:ring-emerald-500" min="0" max="20" step="0.01" value="{{ $v3 }}" placeholder="1 - 20" aria-label="Nilai kreativitas dan inovasi" oninput="recalculateMewarnai()">
+                        <p class="text-[8.5px] text-slate-400 mt-2">Penambahan ornamen latar belakang kreatif dan keberanian inovasi.</p>
+                    </div>
+                </div>
+
+                <div class="bg-slate-900 rounded-2xl p-3.5 border border-slate-800">
+                    <div class="flex items-center justify-between mb-1.5">
+                        <label class="text-xs font-black text-slate-200 uppercase tracking-wide">
+                            Waktu Pelaksanaan
+                        </label>
+                        <span class="text-[10px] text-slate-400 font-mono font-bold">mm:ss</span>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <label class="flex items-center gap-2 text-xs text-slate-400 font-bold">
+                            Menit:
+                            <input type="number" name="manual_minutes" id="input-minutes-box" value="{{ old('manual_minutes', $recordedMinutes) }}" min="0" max="180" step="1" oninput="syncManualTime()" class="w-full bg-black/40 border border-slate-700 rounded-xl py-2 text-center font-mono font-black text-lg text-white">
+                        </label>
+                        <label class="flex items-center gap-2 text-xs text-slate-400 font-bold">
+                            Detik:
+                            <input type="number" name="manual_seconds" id="input-seconds-box" value="{{ old('manual_seconds', $recordedSeconds) }}" min="0" max="59" step="1" oninput="syncManualTime()" class="w-full bg-black/40 border border-slate-700 rounded-xl py-2 text-center font-mono font-black text-lg text-white">
+                        </label>
                     </div>
                 </div>
 
@@ -1342,14 +1483,14 @@
                 <div class="bg-slate-900 rounded-2xl p-3.5 border border-slate-800">
                     <div class="flex items-center justify-between mb-1.5">
                         <label class="text-xs font-black text-slate-200 uppercase tracking-wide">
-                            Nilai Praktik (0 - 100)
+                            Nilai / Poin
                         </label>
                         <span class="text-[10px] text-slate-400 font-bold">Maks. 100</span>
                     </div>
                     <div class="flex items-center gap-2">
                         <button type="button" onclick="adjustGeneralScore(-1)" class="w-12 h-12 rounded-xl bg-slate-800 hover:bg-slate-700 font-black text-slate-200 text-2xl flex items-center justify-center active:scale-95 transition">-</button>
-                        <input type="number" step="0.1" name="fallback_score" id="input-general-score" 
-                            value="{{ old('final_score', $activeScore ? $activeScore->final_score : '85.0') }}" 
+                        <input type="number" step="0.1" name="fallback_score" id="input-general-score"
+                            value="{{ old('fallback_score', old('final_score', $activeScore ? $activeScore->final_score : '0')) }}"
                             oninput="updateGeneralScore(this.value)"
                             class="flex-1 bg-black/40 border border-slate-700 rounded-xl py-2.5 px-3 text-center font-mono font-black text-2xl text-white focus:outline-none focus:border-blue-500 shadow-inner">
                         <button type="button" onclick="adjustGeneralScore(1)" class="w-12 h-12 rounded-xl bg-slate-800 hover:bg-slate-700 font-black text-slate-200 text-2xl flex items-center justify-center active:scale-95 transition">+</button>
@@ -1366,11 +1507,11 @@
                     <div class="grid grid-cols-2 gap-3">
                         <div class="flex items-center gap-2">
                             <span class="text-xs text-slate-400 font-bold">Menit:</span>
-                            <input type="number" id="input-minutes-box" value="{{ $recordedMinutes }}" min="0" max="180" oninput="document.getElementById('input-minutes').value = this.value" class="w-full bg-black/40 border border-slate-700 rounded-xl py-2 text-center font-mono font-black text-lg text-white">
+                            <input type="number" name="manual_minutes" id="input-minutes-box" value="{{ old('manual_minutes', $recordedMinutes) }}" min="0" max="180" step="1" oninput="document.getElementById('input-minutes').value = this.value" class="w-full bg-black/40 border border-slate-700 rounded-xl py-2 text-center font-mono font-black text-lg text-white">
                         </div>
                         <div class="flex items-center gap-2">
                             <span class="text-xs text-slate-400 font-bold">Detik:</span>
-                            <input type="number" id="input-seconds-box" value="{{ $recordedSeconds }}" min="0" max="59" oninput="document.getElementById('input-seconds').value = this.value" class="w-full bg-black/40 border border-slate-700 rounded-xl py-2 text-center font-mono font-black text-lg text-white">
+                            <input type="number" name="manual_seconds" id="input-seconds-box" value="{{ old('manual_seconds', $recordedSeconds) }}" min="0" max="59" step="1" oninput="document.getElementById('input-seconds').value = this.value" class="w-full bg-black/40 border border-slate-700 rounded-xl py-2 text-center font-mono font-black text-lg text-white">
                         </div>
                     </div>
                 </div>
@@ -1382,8 +1523,8 @@
                 <input type="text" name="notes" value="{{ old('notes', $activeScore?->notes) }}" placeholder="Contoh: Sangat percaya diri, gerakan tanggap & kompak..." class="w-full text-xs p-2.5 bg-black/40 border border-slate-800 rounded-xl text-slate-200 placeholder-slate-600 focus:outline-none focus:border-blue-500">
             </div>
 
-            <!-- ================= FIXED BOTTOM ACTION BAR ================= -->
-            <div class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[480px] p-3 bg-slate-900/95 backdrop-blur-md border-t border-slate-800 z-40 shadow-2xl flex items-center justify-between">
+            <!-- ================= FORM ACTION BAR ================= -->
+            <div class="w-full mt-2 mb-2 p-3 bg-slate-900/95 border border-slate-800 rounded-xl shadow-2xl flex items-center justify-between">
                 <div>
                     <div id="bottom-bar-subtitle" class="text-[8.5px] text-slate-400 font-bold uppercase tracking-wider">TOTAL SKOR AKHIR</div>
                     <div class="flex items-baseline gap-1">
@@ -1391,7 +1532,7 @@
                         <span id="bottom-bar-max" class="text-[10px] text-slate-400 font-normal">/ 100</span>
                     </div>
                 </div>
-                <button type="submit" class="px-4 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-black text-xs flex items-center gap-2 shadow-lg active:scale-95 transition">
+                <button type="submit" class="px-4 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-black text-xs flex items-center gap-2 shadow-lg active:scale-95 transition disabled:opacity-50 disabled:cursor-not-allowed">
                     <span>SIMPAN & LANJUT</span>
                     <i class="fa-solid fa-arrow-right text-[10px]"></i>
                 </button>
@@ -1540,6 +1681,17 @@
                 activeBtn.classList.add('pill-active-theme', 'text-white');
             }
         }
+    }
+
+    function stepManualTime(inputId, delta) {
+        const input = document.getElementById(inputId);
+        if (!input) return;
+        const min = parseInt(input.min || '0', 10);
+        const max = parseInt(input.max || '59', 10);
+        const current = parseInt(input.value, 10) || 0;
+        const next = Math.max(min, Math.min(max, current + delta));
+        input.value = String(next).padStart(2, '0');
+        handleManualTimeChange();
     }
 
     function handleManualTimeChange() {
@@ -1740,13 +1892,6 @@
     }
 
     // 3. MEWARNAI
-    function setMewarnaiScore(type, val) {
-        document.getElementById('rubric_' + type).value = val;
-        const max = type === 'c3' ? 20 : 40;
-        document.getElementById('display_' + type).innerText = val + ' / ' + max;
-        recalculateMewarnai();
-    }
-
     function recalculateMewarnai() {
         let total = 0;
         document.querySelectorAll('.rubric-mewarnai-item').forEach(el => {
@@ -1856,6 +2001,102 @@
         document.getElementById('bottom-bar-score').innerText = parseFloat(val || 0).toFixed(1);
     }
 
+    function syncScoringFormBeforeSubmit() {
+        if (IS_LKTR) {
+            handleManualTimeChange();
+            recalculateLktr();
+        } else if (IS_PRS) {
+            handlePrsManualTimeChange();
+            recalculatePrs();
+        } else if (IS_MEWARNAI) {
+            syncManualTime();
+            recalculateMewarnai();
+        } else if (IS_PP) {
+            syncManualTime();
+            document.querySelectorAll('[id^="subtotal-input-"]').forEach(input => {
+                recalculateSectionPp(input.id.replace('subtotal-input-', ''));
+            });
+            recalculatePp();
+        } else if (IS_OLIM) {
+            syncManualTime();
+            recalculateMobileOlim();
+        } else {
+            const generalScore = document.getElementById('input-general-score');
+            if (generalScore) updateGeneralScore(generalScore.value);
+
+            const minutes = document.getElementById('input-minutes-box');
+            const seconds = document.getElementById('input-seconds-box');
+            if (minutes) document.getElementById('input-minutes').value = minutes.value;
+            if (seconds) document.getElementById('input-seconds').value = seconds.value;
+        }
+    }
+
+    async function submitScoringForm(event) {
+        event.preventDefault();
+
+        const form = event.currentTarget;
+        const submitButton = form.querySelector('button[type="submit"]');
+        const submitLabel = submitButton ? submitButton.querySelector('span') : null;
+        const feedback = document.getElementById('score-save-feedback');
+
+        try {
+            syncScoringFormBeforeSubmit();
+
+            if (typeof fetch !== 'function') {
+                form.submit();
+                return;
+            }
+
+            if (submitButton) submitButton.disabled = true;
+            if (submitLabel) submitLabel.innerText = 'MENYIMPAN...';
+            if (feedback) {
+                feedback.hidden = true;
+                feedback.innerText = '';
+            }
+
+            const response = await fetch(form.action, {
+                method: 'POST',
+                headers: {
+                    'Accept': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest',
+                },
+                body: new FormData(form),
+            });
+
+            if (response.redirected) {
+                window.location.assign(response.url);
+                return;
+            }
+
+            let result;
+            try {
+                result = await response.json();
+            } catch {
+                throw new Error(`Server mengirim respons yang tidak dapat dibaca (HTTP ${response.status}).`);
+            }
+
+            if (!response.ok || !result.success) {
+                const validationMessages = Object.values(result.errors || {}).flat();
+                throw new Error(validationMessages.join(' ') || result.message || `Gagal menyimpan nilai (HTTP ${response.status}).`);
+            }
+
+            if (result.next_url) {
+                window.location.assign(result.next_url);
+                return;
+            }
+
+            window.location.reload();
+        } catch (error) {
+            if (feedback) {
+                feedback.innerText = error instanceof Error ? error.message : 'Terjadi kesalahan saat menyimpan nilai.';
+                feedback.hidden = false;
+            }
+
+            if (submitButton) submitButton.disabled = false;
+            if (submitLabel) submitLabel.innerText = 'SIMPAN & LANJUT';
+        }
+    }
+
     // ================= STOPWATCH TIMER =================
     let timerInterval = null;
     let stopwatchSeconds = (parseInt('{{ $recordedMinutes }}') * 60) + parseInt('{{ $recordedSeconds }}') || 0;
@@ -1874,9 +2115,9 @@
         document.getElementById('input-minutes').value = m;
         document.getElementById('input-seconds').value = s;
         const mBox = document.getElementById('input-minutes-box');
-        if (mBox && document.activeElement !== mBox) mBox.value = (m < 10 ? '0' : '') + m;
+        if (mBox && document.activeElement !== mBox) mBox.value = String(m);
         const sBox = document.getElementById('input-seconds-box');
-        if (sBox && document.activeElement !== sBox) sBox.value = (s < 10 ? '0' : '') + s;
+        if (sBox && document.activeElement !== sBox) sBox.value = String(s);
         if (IS_LKTR) recalculateLktr();
     }
 
@@ -1913,6 +2154,11 @@
 
     // Inisialisasi perhitungan saat halaman dimuat
     document.addEventListener('DOMContentLoaded', () => {
+        const scoringForm = document.getElementById('scoring-form');
+        if (scoringForm) {
+            scoringForm.addEventListener('submit', submitScoringForm);
+        }
+
         if (IS_LKTR) recalculateLktr();
         else if (IS_PRS) {
             recalculatePrs();
@@ -2263,9 +2509,56 @@
         });
     }
 
+    function goToTeamPage(targetPage) {
+        const container = document.getElementById('carousel-teams-box');
+        if (!container) return;
+
+        const totalPages = parseInt(container.dataset.totalPages || '1', 10);
+        const page = Math.max(1, Math.min(totalPages, targetPage));
+        container.dataset.currentPage = String(page);
+
+        container.querySelectorAll('.team-page-grid').forEach(grid => {
+            const gridPage = parseInt(grid.dataset.teamPage || '1', 10);
+            grid.classList.toggle('hidden', gridPage !== page);
+        });
+
+        container.querySelectorAll('[data-team-page-btn]').forEach(btn => {
+            const btnPage = parseInt(btn.dataset.teamPageBtn || '1', 10);
+            const activeClasses = (btn.dataset.activeClass || '').split(' ').filter(Boolean);
+            const inactiveClasses = (btn.dataset.inactiveClass || '').split(' ').filter(Boolean);
+            btn.classList.remove(...activeClasses, ...inactiveClasses);
+            if (btnPage === page) {
+                btn.classList.add(...activeClasses);
+            } else {
+                btn.classList.add(...inactiveClasses);
+            }
+        });
+
+        const prevBtn = document.getElementById('team-page-prev');
+        const nextBtn = document.getElementById('team-page-next');
+        if (prevBtn) prevBtn.disabled = page <= 1;
+        if (nextBtn) nextBtn.disabled = page >= totalPages;
+
+        const indicator = document.getElementById('team-page-indicator');
+        if (indicator) {
+            indicator.textContent = 'Hal ' + page + ' / ' + totalPages;
+        }
+    }
+
+    function changeTeamPage(delta) {
+        const container = document.getElementById('carousel-teams-box');
+        if (!container) return;
+        const currentPage = parseInt(container.dataset.currentPage || '1', 10);
+        goToTeamPage(currentPage + delta);
+    }
+
     document.addEventListener('DOMContentLoaded', function() {
         if (IS_OLIM) {
             recalculateMobileOlim();
+        }
+        const teamBox = document.getElementById('carousel-teams-box');
+        if (teamBox && parseInt(teamBox.dataset.totalPages || '1', 10) > 1) {
+            goToTeamPage(parseInt(teamBox.dataset.currentPage || '1', 10));
         }
     });
 </script>

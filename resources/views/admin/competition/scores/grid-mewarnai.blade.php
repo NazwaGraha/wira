@@ -114,7 +114,7 @@
                     <table class="w-full text-center border-collapse min-w-[800px]" id="gridMewarnaiTable">
                         <thead>
                             <tr class="bg-slate-900 text-white text-xs uppercase font-black tracking-wider">
-                                <th rowspan="2" class="py-3 px-3 w-20 border-r border-slate-700">No. Urut Peserta</th>
+                                <th rowspan="2" class="sticky left-0 z-30 bg-slate-900 py-3 px-3 w-20 border-r border-slate-700">No. Urut Peserta</th>
                                 <th rowspan="2" class="py-3 px-4 text-left min-w-[240px] border-r border-slate-700">Nama Sekolah & Peserta</th>
                                 <th colspan="3" class="py-2.5 px-3 bg-slate-800 border-r border-slate-700">KRITERIA PENILAIAN</th>
                                 <th rowspan="2" class="py-3 px-4 w-32 bg-pink-600 text-white font-black border-r border-pink-700">
@@ -148,12 +148,12 @@
                                     $rank = $score?->rank ?? null;
                                     $reg = $team->registration;
                                     $school = $reg->school_name ?? ($team->team_label ?? 'Sekolah Tidak Diketahui');
-                                    $participantNo = sprintf('%02d', $team->order_number ?? ($idx + 1));
+                                    $participantNo = $team->order_number ?: sprintf('%02d', $idx + 1);
                                 @endphp
 
                                 <tr class="team-row hover:bg-pink-50/30 transition {{ $idx % 2 == 0 ? 'bg-white' : 'bg-slate-50/50' }}" data-team-id="{{ $team->id }}">
                                     {{-- No Peserta --}}
-                                    <td class="py-3 px-3 font-mono font-black text-slate-900 border-r border-slate-200">
+                                    <td class="sticky left-0 z-10 py-3 px-3 font-mono font-black text-slate-900 border-r border-slate-200 {{ $idx % 2 === 0 ? 'bg-white' : 'bg-slate-50' }} whitespace-nowrap">
                                         {{ $participantNo }}
                                     </td>
 

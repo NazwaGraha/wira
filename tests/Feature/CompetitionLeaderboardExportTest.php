@@ -270,4 +270,158 @@ class CompetitionLeaderboardExportTest extends TestCase
         $response->assertSee('Export Excel');
         $response->assertSee(route('admin.competition-leaderboard.export-excel', ['level' => 'Madya']));
     }
+
+    public function test_leaderboard_accumulates_points_for_all_levels_and_identifies_pending_jury_scores(): void
+    {
+        [$admin, $event, $madyaTierOne, $madyaTierTwo] = $this->setupTestData();
+        $levelCategories = [
+            'Mula' => [
+                CompetitionCategory::create([
+                    'competition_event_id' => $event->id,
+                    'name' => 'Pertolongan Pertama Mula',
+                    'code' => 'LPP-MULA',
+                    'level' => 'Mula',
+                    'point_tier' => 'tier_1',
+                    'is_active' => true,
+                ]),
+                CompetitionCategory::create([
+                    'competition_event_id' => $event->id,
+                    'name' => 'Tandu Mula',
+                    'code' => 'LKTR-MULA',
+                    'level' => 'Mula',
+                    'point_tier' => 'tier_2',
+                    'is_active' => true,
+                ]),
+                CompetitionCategory::create([
+                    'competition_event_id' => $event->id,
+                    'name' => 'PMR Favorite Mula',
+                    'code' => 'FAV-MULA',
+                    'level' => 'Mula',
+                    'point_tier' => 'tier_4',
+                    'is_active' => true,
+                ]),
+            ],
+            'Madya' => [
+                $madyaTierOne,
+                $madyaTierTwo,
+                CompetitionCategory::create([
+                    'competition_event_id' => $event->id,
+                    'name' => 'PMR Favorite Madya',
+                    'code' => 'FAV-MADYA',
+                    'level' => 'Madya',
+                    'point_tier' => 'tier_4',
+                    'is_active' => true,
+                ]),
+            ],
+            'Wira' => [
+                CompetitionCategory::create([
+                    'competition_event_id' => $event->id,
+                    'name' => 'Pertolongan Pertama Wira',
+                    'code' => 'LPP-WIRA',
+                    'level' => 'Wira',
+                    'point_tier' => 'tier_1',
+                    'is_active' => true,
+                ]),
+                CompetitionCategory::create([
+                    'competition_event_id' => $event->id,
+                    'name' => 'Tandu Wira',
+                    'code' => 'LKTR-WIRA',
+                    'level' => 'Wira',
+                    'point_tier' => 'tier_2',
+                    'is_active' => true,
+                ]),
+                CompetitionCategory::create([
+                    'competition_event_id' => $event->id,
+                    'name' => 'PMR Favorite Wira',
+                    'code' => 'FAV-WIRA',
+                    'level' => 'Wira',
+                    'point_tier' => 'tier_4',
+                    'is_active' => true,
+                ]),
+            ],
+        ];
+
+        foreach ($levelCategories as $level => $categories) {
+            $registration = CompetitionRegistration::create([
+                'competition_event_id' => $event->id,
+                'registration_code' => "REG-LEADERBOARD-{$level}",
+                'school_name' => "Juara {$level}",
+                'level' => $level,
+                'advisor_name' => "Pembina {$level}",
+                'advisor_phone' => '08123456789',
+                'status' => 'verified',
+            ]);
+
+            foreach ($categories as $index => $category) {
+                $team = CompetitionParticipantTeam::create([
+                    'competition_registration_id' => $registration->id,
+                    'competition_category_id' => $category->id,
+                    'order_number' => "{$level}-".($index + 1),
+                    'team_name' => "Regu {$level} ".($index + 1),
+                    'is_active' => true,
+                ]);
+
+                CompetitionScore::create([
+                    'competition_category_id' => $category->id,
+                    'competition_participant_team_id' => $team->id,
+                    'round_name' => 'Utama',
+                    'final_score' => 100 - $index,
+                    'rank' => $index + 1,
+                    'is_disqualified' => false,
+                ]);
+            }
+        }
+
+        $pendingRegistration = CompetitionRegistration::create([
+            'competition_event_id' => $event->id,
+            'registration_code' => 'REG-LEADERBOARD-PENDING',
+            'school_name' => 'Menunggu Juri Mula',
+            'level' => 'Mula',
+            'advisor_name' => 'Pembina Mula',
+            'advisor_phone' => '08123456780',
+            'status' => 'verified',
+        ]);
+        $pendingTeam = CompetitionParticipantTeam::create([
+            'competition_registration_id' => $pendingRegistration->id,
+            'competition_category_id' => $levelCategories['Mula'][0]->id,
+            'order_number' => 'Mula-3',
+            'team_name' => 'Regu Menunggu',
+            'is_active' => true,
+        ]);
+        CompetitionScore::create([
+            'competition_category_id' => $levelCategories['Mula'][0]->id,
+            'competition_participant_team_id' => $pendingTeam->id,
+            'round_name' => 'Utama',
+            'final_score' => 90,
+            'score_details' => [
+                'jury_submission_count' => 1,
+                'jury_assigned_count' => 2,
+            ],
+            'rank' => null,
+            'is_disqualified' => false,
+        ]);
+
+        $this->actingAs($admin);
+
+        foreach (['Mula', 'Madya', 'Wira'] as $level) {
+            $response = $this->get(route('admin.competition-leaderboard.index', [
+                'event_id' => $event->id,
+                'level' => $level,
+            ]));
+
+            $response->assertOk()
+                ->assertSee("Juara {$level}")
+                ->assertSee('20')
+                ->assertSee('FAV-'.strtoupper($level));
+
+            if ($level === 'Mula') {
+                $response->assertSee('1 nilai')
+                    ->assertSee('menunggu juri lain')
+                    ->assertSee('90.00')
+                    ->assertSee('Menunggu juri (1/2)');
+            } else {
+                $response->assertDontSee('menunggu juri lain');
+            }
+        }
+    }
 }

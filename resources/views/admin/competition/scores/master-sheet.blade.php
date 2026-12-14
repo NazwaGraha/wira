@@ -196,7 +196,7 @@
                         <th class="py-3.5 px-3 text-center border-r border-slate-800 w-24">WAKTU</th>
                         <th class="py-3.5 px-4 text-center border-r border-slate-800 w-28 bg-slate-950">NILAI AKHIR</th>
                         <th class="py-3.5 px-3 text-center border-r border-slate-800 w-24">PERINGKAT</th>
-                        <th class="py-3.5 px-3 text-center w-28">AKSI</th>
+                        <th class="py-3.5 px-3 text-center w-44">AKSI</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100 font-medium">
@@ -231,7 +231,7 @@
                                 default => 'bg-slate-100 text-slate-700 border-slate-200'
                             };
                         @endphp
-                        <tr class="hover:bg-slate-50/90 transition {{ $score?->rank == 1 ? 'bg-amber-50/50 font-bold' : '' }}">
+                        <tr class="hover:bg-slate-50/90 transition {{ $score?->rank == 1 ? 'bg-yellow-50/70 font-bold' : ($score?->rank == 2 ? 'bg-blue-50/60 font-bold' : ($score?->rank == 3 ? 'bg-emerald-50/50 font-bold' : '')) }}">
                             <!-- No. Urut -->
                             <td class="py-3.5 px-4 font-mono text-center font-black text-slate-800 border-r border-slate-100">
                                 <span class="inline-flex items-center justify-center px-2 py-0.5 rounded-lg bg-slate-100 border border-slate-200 text-xs">
@@ -332,15 +332,15 @@
                                     </span>
                                 @elseif($score?->rank)
                                     @if($score->rank == 1)
-                                        <span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-amber-400 text-slate-950 font-black text-xs shadow-sm" title="Juara 1">1</span>
+                                        <span class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-yellow-400 text-slate-950 font-black text-xs ring-2 ring-yellow-300/80 shadow-sm animate-pulse" title="Juara 1">1</span>
                                     @elseif($score->rank == 2)
-                                        <span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-slate-300 text-slate-950 font-black text-xs shadow-sm" title="Juara 2">2</span>
+                                        <span class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-blue-600 text-white font-black text-xs ring-2 ring-blue-300/80 shadow-sm animate-pulse" title="Juara 2">2</span>
                                     @elseif($score->rank == 3)
-                                        <span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-orange-400 text-white font-black text-xs shadow-sm" title="Juara 3">3</span>
+                                        <span class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-emerald-600 text-white font-black text-xs ring-2 ring-emerald-300/80 shadow-sm animate-pulse" title="Juara 3">3</span>
                                     @elseif($score->rank == 4)
-                                        <span class="px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 font-black text-[10px] border border-blue-200">Harapan 1</span>
+                                        <span class="inline-flex items-center justify-center px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 font-black text-[10px] border border-blue-200 whitespace-nowrap animate-pulse" title="Juara Harapan 1">Harapan 1</span>
                                     @elseif($score->rank == 5)
-                                        <span class="px-2 py-0.5 rounded-full bg-cyan-100 text-cyan-800 font-black text-[10px] border border-cyan-200">Harapan 2</span>
+                                        <span class="inline-flex items-center justify-center px-2 py-0.5 rounded-full bg-cyan-100 text-cyan-800 font-black text-[10px] border border-cyan-200 whitespace-nowrap animate-pulse" title="Juara Harapan 2">Harapan 2</span>
                                     @else
                                         <span class="inline-flex items-center justify-center px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 font-bold text-xs border border-slate-200">
                                             {{ $score->rank }}
@@ -353,26 +353,31 @@
 
                             <!-- Aksi Pintas -->
                             <td class="py-3.5 px-3 text-center">
-                                <div class="flex items-center justify-center gap-1.5">
-                                    @if($hasGridRubric)
-                                        <a href="{{ route('admin.competition-scores.grid', ['category' => $cat->id, 'team_id' => $team->id]) }}" class="px-2.5 py-1.5 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold text-[11px] shadow-2xs transition flex items-center gap-1" title="Buka Formulir Grid Nilai {{ $cat?->name }}">
-                                            <i class="fa-solid fa-table-cells text-[10px]"></i> Grid
+                                @if($cat)
+                                    <div class="flex flex-col items-stretch justify-center gap-1.5">
+                                        @if($hasGridRubric)
+                                            <a href="{{ route('admin.competition-scores.grid', ['category' => $cat->id, 'team_id' => $team->id]) }}" class="px-2.5 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white font-bold text-[10.5px] shadow-2xs transition inline-flex items-center justify-center gap-1.5 whitespace-nowrap" title="Buka Formulir Grid Nilai {{ $cat->display_name }}">
+                                                <i class="fa-solid fa-table-cells text-[10px]"></i> Buka Formulir Grid Nilai
+                                            </a>
+                                        @elseif($isLCT)
+                                            <a href="{{ route('admin.competition-scores.lct', $cat->id) }}" class="px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-[10.5px] shadow-2xs transition inline-flex items-center justify-center gap-1.5 whitespace-nowrap" title="Buka Formulir Grid Nilai {{ $cat->display_name }}">
+                                                <i class="fa-solid fa-bolt text-[10px]"></i> Buka Formulir Grid LCT
+                                            </a>
+                                        @elseif($isOlim)
+                                            <a href="{{ route('admin.competition-scores.olimpiade', $cat->id) }}" class="px-2.5 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-700 text-white font-bold text-[10.5px] shadow-2xs transition inline-flex items-center justify-center gap-1.5 whitespace-nowrap" title="Buka Formulir Grid Nilai {{ $cat->display_name }}">
+                                                <i class="fa-solid fa-award text-[10px]"></i> Buka Formulir Grid Olim
+                                            </a>
+                                        @else
+                                            <a href="{{ route('jury.scoring', ['category' => $cat->id, 'team_id' => $team->id]) }}" class="px-2.5 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white font-bold text-[10.5px] shadow-2xs transition inline-flex items-center justify-center gap-1.5 whitespace-nowrap" title="Buka Formulir Grid Nilai {{ $cat->display_name }}">
+                                                <i class="fa-solid fa-table-cells text-[10px]"></i> Buka Formulir Grid Nilai
+                                            </a>
+                                        @endif
+
+                                        <a href="{{ route('admin.competition-scores.input', $cat->id) }}" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 font-bold text-[10.5px] transition inline-flex items-center justify-center gap-1.5 whitespace-nowrap" title="Buka Lembar Skor Cabang Lomba {{ $cat->display_name }}">
+                                            <i class="fa-solid fa-table-list text-[10px] text-slate-600"></i> Buka Lembar Skor
                                         </a>
-                                    @elseif($isLCT)
-                                        <a href="{{ route('admin.competition-scores.lct', $cat->id) }}" class="px-2.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-[11px] shadow-2xs transition flex items-center gap-1" title="Buka Sistem Penilaian Cepat Tepat (LCT)">
-                                            <i class="fa-solid fa-bolt text-[10px]"></i> LCT
-                                        </a>
-                                    @elseif($isOlim)
-                                        <a href="{{ route('admin.competition-scores.olimpiade', $cat->id) }}" class="px-2.5 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-bold text-[11px] shadow-2xs transition flex items-center gap-1" title="Buka Sistem Penilaian Olimpiade Kepalangmerahan">
-                                            <i class="fa-solid fa-award text-[10px]"></i> Olim
-                                        </a>
-                                    @endif
-                                    @if($cat)
-                                        <a href="{{ route('admin.competition-scores.input', $cat->id) }}" class="p-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition" title="Buka Lembar Skor Cabang Lomba">
-                                            <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i>
-                                        </a>
-                                    @endif
-                                </div>
+                                    </div>
+                                @endif
                             </td>
                         </tr>
                     @empty

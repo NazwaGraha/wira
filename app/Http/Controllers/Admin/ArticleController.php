@@ -117,7 +117,7 @@ class ArticleController extends Controller
             $validated['excerpt'] = Str::limit(strip_tags($validated['body']), 180);
         }
 
-        $validated['user_id'] = auth()->id();
+        $validated['user_id'] = auth()->user()?->getKey();
         $validated['is_featured'] = $request->has('is_featured');
         $validated['published_at'] = $validated['status'] === 'published' ? now() : null;
 

@@ -690,7 +690,7 @@ class CompetitionScoreController extends Controller
             return null;
         }
 
-        $id = auth()->id();
+        $id = auth()->user() instanceof User ? auth()->user()->getKey() : null;
         if ($id && User::where('id', $id)->exists()) {
             return $id;
         }
@@ -793,8 +793,8 @@ class CompetitionScoreController extends Controller
                     $rank++;
                 }
 
-                foreach ($tScores->where('is_disqualified', true) as $dq) {
-                    $dq->update(['rank' => null]);
+                foreach ($tScores->where('is_disqualified', true) as $unrankedScore) {
+                    $unrankedScore->update(['rank' => null]);
                 }
             }
 
@@ -1403,7 +1403,7 @@ class CompetitionScoreController extends Controller
 
         // Petakan Dewan Juri
         $category->loadMissing('assignedJuries');
-        $juryUserId = auth()->id();
+        $juryUserId = auth()->user() instanceof User ? auth()->user()->getKey() : null;
         if ($category->assignedJuries->isNotEmpty()) {
             $assignedIds = $category->assignedJuries->pluck('id')->toArray();
             if (! in_array($juryUserId, $assignedIds)) {

@@ -6,6 +6,7 @@ use App\Http\Controllers\Admin\CompetitionScoreController;
 use App\Http\Controllers\Controller;
 use App\Models\CompetitionCategory;
 use App\Models\CompetitionEvent;
+use App\Models\CompetitionJuryScore;
 use App\Models\CompetitionParticipantTeam;
 use App\Models\CompetitionScore;
 use App\Models\CompetitionScorePhoto;
@@ -14,11 +15,14 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 
@@ -49,7 +53,7 @@ class JuryPortalController extends Controller
             'password.required' => 'PIN / Kata sandi wajib diisi.',
         ]);
 
-        $username = trim((string) $request->input('username'));
+        $username = Str::lower(trim((string) $request->input('username')));
         $password = (string) $request->input('password');
         $remember = $request->boolean('remember');
 
@@ -58,7 +62,9 @@ class JuryPortalController extends Controller
             ->orWhere('email', $username)
             ->first();
 
-        if ($user && Auth::attempt(['id' => $user->id, 'password' => $password], $remember)) {
+        if ($user && $user->password && Hash::check($password, $user->password)) {
+            Auth::login($user, $remember);
+
             // Cek jika juri login pertama kali dan wajib ganti password
             if ($user->role === 'jury' && $user->must_change_password) {
                 Auth::logout();
@@ -236,10 +242,9 @@ class JuryPortalController extends Controller
     {
         self::ensureTablesExist();
 
-        /** @var User $user */
-        $user = Auth::user();
+        $user = $this->authorizePortalUser();
 
-        if ($user instanceof User && ($user->role ?? null) === 'jury' && $user->must_change_password) {
+        if ($user->role === 'jury' && $user->must_change_password) {
             $uid = $user->id;
             Auth::logout();
             $request->session()->put('jury_password_change_user_id', $uid);
@@ -253,7 +258,7 @@ class JuryPortalController extends Controller
             ?: CompetitionEvent::orderByDesc('id')->first();
 
         // Filter cabang lomba yang ditugaskan kepada juri
-        if ($user instanceof User && ($user->role ?? null) === 'jury' && Schema::hasTable('jury_category_assignments')) {
+        if ($user->role === 'jury' && Schema::hasTable('jury_category_assignments')) {
             $categoriesQuery = $user->assignedCategories();
         } else {
             // Jika admin/superuser yang sedang membuka portal juri, tampilkan semua cabang lomba aktif
@@ -276,7 +281,15 @@ class JuryPortalController extends Controller
         // Hitung progres penilaian untuk masing-masing cabang lomba
         $categoryIds = $categories->pluck('id')->toArray();
         $scoresGrouped = collect();
-        if (Schema::hasTable('competition_scores')) {
+        if ($user->role === 'jury' && Schema::hasTable('competition_jury_scores')) {
+            $scoresGrouped = CompetitionJuryScore::whereIn('competition_category_id', $categoryIds)
+                ->where('jury_user_id', $user->getKey())
+                ->where('round_name', 'Utama')
+                ->select('competition_category_id', 'competition_participant_team_id')
+                ->distinct()
+                ->get()
+                ->groupBy('competition_category_id');
+        } elseif (Schema::hasTable('competition_scores')) {
             try {
                 $scoresGrouped = CompetitionScore::whereIn('competition_category_id', $categoryIds)
                     ->select('competition_category_id', 'competition_participant_team_id')
@@ -330,12 +343,12 @@ class JuryPortalController extends Controller
     {
         self::ensureTablesExist();
 
-        /** @var User $user */
-        $user = Auth::user();
+        $user = $this->authorizePortalUser();
 
         // Otorisasi: Juri hanya boleh membuka lomba tugasnya
-        if ($user instanceof User && ($user->role ?? null) === 'jury' && Schema::hasTable('jury_category_assignments')) {
-            $hasAccess = $user->assignedCategories()->where('competition_categories.id', $category->id)->exists();
+        if ($user->role === 'jury') {
+            $hasAccess = Schema::hasTable('jury_category_assignments')
+                && $user->assignedCategories()->where('competition_categories.id', $category->id)->exists();
             if (! $hasAccess) {
                 abort(403, 'Anda tidak ditugaskan untuk menilai cabang lomba '.$category->name.' ('.$category->level.').');
             }
@@ -357,13 +370,24 @@ class JuryPortalController extends Controller
             ->orderBy('order_number')
             ->get();
 
+        $isJury = $user->role === 'jury';
+        $juryScoresByTeam = $isJury
+            ? CompetitionJuryScore::where('competition_category_id', $category->id)
+                ->where('jury_user_id', $user->getKey())
+                ->where('round_name', 'Utama')
+                ->get()
+                ->keyBy('competition_participant_team_id')
+            : collect();
+
         // Tentukan regu aktif yang sedang dinilai
         $requestedTeamId = $request->query('team_id');
         if ($requestedTeamId) {
             $activeTeam = $teams->firstWhere('id', (int) $requestedTeamId) ?: $teams->first();
         } else {
             // Default ke regu pertama yang BELUM dinilai, atau regu pertama jika semua sudah
-            $unscored = $teams->first(fn ($t) => $t->scores->isEmpty());
+            $unscored = $teams->first(fn ($t) => $isJury
+                ? ! $juryScoresByTeam->has($t->id)
+                : $t->scores->isEmpty());
             $activeTeam = $unscored ?: $teams->first();
         }
 
@@ -372,9 +396,12 @@ class JuryPortalController extends Controller
         $existingRubric = [];
         $existingSubtotals = [];
         if ($activeTeam) {
-            $activeScore = CompetitionScore::where('competition_category_id', $category->id)
-                ->where('competition_participant_team_id', $activeTeam->id)
-                ->first();
+            $activeScore = $isJury
+                ? $juryScoresByTeam->get($activeTeam->id)
+                : CompetitionScore::where('competition_category_id', $category->id)
+                    ->where('competition_participant_team_id', $activeTeam->id)
+                    ->where('round_name', 'Utama')
+                    ->first();
 
             if ($activeScore) {
                 $details = is_array($activeScore->score_details)
@@ -406,6 +433,8 @@ class JuryPortalController extends Controller
             'teams',
             'activeTeam',
             'activeScore',
+            'juryScoresByTeam',
+            'isJury',
             'activePhotos',
             'existingRubric',
             'existingSubtotals',
@@ -421,14 +450,57 @@ class JuryPortalController extends Controller
     {
         self::ensureTablesExist();
 
+        if ((int) $team->competition_category_id !== (int) $category->getKey()) {
+            abort(404);
+        }
+
+        $user = $this->authorizePortalUser();
+        $isJury = $user->role === 'jury';
+        if ($isJury) {
+            $hasAccess = Schema::hasTable('jury_category_assignments')
+                && $user->assignedCategories()->where('competition_categories.id', $category->id)->exists();
+            if (! $hasAccess) {
+                abort(403, 'Anda tidak ditugaskan untuk menilai cabang lomba ini.');
+            }
+        }
+
+        if (! $team->is_active || ($team->competition_registration_id && ! $team->registration()->where('status', 'verified')->exists())) {
+            abort(404);
+        }
+
+        $categoryName = strtolower($category->name);
+        $categoryCode = strtoupper($category->code ?? '');
+        $isMewarnai = str_contains($categoryName, 'mewarnai') || str_starts_with($categoryCode, 'MEWARNAI');
+
+        foreach (['minutes', 'seconds', 'manual_minutes', 'manual_seconds'] as $timeField) {
+            $timeValue = $request->input($timeField);
+
+            if (is_string($timeValue) && ctype_digit($timeValue)) {
+                $request->merge([$timeField => (int) $timeValue]);
+            }
+        }
+
         $request->validate([
-            'final_score' => ['required', 'numeric', 'min:0', 'max:2500'],
+            'final_score' => ['required_without:fallback_score', 'numeric', 'min:0', 'max:2500'],
             'minutes' => ['nullable', 'integer', 'min:0', 'max:180'],
             'seconds' => ['nullable', 'integer', 'min:0', 'max:59'],
             'notes' => ['nullable', 'string', 'max:1000'],
             'rubric' => ['nullable', 'array'],
+            'rubric.*' => ['nullable', 'numeric'],
             'subtotals' => ['nullable', 'array'],
+            'subtotals.*' => ['nullable', 'numeric'],
+            'fallback_score' => ['nullable', 'numeric', 'min:0', 'max:2500'],
+            'manual_minutes' => ['nullable', 'integer', 'min:0', 'max:180'],
+            'manual_seconds' => ['nullable', 'integer', 'min:0', 'max:59'],
         ]);
+
+        if ($isMewarnai) {
+            $request->validate([
+                'rubric.criteria_1' => ['nullable', 'numeric', 'min:0', 'max:40'],
+                'rubric.criteria_2' => ['nullable', 'numeric', 'min:0', 'max:40'],
+                'rubric.criteria_3' => ['nullable', 'numeric', 'min:0', 'max:20'],
+            ]);
+        }
 
         // Cek jika kategori mewajibkan foto dokumentasi
         if ($category->is_photo_required) {
@@ -445,24 +517,30 @@ class JuryPortalController extends Controller
             }
         }
 
-        $minutes = (int) $request->input('minutes', 0);
-        $seconds = (int) $request->input('seconds', 0);
+        $minutes = (int) ($request->filled('manual_minutes') ? $request->input('manual_minutes') : $request->input('minutes', 0));
+        $seconds = (int) ($request->filled('manual_seconds') ? $request->input('manual_seconds') : $request->input('seconds', 0));
         $timeRecorded = sprintf('%02d:%02d', $minutes, $seconds);
         $rubric = $request->input('rubric', []);
         $subtotals = $request->input('subtotals', []);
         $notes = $request->input('notes');
 
-        $isLKTR = str_contains(strtolower($category->name), 'tandu') || str_contains(strtolower($category->code ?? ''), 'LKTR');
-        $isPRS = str_contains(strtolower($category->name), 'pendidikan remaja sebaya') || str_contains(strtolower($category->code ?? ''), 'PRS');
-        $isMewarnai = str_contains(strtolower($category->name), 'mewarnai') || str_contains(strtolower($category->code ?? ''), 'MEWARNAI');
-        $isOlim = str_contains(strtolower($category->name), 'olimpiade') || str_contains(strtolower($category->code ?? ''), 'OLIM');
+        $isLKTR = str_contains($categoryName, 'tandu') || str_starts_with($categoryCode, 'LKTR');
+        $isOlim = str_contains($categoryName, 'olimpiade')
+            || str_contains($categoryName, 'olympiade')
+            || str_starts_with($categoryCode, 'OLIM');
 
-        $finalScore = (float) $request->input('final_score');
+        $finalScore = (float) ($request->filled('fallback_score') ? $request->input('fallback_score') : $request->input('final_score'));
 
-        $existingScore = CompetitionScore::where('competition_category_id', $category->id)
-            ->where('competition_participant_team_id', $team->id)
-            ->where('round_name', 'Utama')
-            ->first();
+        $existingScore = $isJury
+            ? CompetitionJuryScore::where('competition_category_id', $category->id)
+                ->where('competition_participant_team_id', $team->id)
+                ->where('jury_user_id', $user->getKey())
+                ->where('round_name', 'Utama')
+                ->first()
+            : CompetitionScore::where('competition_category_id', $category->id)
+                ->where('competition_participant_team_id', $team->id)
+                ->where('round_name', 'Utama')
+                ->first();
 
         $scoreDetails = is_array($existingScore?->score_details)
             ? $existingScore->score_details
@@ -501,51 +579,87 @@ class JuryPortalController extends Controller
                     $sumScore += (float) $v;
                 }
                 $scoreDetails['practical_score'] = $sumScore;
+                $scoreDetails['score'] = $sumScore;
                 $finalScore = $sumScore;
             }
+        } else {
+            $scoreDetails['score'] = $finalScore;
+            $scoreDetails['time_recorded'] = $timeRecorded;
+            $scoreDetails['notes'] = $notes;
         }
 
-        $score = CompetitionScore::updateOrCreate(
-            [
-                'competition_category_id' => $category->id,
-                'competition_participant_team_id' => $team->id,
-                'round_name' => 'Utama',
-            ],
-            [
-                'jury_user_id' => Auth::id(),
-                'final_score' => $finalScore,
-                'time_recorded' => $timeRecorded,
-                'score_details' => $scoreDetails,
-                'notes' => $notes,
-            ]
-        );
+        [$jurySubmissionCount, $assignedJuryCount] = DB::transaction(function () use (
+            $category,
+            $team,
+            $user,
+            $isJury,
+            $scoreDetails,
+            $finalScore,
+            $timeRecorded,
+            $notes
+        ): array {
+            CompetitionParticipantTeam::whereKey($team->getKey())->lockForUpdate()->firstOrFail();
 
-        // Hubungkan semua foto regu ini ke competition_score_id
-        CompetitionScorePhoto::where('competition_participant_team_id', $team->id)
-            ->whereNull('competition_score_id')
-            ->update(['competition_score_id' => $score->id]);
+            $jurySubmissionCount = 0;
+            $assignedJuryCount = 0;
+            $juryUserId = $user->getKey();
 
-        if ($isOlim) {
-            $allScores = CompetitionScore::where('competition_category_id', $category->id)
-                ->where('round_name', 'Utama')
-                ->where('is_disqualified', false)
-                ->get();
-            $sorted = $allScores->sort(function ($a, $b) {
-                if ($a->final_score != $b->final_score) {
-                    return $b->final_score <=> $a->final_score;
-                }
-                $detailsA = is_array($a->score_details) ? $a->score_details : (json_decode($a->score_details ?? '', true) ?? []);
-                $detailsB = is_array($b->score_details) ? $b->score_details : (json_decode($b->score_details ?? '', true) ?? []);
-                $secA = $detailsA['time_seconds'] ?? CompetitionScoreController::parseTimeToSeconds($a->time_recorded) ?? 999999;
-                $secB = $detailsB['time_seconds'] ?? CompetitionScoreController::parseTimeToSeconds($b->time_recorded) ?? 999999;
+            if ($isJury) {
+                CompetitionJuryScore::updateOrCreate(
+                    [
+                        'competition_category_id' => $category->id,
+                        'competition_participant_team_id' => $team->id,
+                        'jury_user_id' => $user->getKey(),
+                        'round_name' => 'Utama',
+                    ],
+                    [
+                        'score_details' => $scoreDetails,
+                        'final_score' => $finalScore,
+                        'time_recorded' => $timeRecorded,
+                        'notes' => $notes,
+                    ]
+                );
 
-                return $secA <=> $secB;
-            })->values();
-            foreach ($sorted as $idx => $sc) {
-                $sc->rank = $idx + 1;
-                $sc->save();
+                $assignedJuryIds = $category->assignedJuries()->pluck('users.id');
+                abort_unless($assignedJuryIds->contains($user->getKey()), 403);
+                $assignedJuryCount = $assignedJuryIds->count();
+                $jurySubmissions = CompetitionJuryScore::where('competition_category_id', $category->id)
+                    ->where('competition_participant_team_id', $team->id)
+                    ->where('round_name', 'Utama')
+                    ->whereIn('jury_user_id', $assignedJuryIds)
+                    ->get();
+                $jurySubmissionCount = $jurySubmissions->count();
+
+                $finalScore = round((float) $jurySubmissions->avg('final_score'), 2);
+                $scoreDetails = $this->averageJuryScoreDetails($jurySubmissions, $assignedJuryCount);
+                $timeRecorded = $this->averageRecordedTime($jurySubmissions);
+                $notes = $assignedJuryCount === 1 ? $jurySubmissions->first()?->notes : null;
+                $juryUserId = $assignedJuryCount === 1 ? $user->getKey() : null;
             }
-        }
+
+            $score = CompetitionScore::updateOrCreate(
+                [
+                    'competition_category_id' => $category->id,
+                    'competition_participant_team_id' => $team->id,
+                    'round_name' => 'Utama',
+                ],
+                [
+                    'jury_user_id' => $juryUserId,
+                    'final_score' => $finalScore,
+                    'time_recorded' => $timeRecorded,
+                    'score_details' => $scoreDetails,
+                    'notes' => $notes,
+                ]
+            );
+
+            CompetitionScorePhoto::where('competition_participant_team_id', $team->id)
+                ->whereNull('competition_score_id')
+                ->update(['competition_score_id' => $score->id]);
+
+            $this->recalculateOfficialRanks($category, 'Utama');
+
+            return [$jurySubmissionCount, $assignedJuryCount];
+        });
 
         // Cari regu berikutnya yang tampil
         $allTeams = CompetitionParticipantTeam::where('competition_category_id', $category->id)
@@ -558,11 +672,18 @@ class JuryPortalController extends Controller
         $teamDisplayName = $team->order_number
             ? "Regu {$team->order_number} ({$team->school_name})"
             : ($team->team_name ?: 'Regu '.$team->team_label);
+        if ($isJury && $jurySubmissionCount < $assignedJuryCount) {
+            $savedMessage = "Nilai {$teamDisplayName} tersimpan. {$jurySubmissionCount} dari {$assignedJuryCount} juri sudah mengisi; regu ini belum masuk peringkat resmi sampai semua juri mengisi.";
+        } elseif ($isJury && $assignedJuryCount > 1) {
+            $savedMessage = "Nilai {$teamDisplayName} tersimpan dan nilai resmi dihitung dari rata-rata {$assignedJuryCount} juri.";
+        } else {
+            $savedMessage = "Nilai {$teamDisplayName} berhasil disimpan!";
+        }
 
         if ($request->wantsJson()) {
             return response()->json([
                 'success' => true,
-                'message' => "Nilai {$teamDisplayName} berhasil disimpan!",
+                'message' => $savedMessage,
                 'next_team_id' => $nextTeam?->id,
                 'next_url' => $nextTeam ? route('jury.scoring', ['category' => $category->id, 'team_id' => $nextTeam->id]) : null,
             ]);
@@ -570,11 +691,119 @@ class JuryPortalController extends Controller
 
         if ($nextTeam) {
             return redirect()->route('jury.scoring', ['category' => $category->id, 'team_id' => $nextTeam->id])
-                ->with('success', "Nilai {$teamDisplayName} berhasil disimpan! Menampilkan regu berikutnya.");
+                ->with('success', $savedMessage.' Menampilkan regu berikutnya.');
         }
 
         return redirect()->route('jury.scoring', ['category' => $category->id, 'team_id' => $team->id])
-            ->with('success', "Nilai {$teamDisplayName} berhasil disimpan! Seluruh regu telah dinilai.");
+            ->with('success', $savedMessage.' Seluruh regu telah dinilai.');
+    }
+
+    /**
+     * Build the official result from the independently persisted jury submissions.
+     *
+     * @param  Collection<int, CompetitionJuryScore>  $juryScores
+     * @return array<string, mixed>
+     */
+    private function averageJuryScoreDetails(Collection $juryScores, int $assignedJuryCount): array
+    {
+        $numericDetails = [];
+        $nestedNumericDetails = [];
+
+        foreach ($juryScores as $juryScore) {
+            foreach ($juryScore->score_details ?? [] as $key => $value) {
+                if (is_numeric($value)) {
+                    $numericDetails[$key][] = (float) $value;
+
+                    continue;
+                }
+
+                if (in_array($key, ['grid_rubric', 'subtotals'], true) && is_array($value)) {
+                    foreach ($value as $nestedKey => $nestedValue) {
+                        if (is_numeric($nestedValue)) {
+                            $nestedNumericDetails[$key][$nestedKey][] = (float) $nestedValue;
+                        }
+                    }
+                }
+            }
+        }
+
+        $scoreDetails = [
+            'jury_submission_count' => $juryScores->count(),
+            'jury_assigned_count' => $assignedJuryCount,
+        ];
+
+        foreach ($numericDetails as $key => $values) {
+            $scoreDetails[$key] = round(array_sum($values) / count($values), 2);
+        }
+
+        foreach ($nestedNumericDetails as $key => $items) {
+            foreach ($items as $itemKey => $values) {
+                $scoreDetails[$key][$itemKey] = round(array_sum($values) / count($values), 2);
+            }
+        }
+
+        return $scoreDetails;
+    }
+
+    /**
+     * Average recorded times from all juries that have scored the team.
+     *
+     * @param  Collection<int, CompetitionJuryScore>  $juryScores
+     */
+    private function averageRecordedTime(Collection $juryScores): ?string
+    {
+        $times = $juryScores
+            ->map(fn (CompetitionJuryScore $juryScore): ?int => CompetitionScoreController::parseTimeToSeconds($juryScore->time_recorded))
+            ->filter(fn (?int $seconds): bool => $seconds !== null);
+
+        if ($times->isEmpty()) {
+            return null;
+        }
+
+        $averageSeconds = (int) round($times->average());
+
+        return sprintf('%02d:%02d', intdiv($averageSeconds, 60), $averageSeconds % 60);
+    }
+
+    private function recalculateOfficialRanks(CompetitionCategory $category, string $roundName): void
+    {
+        $scores = CompetitionScore::where('competition_category_id', $category->id)
+            ->where('round_name', $roundName)
+            ->where('is_disqualified', false)
+            ->get()
+            ->sort(function (CompetitionScore $first, CompetitionScore $second): int {
+                if ((float) $first->final_score !== (float) $second->final_score) {
+                    return (float) $second->final_score <=> (float) $first->final_score;
+                }
+
+                $firstTime = CompetitionScoreController::parseTimeToSeconds($first->time_recorded) ?? PHP_INT_MAX;
+                $secondTime = CompetitionScoreController::parseTimeToSeconds($second->time_recorded) ?? PHP_INT_MAX;
+
+                return $firstTime <=> $secondTime;
+            })
+            ->values();
+
+        CompetitionScore::where('competition_category_id', $category->id)
+            ->where('round_name', $roundName)
+            ->where('is_disqualified', true)
+            ->update(['rank' => null]);
+
+        foreach ($scores as $index => $score) {
+            $score->rank = $index + 1;
+            $score->save();
+        }
+    }
+
+    private function authorizePortalUser(): User
+    {
+        $user = Auth::user();
+
+        abort_unless(
+            $user instanceof User && in_array($user->role, ['jury', 'admin', 'superuser'], true),
+            403
+        );
+
+        return $user;
     }
 
     /**
@@ -584,6 +813,7 @@ class JuryPortalController extends Controller
     {
         self::ensureTablesExist();
 
+        $user = $this->authorizePortalUser();
         $teamId = $request->input('team_id');
         $caption = $request->input('caption', 'Dokumentasi Lapangan');
 
@@ -596,10 +826,17 @@ class JuryPortalController extends Controller
             return response()->json(['success' => false, 'message' => 'Data regu peserta tidak ditemukan.'], 404);
         }
 
-        $destinationDir = storage_path("app/public/competition_evidences/{$team->competition_category_id}/{$team->id}");
-        File::ensureDirectoryExists($destinationDir, 0755, true);
+        if (! $team->is_active) {
+            return response()->json(['success' => false, 'message' => 'Regu peserta tidak aktif.'], 404);
+        }
 
-        $publicMirrorDir = public_path("storage/competition_evidences/{$team->competition_category_id}/{$team->id}");
+        if ($user->role === 'jury'
+            && ! $user->assignedCategories()->where('competition_categories.id', $team->competition_category_id)->exists()) {
+            return response()->json(['success' => false, 'message' => 'Anda tidak ditugaskan untuk lomba regu ini.'], 403);
+        }
+
+        $storageDirectory = "competition_evidences/{$team->competition_category_id}/{$team->id}";
+        $publicMirrorDir = public_path("storage/{$storageDirectory}");
         File::ensureDirectoryExists($publicMirrorDir, 0755, true);
 
         $filename = 'evidence_'.time().'_'.Str::random(8);
@@ -613,25 +850,32 @@ class JuryPortalController extends Controller
                 $base64Data = substr($base64Data, strpos($base64Data, ',') + 1);
                 $ext = strtolower($type[1]);
                 if (! in_array($ext, ['jpg', 'jpeg', 'png', 'webp'])) {
-                    $ext = 'jpg';
+                    return response()->json(['success' => false, 'message' => 'Format gambar kamera tidak didukung.'], 422);
                 }
 
-                $decodedData = base64_decode($base64Data);
+                $decodedData = base64_decode($base64Data, true);
                 if ($decodedData === false) {
                     return response()->json(['success' => false, 'message' => 'Gagal memproses data gambar dari kamera.'], 422);
                 }
 
                 $filename .= '.'.$ext;
-                $fullPath = $destinationDir.'/'.$filename;
-                file_put_contents($fullPath, $decodedData);
-                @copy($fullPath, $publicMirrorDir.'/'.$filename);
+                $relativeStoragePath = $storageDirectory.'/'.$filename;
+                if (! Storage::disk('public')->put($relativeStoragePath, $decodedData)) {
+                    return response()->json(['success' => false, 'message' => 'Foto kamera gagal disimpan.'], 500);
+                }
+
+                $storedPath = Storage::disk('public')->path($relativeStoragePath);
+                if (! File::copy($storedPath, $publicMirrorDir.'/'.$filename)) {
+                    Storage::disk('public')->delete($relativeStoragePath);
+
+                    return response()->json(['success' => false, 'message' => 'Foto kamera gagal disimpan ke lokasi publik.'], 500);
+                }
 
                 $fileSize = strlen($decodedData);
                 $fileSizeFormatted = $fileSize > 1048576
                     ? round($fileSize / 1048576, 1).' MB'
                     : round($fileSize / 1024).' KB';
 
-                $relativeStoragePath = "competition_evidences/{$team->competition_category_id}/{$team->id}/".$filename;
             }
         }
         // Kasus 2: Upload via Berkas File (Pilih dari Galeri)
@@ -644,15 +888,23 @@ class JuryPortalController extends Controller
             $ext = $file->getClientOriginalExtension() ?: 'jpg';
             $filename .= '.'.$ext;
 
-            $file->move($destinationDir, $filename);
-            @copy($destinationDir.'/'.$filename, $publicMirrorDir.'/'.$filename);
+            $relativeStoragePath = $storageDirectory.'/'.$filename;
+            if (! Storage::disk('public')->putFileAs($storageDirectory, $file, $filename)) {
+                return response()->json(['success' => false, 'message' => 'Foto gagal disimpan.'], 500);
+            }
+
+            $storedPath = Storage::disk('public')->path($relativeStoragePath);
+            if (! File::copy($storedPath, $publicMirrorDir.'/'.$filename)) {
+                Storage::disk('public')->delete($relativeStoragePath);
+
+                return response()->json(['success' => false, 'message' => 'Foto gagal disimpan ke lokasi publik.'], 500);
+            }
 
             $fileSize = File::size($destinationDir.'/'.$filename);
             $fileSizeFormatted = $fileSize > 1048576
                 ? round($fileSize / 1048576, 1).' MB'
                 : round($fileSize / 1024).' KB';
 
-            $relativeStoragePath = "competition_evidences/{$team->competition_category_id}/{$team->id}/".$filename;
         } else {
             return response()->json(['success' => false, 'message' => 'Tidak ada gambar yang dikirimkan.'], 400);
         }

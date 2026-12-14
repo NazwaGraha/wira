@@ -144,6 +144,20 @@ class AllGridScoringNo500ErrorTest extends TestCase
         $responseOlim->assertSee('Dokumentasi Foto &amp; Berkas Grid Nilai', false);
     }
 
+    public function test_mewarnai_grid_shows_participant_number_in_a_fixed_column(): void
+    {
+        $this->actingAs($this->admin);
+
+        [$category, $team] = $this->createCategoryAndTeam('MEWARNAI-MULA', 'Lomba Mewarnai', 'Mula');
+        $team->update(['order_number' => 'A-001']);
+
+        $this->get(route('admin.competition-scores.grid', $category->id))
+            ->assertOk()
+            ->assertSee('No. Urut Peserta')
+            ->assertSee('A-001')
+            ->assertSee('sticky left-0', false);
+    }
+
     /**
      * Test Admin can upload and delete photo document via API
      */

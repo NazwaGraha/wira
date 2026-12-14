@@ -474,7 +474,7 @@ class AccountingController extends Controller
                 'amount' => (int) $validated['amount'],
                 'reference_number' => $validated['reference_number'] ?? null,
                 'attachment_path' => $attachmentPath,
-                'created_by_user_id' => Auth::id(),
+                'created_by_user_id' => Auth::user()?->getKey(),
                 'status' => 'posted',
             ]);
 
@@ -535,7 +535,7 @@ class AccountingController extends Controller
                 'amount' => (int) $validated['amount'],
                 'reference_number' => $validated['reference_number'] ?? null,
                 'attachment_path' => $attachmentPath,
-                'created_by_user_id' => Auth::id(),
+                'created_by_user_id' => Auth::user()?->getKey(),
                 'status' => 'posted',
             ]);
 
@@ -584,7 +584,7 @@ class AccountingController extends Controller
                 'recipient_or_payer' => 'Transfer Internal Kas',
                 'description' => $validated['description'],
                 'amount' => (int) $validated['amount'],
-                'created_by_user_id' => Auth::id(),
+                'created_by_user_id' => Auth::user()?->getKey(),
                 'status' => 'posted',
             ]);
 
@@ -1293,7 +1293,7 @@ class AccountingController extends Controller
                 'recipient_or_payer' => 'Kontingen Peserta Lomba SBB IV',
                 'description' => 'Sinkronisasi Otomatis Pendapatan Pendaftaran Lomba Terverifikasi',
                 'amount' => $delta,
-                'created_by_user_id' => Auth::id(),
+                'created_by_user_id' => Auth::user()?->getKey(),
                 'status' => 'posted',
             ]);
 
@@ -1360,7 +1360,7 @@ class AccountingController extends Controller
                 'recipient_or_payer' => 'Pengunjung & Petugas Parkir Lapangan',
                 'description' => 'Sinkronisasi Otomatis Penerimaan Karcis Parkir Lapangan SBB IV',
                 'amount' => $delta,
-                'created_by_user_id' => Auth::id(),
+                'created_by_user_id' => Auth::user()?->getKey(),
                 'status' => 'posted',
             ]);
 

@@ -259,7 +259,7 @@ class ParkingOfficerController extends Controller
             'status' => 'parked',
             'parking_location_id' => $location->id,
             'check_in_at' => now(),
-            'checked_by_user_id' => Auth::guard('web')->id(),
+            'checked_by_user_id' => Auth::guard('web')->user()?->getKey(),
             'checked_by_officer_id' => $officer?->id,
         ];
 
@@ -358,7 +358,7 @@ class ParkingOfficerController extends Controller
         $validated['status'] = 'parked'; // Langsung terparkir / check-in saat terbit di pintu
         $validated['check_in_at'] = now();
         $validated['driver_name'] = $validated['driver_name'] ?: 'Pengemudi Umum';
-        $validated['checked_by_user_id'] = Auth::guard('web')->id();
+        $validated['checked_by_user_id'] = Auth::guard('web')->user()?->getKey();
         $validated['checked_by_officer_id'] = $officer?->id;
 
         $ticket = ParkingTicket::create($validated);

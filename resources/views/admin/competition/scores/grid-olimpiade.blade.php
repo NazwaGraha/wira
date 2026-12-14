@@ -408,7 +408,7 @@
                         <table id="olimpiade-table" class="w-full text-left text-xs border-collapse">
                             <thead>
                                 <tr class="bg-slate-900 text-white uppercase text-[10px] sm:text-[10.5px] tracking-wider font-black select-none">
-                                    <th class="py-3.5 px-2 text-center w-14 sm:w-16 border-r border-slate-800">NO URUT</th>
+                                    <th class="sticky left-0 z-30 bg-slate-900 py-3.5 px-2 text-center w-14 sm:w-16 border-r border-slate-800">NO URUT</th>
                                     <th class="py-3.5 px-3.5 border-r border-slate-800 min-w-[190px]">NAMA PANGKALAN SEKOLAH / REGU</th>
                                     <th class="py-3.5 px-2 text-center border-r border-slate-800 w-20 sm:w-24 bg-emerald-950/60 text-emerald-300">
                                         <div class="flex items-center justify-center gap-1">
@@ -468,7 +468,7 @@
                                         data-time-seconds="{{ $t->time_seconds }}">
                                         
                                         <!-- 1. NO URUT -->
-                                        <td class="py-3 px-2 text-center whitespace-nowrap">
+                                        <td class="sticky left-0 z-10 bg-white py-3 px-2 text-center whitespace-nowrap">
                                             <span class="px-2 py-0.5 rounded-md bg-slate-100 border border-slate-200 font-mono font-bold text-xs text-slate-700">
                                                 {{ $t->order_number ?: sprintf('%02d', $idx + 1) }}
                                             </span>

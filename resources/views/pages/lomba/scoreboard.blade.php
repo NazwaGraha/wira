@@ -59,9 +59,9 @@
             @if($overallStandings->isNotEmpty())
                 <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-10">
                     @foreach($overallStandings->take(3) as $st)
-                        <div class="rounded-2xl p-6 border-2 relative overflow-hidden flex flex-col justify-between {{ $st['overall_rank'] == 1 ? 'bg-amber-500/10 border-amber-400 text-amber-950 shadow-md' : ($st['overall_rank'] == 2 ? 'bg-slate-100 border-slate-300 text-slate-900' : 'bg-orange-50 border-orange-200 text-orange-950') }}">
+                        <div class="rounded-2xl p-6 border-2 relative overflow-hidden flex flex-col justify-between {{ $st['overall_rank'] == 1 ? 'bg-yellow-50/80 border-yellow-400 text-slate-950 shadow-md' : ($st['overall_rank'] == 2 ? 'bg-blue-50/70 border-blue-400 text-slate-900 shadow-sm' : 'bg-emerald-50/70 border-emerald-400 text-slate-900 shadow-sm') }}">
                             <div class="flex items-center justify-between">
-                                <span class="font-black text-xs uppercase tracking-wider px-3 py-1 rounded-full {{ $st['overall_rank'] == 1 ? 'bg-amber-500 text-white' : ($st['overall_rank'] == 2 ? 'bg-slate-400 text-white' : 'bg-orange-400 text-white') }}">
+                                <span class="font-black text-xs uppercase tracking-wider px-3 py-1 rounded-full animate-pulse {{ $st['overall_rank'] == 1 ? 'bg-yellow-400 text-slate-950 ring-2 ring-yellow-300/80' : ($st['overall_rank'] == 2 ? 'bg-blue-600 text-white ring-2 ring-blue-300/80' : 'bg-emerald-600 text-white ring-2 ring-emerald-300/80') }}">
                                     Juara {{ $st['overall_rank'] }}
                                 </span>
                                 <div class="text-3xl">
@@ -96,14 +96,18 @@
                     </thead>
                     <tbody class="divide-y divide-slate-100">
                         @forelse($overallStandings as $st)
-                            <tr class="hover:bg-slate-50/80 transition {{ $st['overall_rank'] <= 3 ? 'font-bold bg-amber-50/30' : '' }}">
+                            <tr class="hover:bg-slate-50/80 transition {{ $st['overall_rank'] == 1 ? 'font-bold bg-yellow-50/70' : ($st['overall_rank'] == 2 ? 'font-bold bg-blue-50/60' : ($st['overall_rank'] == 3 ? 'font-bold bg-emerald-50/50' : '')) }}">
                                 <td class="px-6 py-4 text-center">
                                     @if($st['overall_rank'] == 1)
-                                        <span class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-amber-400 text-amber-950 font-black shadow-sm">1</span>
+                                        <span class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-yellow-400 text-slate-950 font-black ring-2 ring-yellow-300/80 shadow-sm animate-pulse" title="Juara Umum 1">1</span>
                                     @elseif($st['overall_rank'] == 2)
-                                        <span class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-slate-300 text-slate-800 font-black shadow-sm">2</span>
+                                        <span class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-blue-600 text-white font-black ring-2 ring-blue-300/80 shadow-sm animate-pulse" title="Juara Umum 2">2</span>
                                     @elseif($st['overall_rank'] == 3)
-                                        <span class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-orange-300 text-orange-950 font-black shadow-sm">3</span>
+                                        <span class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-emerald-600 text-white font-black ring-2 ring-emerald-300/80 shadow-sm animate-pulse" title="Juara Umum 3">3</span>
+                                    @elseif($st['overall_rank'] == 4)
+                                        <span class="inline-flex items-center justify-center px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 font-black text-[11px] border border-blue-200 animate-pulse" title="Harapan 1">Harapan 1</span>
+                                    @elseif($st['overall_rank'] == 5)
+                                        <span class="inline-flex items-center justify-center px-2 py-0.5 rounded-full bg-cyan-100 text-cyan-800 font-black text-[11px] border border-cyan-200 animate-pulse" title="Harapan 2">Harapan 2</span>
                                     @else
                                         <span class="text-slate-400 font-bold">{{ $st['overall_rank'] }}</span>
                                     @endif
@@ -185,20 +189,20 @@
                         </thead>
                         <tbody class="divide-y divide-slate-100">
                             @forelse($scores as $sc)
-                                <tr class="hover:bg-slate-50 transition {{ $sc->is_disqualified ? 'bg-slate-900 text-slate-400' : ($sc->rank == 1 ? 'bg-purple-50 text-purple-950 font-bold' : ($sc->rank == 2 ? 'bg-amber-50/50' : '')) }}">
+                                <tr class="hover:bg-slate-50 transition {{ $sc->is_disqualified ? 'bg-slate-900 text-slate-400' : ($sc->rank == 1 ? 'bg-yellow-50/70 text-slate-900 font-bold' : ($sc->rank == 2 ? 'bg-blue-50/60' : ($sc->rank == 3 ? 'bg-emerald-50/50' : ''))) }}">
                                     <td class="px-6 py-4 text-center">
                                         @if($sc->is_disqualified)
                                             <span class="bg-red-900 text-red-200 text-[10px] font-black px-2 py-0.5 rounded">DISKUALIFIKASI</span>
                                         @elseif($sc->rank == 1)
-                                            <span class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-purple-600 text-white font-black text-xs" title="Juara 1">1</span>
+                                            <span class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-yellow-400 text-slate-950 font-black text-xs ring-2 ring-yellow-300/80 shadow-sm animate-pulse" title="Juara 1">1</span>
                                         @elseif($sc->rank == 2)
-                                            <span class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-amber-500 text-white font-black text-xs" title="Juara 2">2</span>
+                                            <span class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-blue-600 text-white font-black text-xs ring-2 ring-blue-300/80 shadow-sm animate-pulse" title="Juara 2">2</span>
                                         @elseif($sc->rank == 3)
-                                            <span class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-orange-400 text-white font-black text-xs" title="Juara 3">3</span>
+                                            <span class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-emerald-600 text-white font-black text-xs ring-2 ring-emerald-300/80 shadow-sm animate-pulse" title="Juara 3">3</span>
                                         @elseif($sc->rank == 4)
-                                            <span class="inline-flex items-center justify-center px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 font-black text-[11px] border border-blue-200" title="Juara Harapan 1">Harapan 1</span>
+                                            <span class="inline-flex items-center justify-center px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 font-black text-[11px] border border-blue-200 animate-pulse" title="Juara Harapan 1">Harapan 1</span>
                                         @elseif($sc->rank == 5)
-                                            <span class="inline-flex items-center justify-center px-2 py-0.5 rounded-full bg-cyan-100 text-cyan-800 font-black text-[11px] border border-cyan-200" title="Juara Harapan 2">Harapan 2</span>
+                                            <span class="inline-flex items-center justify-center px-2 py-0.5 rounded-full bg-cyan-100 text-cyan-800 font-black text-[11px] border border-cyan-200 animate-pulse" title="Juara Harapan 2">Harapan 2</span>
                                         @else
                                             <span class="text-slate-500 font-bold text-xs">{{ $sc->rank ?: '-' }}</span>
                                         @endif
@@ -211,7 +215,7 @@
                                         @if(!empty($sc->score_details))
                                             @if(isset($sc->score_details['technical_score']) && isset($sc->score_details['time_score']))
                                                 <div class="flex flex-wrap items-center gap-1.5">
-                                                    <span class="bg-slate-100 text-slate-700 px-2 py-0.5 rounded font-semibold">Teknis: <strong class="text-slate-900">{{ $sc->score_details['technical_score'] }}</strong></span>
+                                                    <span class="bg-slate-100 text-slate-700 px-2 py-0.5 rounded font-semibold"><strong class="text-slate-900">{{ $sc->score_details['technical_score'] }}</strong></span>
                                                     @if(($sc->score_details['time_penalty'] ?? 0) == 0)
                                                         <span class="bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-0.5 rounded font-bold">Poin Waktu: +{{ $sc->score_details['time_score'] }}</span>
                                                     @else
@@ -219,9 +223,9 @@
                                                     @endif
                                                 </div>
                                             @elseif(isset($sc->score_details['written_score']) && isset($sc->score_details['practical_score']))
-                                                <span>Tertulis: <strong>{{ $sc->score_details['written_score'] }}</strong> ({{ $sc->score_details['written_time'] ?? '-' }}) &bull; Praktik: <strong>{{ $sc->score_details['practical_score'] }}</strong> ({{ $sc->score_details['practical_time'] ?? '-' }})</span>
+                                                <span>Tertulis: <strong>{{ $sc->score_details['written_score'] }}</strong> ({{ $sc->score_details['written_time'] ?? '-' }}) &bull; <strong>{{ $sc->score_details['practical_score'] }}</strong> ({{ $sc->score_details['practical_time'] ?? '-' }})</span>
                                             @elseif(isset($sc->score_details['practical_score']))
-                                                <span>Praktik: <strong>{{ $sc->score_details['practical_score'] }}</strong> @if(!empty($sc->score_details['practical_time']))(Waktu: {{ $sc->score_details['practical_time'] }})@endif</span>
+                                                <span><strong>{{ $sc->score_details['practical_score'] }}</strong> @if(!empty($sc->score_details['practical_time']))(Waktu: {{ $sc->score_details['practical_time'] }})@endif</span>
                                             @elseif(isset($sc->score_details['written_score']))
                                                 <span>Tertulis: <strong>{{ $sc->score_details['written_score'] }}</strong> @if(!empty($sc->score_details['written_time']))(Waktu: {{ $sc->score_details['written_time'] }})@endif</span>
                                             @elseif(isset($sc->score_details['criteria_1']))
@@ -229,8 +233,13 @@
                                             @elseif(isset($sc->score_details['likes']))
                                                 <span>Likes: <strong>{{ $sc->score_details['likes'] }}</strong> &bull; Stiker: <strong>{{ $sc->score_details['stickers'] }}</strong> ({{ intval($sc->score_details['stickers'] ?? 0) * 2 }} Poin)</span>
                                             @else
-                                                <span class="text-slate-400">Nilai Murni</span>
+                                                @php
+                                                    $pureScore = $sc->score_details['score'] ?? $sc->final_score;
+                                                @endphp
+                                                <span><strong class="text-slate-800">{{ number_format((float) $pureScore, 2) }}</strong></span>
                                             @endif
+                                        @elseif($sc->final_score !== null)
+                                            <span><strong class="text-slate-800">{{ number_format((float) $sc->final_score, 2) }}</strong></span>
                                         @else
                                             -
                                         @endif

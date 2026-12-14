@@ -51,6 +51,14 @@ class CompetitionScore extends Model
         return $this->hasMany(CompetitionScorePhoto::class, 'competition_score_id');
     }
 
+    public function isJuryAggregateComplete(): bool
+    {
+        $assignedJuryCount = (int) ($this->score_details['jury_assigned_count'] ?? 0);
+        $submittedJuryCount = (int) ($this->score_details['jury_submission_count'] ?? 0);
+
+        return $assignedJuryCount === 0 || $submittedJuryCount >= $assignedJuryCount;
+    }
+
     public function getPredicateAttribute(): ?string
     {
         return $this->score_details['predicate'] ?? $this->score_details['award_title'] ?? null;

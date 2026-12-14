@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\CompetitionCategory;
 use App\Models\CompetitionEvent;
 use App\Models\CompetitionRegistration;
+use App\Models\CompetitionScore;
 use App\Services\CompetitionSpreadsheetService;
 use Illuminate\Http\Request;
 
@@ -17,9 +18,18 @@ class CompetitionLeaderboardController extends Controller
         $event = $this->resolveEvent($request, $allEvents);
         $level = $request->query('level', 'Madya');
 
-        [$categories, $standings] = $this->calculateStandings($event, $level);
+        [$categories, $standings, $pendingJuryScores] = $this->calculateStandings($event, $level);
+        $levelStats = $this->calculateLevelStats($event);
 
-        return view('admin.competition.leaderboard.index', compact('event', 'allEvents', 'level', 'categories', 'standings'));
+        return view('admin.competition.leaderboard.index', compact(
+            'event',
+            'allEvents',
+            'level',
+            'categories',
+            'standings',
+            'pendingJuryScores',
+            'levelStats'
+        ));
     }
 
     public function exportExcel(Request $request, CompetitionSpreadsheetService $spreadsheetService)
@@ -58,7 +68,52 @@ class CompetitionLeaderboardController extends Controller
             ->orderBy('order_position')
             ->get();
 
+        $pendingJuryScores = CompetitionScore::whereIn('competition_category_id', $categories->modelKeys())
+            ->where('round_name', 'Utama')
+            ->get(['score_details'])
+            ->filter(function (CompetitionScore $score): bool {
+                $details = $score->score_details ?? [];
+
+                return (int) ($details['jury_assigned_count'] ?? 0)
+                    > (int) ($details['jury_submission_count'] ?? 0);
+            })
+            ->count();
+
         $matrix = [];
+
+        $categoryScores = CompetitionScore::whereIn('competition_category_id', $categories->modelKeys())
+            ->with('team.registration')
+            ->orderBy('competition_category_id')
+            ->orderBy('round_name')
+            ->orderByDesc('final_score')
+            ->get();
+
+        foreach ($categoryScores as $score) {
+            $team = $score->team;
+            if (! $team) {
+                continue;
+            }
+
+            $schoolName = $team->registration?->school_name ?? $team->team_name;
+            $cleanSchool = preg_replace('/\s*\([A-Za-z0-9\s]+\)$/', '', $schoolName);
+            $matrix[$cleanSchool] ??= $this->emptyStanding($cleanSchool);
+
+            $details = $score->score_details ?? [];
+            $shortRegu = $team->team_label
+                ? 'Regu '.trim((string) $team->team_label)
+                : (preg_match('/(Regu\s+[A-Za-z0-9]+)/i', (string) $team->team_name, $m) ? $m[1] : ($team->order_number ?: 'Regu'));
+
+            $matrix[$cleanSchool]['category_scores'][$score->competition_category_id][] = [
+                'team_name' => $team->team_name ?: 'Regu '.$team->team_label,
+                'short_regu' => $shortRegu,
+                'round_name' => $score->round_name,
+                'final_score' => $score->final_score,
+                'rank' => $score->rank,
+                'jury_submission_count' => (int) ($details['jury_submission_count'] ?? 0),
+                'jury_assigned_count' => (int) ($details['jury_assigned_count'] ?? 0),
+                'jury_pending' => ! $score->isJuryAggregateComplete(),
+            ];
+        }
 
         foreach ($categories as $cat) {
             $topScores = $cat->getWinners();
@@ -70,16 +125,7 @@ class CompetitionLeaderboardController extends Controller
                 $effectiveRank = $score->official_rank ?? $score->rank;
                 $points = $cat->getPointsForRank($effectiveRank);
 
-                if (! isset($matrix[$cleanSchool])) {
-                    $matrix[$cleanSchool] = [
-                        'school_name' => $cleanSchool,
-                        'categories' => [],
-                        'gold_count' => 0,
-                        'silver_count' => 0,
-                        'bronze_count' => 0,
-                        'total_points' => 0,
-                    ];
-                }
+                $matrix[$cleanSchool] ??= $this->emptyStanding($cleanSchool);
 
                 if ($effectiveRank == 1) {
                     $matrix[$cleanSchool]['gold_count']++;
@@ -102,16 +148,7 @@ class CompetitionLeaderboardController extends Controller
 
         foreach ($registeredSchools as $rSchool) {
             $cleanSchool = preg_replace('/\s*\([A-Za-z0-9\s]+\)$/', '', $rSchool);
-            if (! isset($matrix[$cleanSchool])) {
-                $matrix[$cleanSchool] = [
-                    'school_name' => $cleanSchool,
-                    'categories' => [],
-                    'gold_count' => 0,
-                    'silver_count' => 0,
-                    'bronze_count' => 0,
-                    'total_points' => 0,
-                ];
-            }
+            $matrix[$cleanSchool] ??= $this->emptyStanding($cleanSchool);
         }
 
         // Urutkan secara resmi: Poin tertinggi, lalu Emas, lalu Perak, lalu Perunggu
@@ -129,10 +166,63 @@ class CompetitionLeaderboardController extends Controller
             return $b['bronze_count'] <=> $a['bronze_count'];
         })->values()->map(function ($item, $index) {
             $item['rank'] = $index + 1;
+            $item['participated_count'] = count($item['category_scores']);
 
             return $item;
         });
 
-        return [$categories, $standings];
+        return [$categories, $standings, $pendingJuryScores];
+    }
+
+    /**
+     * Ringkasan jumlah cabang aktif dan sekolah terdaftar untuk setiap tab tingkatan.
+     *
+     * @return array<string, array{categories: int, schools: int}>
+     */
+    protected function calculateLevelStats(?CompetitionEvent $event): array
+    {
+        $levels = ['Mula', 'Madya', 'Wira'];
+        $stats = [];
+
+        foreach ($levels as $lvl) {
+            $stats[$lvl] = [
+                'categories' => CompetitionCategory::where('competition_event_id', $event?->id)
+                    ->where('level', $lvl)
+                    ->where('is_active', true)
+                    ->count(),
+                'schools' => CompetitionRegistration::where('competition_event_id', $event?->id)
+                    ->where('level', $lvl)
+                    ->pluck('school_name')
+                    ->map(fn ($name) => preg_replace('/\s*\([A-Za-z0-9\s]+\)$/', '', (string) $name))
+                    ->unique()
+                    ->count(),
+            ];
+        }
+
+        return $stats;
+    }
+
+    /**
+     * @return array{
+     *     school_name: string,
+     *     categories: array<int, int>,
+     *     category_scores: array<int, array<int, array<string, mixed>>>,
+     *     gold_count: int,
+     *     silver_count: int,
+     *     bronze_count: int,
+     *     total_points: int
+     * }
+     */
+    private function emptyStanding(string $schoolName): array
+    {
+        return [
+            'school_name' => $schoolName,
+            'categories' => [],
+            'category_scores' => [],
+            'gold_count' => 0,
+            'silver_count' => 0,
+            'bronze_count' => 0,
+            'total_points' => 0,
+        ];
     }
 }
