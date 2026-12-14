@@ -82,11 +82,10 @@
         </div>
     @endif
 
-    <!-- Hidden Inputs File Uploader -->
-    @if($teamId)
-        <input type="file" id="admin-doc-file-input" accept="image/jpeg,image/png,image/webp,application/pdf" multiple class="hidden" onchange="handleAdminFileUpload(this, '{{ $teamId }}')">
-        <input type="file" id="admin-doc-fallback-camera" accept="image/*" capture="environment" class="hidden" onchange="handleAdminFileUpload(this, '{{ $teamId }}')">
-    @endif
+    <!-- Hidden Inputs File Uploader (Selalu dirender agar tetap aktif saat ganti regu) -->
+    <input type="file" id="admin-doc-file-input" accept="image/jpeg,image/png,image/webp,application/pdf" multiple class="hidden" onchange="handleAdminFileUpload(this)">
+    <input type="file" id="admin-doc-fallback-camera" accept="image/*" capture="environment" class="hidden" onchange="handleAdminFileUpload(this, null, 'Kamera Belakang')">
+    <input type="file" id="admin-doc-fallback-camera-front" accept="image/*" capture="user" class="hidden" onchange="handleAdminFileUpload(this, null, 'Kamera Depan')">
 
     <!-- Upload Progress Indicator Bar (Disembunyikan secara default) -->
     <div id="admin-upload-progress" class="hidden mt-4 p-3 rounded-2xl bg-blue-50 border border-blue-200">
@@ -330,7 +329,53 @@
     let adminStream = null;
     let adminFacingMode = 'environment';
     let adminVideoDevices = [];
-    let adminCurrentDeviceIndex = 0;
+    let adminIsCapturing = false;
+
+    function getAdminLegacyUserMedia(constraints) {
+        if (navigator.mediaDevices && typeof navigator.mediaDevices.getUserMedia === 'function') {
+            return navigator.mediaDevices.getUserMedia(constraints);
+        }
+        const legacy = navigator.getUserMedia || navigator.webkitGetUserMedia || navigator.mozGetUserMedia || navigator.msGetUserMedia;
+        if (!legacy) {
+            return Promise.reject(new Error('Browser tidak mendukung kamera WebRTC'));
+        }
+        return new Promise((resolve, reject) => legacy.call(navigator, constraints, resolve, reject));
+    }
+
+    function findAdminDeviceForFacing(facing) {
+        if (!adminVideoDevices || adminVideoDevices.length < 2) return null;
+        const wantFront = (facing === 'user');
+        for (let i = 0; i < adminVideoDevices.length; i++) {
+            const dev = adminVideoDevices[i];
+            const lbl = (dev.label || '').toLowerCase();
+            const isFront = lbl.includes('front') || lbl.includes('user') || lbl.includes('selfie') || lbl.includes('depan') || lbl.includes('facetime');
+            const isBack = lbl.includes('back') || lbl.includes('rear') || lbl.includes('environment') || lbl.includes('belakang');
+            if (wantFront && isFront) return dev.deviceId;
+            if (!wantFront && isBack) return dev.deviceId;
+        }
+        return null;
+    }
+
+    async function parseAdminJsonResponse(res) {
+        const text = await res.text();
+        let data = null;
+        try {
+            data = JSON.parse(text);
+        } catch (e) {
+            data = null;
+        }
+        if (!res.ok) {
+            if (res.status === 419) {
+                throw new Error('Sesi halaman telah habis (419). Silakan muat ulang halaman lalu coba kembali.');
+            }
+            if (res.status === 413) {
+                throw new Error('Ukuran foto terlalu besar untuk server (413). Silakan coba jepret ulang.');
+            }
+            const msg = (data && data.message) ? data.message : `Server mengembalikan error HTTP ${res.status}.`;
+            throw new Error(msg);
+        }
+        return data || { success: false, message: 'Respons server tidak valid.' };
+    }
 
     // Status Lightbox
     let adminGalleryItems = [];
@@ -369,22 +414,30 @@
             if (lbl) lbl.innerText = teamName;
         }
 
+        if (!activeAdminTeamId) {
+            alert('Silakan pilih regu peserta terlebih dahulu sebelum mengambil foto.');
+            return;
+        }
+
         const modal = document.getElementById('admin-camera-modal');
         if (!modal) return;
         modal.classList.remove('hidden');
 
         // Validasi dukungan WebRTC pada browser (Chrome, Safari, Firefox, Edge, Opera, Samsung Internet)
-        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-            alert('Browser atau protokol akses Anda (non-HTTPS) belum mengizinkan WebRTC kamera langsung.\nSilakan gunakan tombol "Upload Dokumen Grid" atau kamera bawaan.');
+        const hasWebRtc = (navigator.mediaDevices && typeof navigator.mediaDevices.getUserMedia === 'function')
+            || !!(navigator.getUserMedia || navigator.webkitGetUserMedia || navigator.mozGetUserMedia || navigator.msGetUserMedia);
+        if (!hasWebRtc) {
             closeAdminCameraModal();
-            const fallbackInput = document.getElementById('admin-doc-fallback-camera');
+            const fallbackInput = document.getElementById(adminFacingMode === 'user' ? 'admin-doc-fallback-camera-front' : 'admin-doc-fallback-camera');
             if (fallbackInput) fallbackInput.click();
             return;
         }
 
         try {
-            const devices = await navigator.mediaDevices.enumerateDevices();
-            adminVideoDevices = devices.filter(d => d.kind === 'videoinput');
+            if (navigator.mediaDevices && typeof navigator.mediaDevices.enumerateDevices === 'function') {
+                const devices = await navigator.mediaDevices.enumerateDevices();
+                adminVideoDevices = devices.filter(d => d.kind === 'videoinput');
+            }
         } catch (e) {
             console.log('Enumerate devices notice:', e);
         }
@@ -411,57 +464,42 @@
         video.setAttribute('webkit-playsinline', 'true');
         video.setAttribute('muted', 'true');
 
-        let constraints;
-        if (preferredDeviceId) {
-            constraints = {
-                audio: false,
-                video: {
-                    deviceId: { exact: preferredDeviceId },
-                    width: { ideal: 1920, max: 2560 },
-                    height: { ideal: 1080, max: 1440 }
-                }
-            };
-        } else {
-            constraints = {
-                audio: false,
-                video: {
-                    facingMode: { ideal: adminFacingMode },
-                    width: { ideal: 1920, max: 2560 },
-                    height: { ideal: 1080, max: 1440 }
-                }
-            };
+        const targetFacing = adminFacingMode;
+        const matchedDeviceId = preferredDeviceId || findAdminDeviceForFacing(targetFacing);
+        const attempts = [];
+        if (matchedDeviceId) {
+            attempts.push({ audio: false, video: { deviceId: { exact: matchedDeviceId }, width: { ideal: 1280 }, height: { ideal: 960 } } });
         }
+        attempts.push({ audio: false, video: { facingMode: { exact: targetFacing }, width: { ideal: 1280 }, height: { ideal: 960 } } });
+        attempts.push({ audio: false, video: { facingMode: { ideal: targetFacing }, width: { ideal: 1280 }, height: { ideal: 960 } } });
+        attempts.push({ audio: false, video: { facingMode: targetFacing } });
+        attempts.push({ audio: false, video: true });
 
-        try {
-            adminStream = await navigator.mediaDevices.getUserMedia(constraints);
-        } catch (err) {
-            console.warn('getUserMedia ideal gagal, mencoba fallback facingMode:', err);
-            // Fallback 1: Jika kamera belakang tidak ada pada laptop desktop (hanya webcam depan)
+        let lastErr = null;
+        for (let i = 0; i < attempts.length; i++) {
             try {
-                const oppositeFacing = adminFacingMode === 'environment' ? 'user' : 'environment';
-                adminStream = await navigator.mediaDevices.getUserMedia({
-                    audio: false,
-                    video: { facingMode: { ideal: oppositeFacing } }
-                });
-                adminFacingMode = oppositeFacing;
-            } catch (fallback1) {
-                console.warn('Fallback facingMode sebaliknya gagal, mencoba kamera default apapun:', fallback1);
-                // Fallback 2: Minta kamera umum tanpa batasan facingMode
-                try {
-                    adminStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
-                } catch (fallback2) {
-                    console.error('Seluruh upaya kamera gagal:', fallback2);
-                    alert('Tidak dapat mengaktifkan kamera (' + (fallback2.name || fallback2.message || 'Izin ditolak') + ').\nPastikan izin akses kamera telah diaktifkan pada browser.');
-                    closeAdminCameraModal();
-                    const fallbackInput = document.getElementById('admin-doc-fallback-camera');
-                    if (fallbackInput) fallbackInput.click();
-                    return;
-                }
+                adminStream = await getAdminLegacyUserMedia(attempts[i]);
+                break;
+            } catch (err) {
+                lastErr = err;
             }
         }
 
+        if (!adminStream) {
+            console.error('Seluruh upaya kamera gagal:', lastErr);
+            alert('Tidak dapat mengaktifkan kamera langsung (' + ((lastErr && (lastErr.name || lastErr.message)) || 'Izin ditolak') + ').\nMembuka kamera bawaan / pemilih file sebagai alternatif.');
+            closeAdminCameraModal();
+            const fallbackInput = document.getElementById(targetFacing === 'user' ? 'admin-doc-fallback-camera-front' : 'admin-doc-fallback-camera');
+            if (fallbackInput) fallbackInput.click();
+            return;
+        }
+
         if (adminStream && video) {
-            video.srcObject = adminStream;
+            if ('srcObject' in video) {
+                video.srcObject = adminStream;
+            } else {
+                video.src = window.URL.createObjectURL(adminStream);
+            }
             video.muted = true;
             try {
                 await video.play();
@@ -470,15 +508,19 @@
             }
 
             try {
-                const devices = await navigator.mediaDevices.enumerateDevices();
-                adminVideoDevices = devices.filter(d => d.kind === 'videoinput');
+                if (navigator.mediaDevices && typeof navigator.mediaDevices.enumerateDevices === 'function') {
+                    const devices = await navigator.mediaDevices.enumerateDevices();
+                    adminVideoDevices = devices.filter(d => d.kind === 'videoinput');
+                }
             } catch (e) {}
 
-            const activeTrack = adminStream.getVideoTracks()[0];
+            const activeTrack = adminStream.getVideoTracks ? adminStream.getVideoTracks()[0] : null;
             const trackSettings = activeTrack ? (typeof activeTrack.getSettings === 'function' ? activeTrack.getSettings() : {}) : {};
             const trackLabel = (activeTrack && activeTrack.label) ? activeTrack.label.toLowerCase() : '';
 
-            const isBack = adminFacingMode === 'environment' || trackLabel.includes('back') || trackLabel.includes('belakang') || trackSettings.facingMode === 'environment';
+            const isBack = trackSettings.facingMode
+                ? trackSettings.facingMode !== 'user'
+                : (!trackLabel.includes('front') && !trackLabel.includes('user') && !trackLabel.includes('selfie') && !trackLabel.includes('facetime') && adminFacingMode === 'environment');
 
             if (badge) {
                 badge.innerText = isBack ? '● KAMERA BELAKANG' : '● KAMERA DEPAN';
@@ -502,48 +544,44 @@
     }
 
     function adminFlipCamera() {
-        if (adminVideoDevices && adminVideoDevices.length > 1) {
-            adminCurrentDeviceIndex = (adminCurrentDeviceIndex + 1) % adminVideoDevices.length;
-            const nextDev = adminVideoDevices[adminCurrentDeviceIndex];
-            if (nextDev && nextDev.deviceId) {
-                const lbl = (nextDev.label || '').toLowerCase();
-                if (lbl.includes('front') || lbl.includes('user') || lbl.includes('facetime') || lbl.includes('selfie') || lbl.includes('depan')) {
-                    adminFacingMode = 'user';
-                } else {
-                    adminFacingMode = 'environment';
-                }
-                startAdminCameraStream(nextDev.deviceId);
-                return;
-            }
-        }
-
         adminFacingMode = (adminFacingMode === 'environment') ? 'user' : 'environment';
         startAdminCameraStream();
     }
 
     function captureAdminPhoto() {
+        if (adminIsCapturing) return;
+
         const video = document.getElementById('admin-camera-video');
         const canvas = document.getElementById('admin-camera-canvas');
         const flash = document.getElementById('admin-camera-flash');
         const loading = document.getElementById('admin-camera-uploading');
         const captionInput = document.getElementById('admin-camera-caption-input');
 
-        if (!video || !video.videoWidth) {
+        if (!activeAdminTeamId) {
+            alert('Regu peserta belum dipilih.');
+            return;
+        }
+
+        if (!video || !video.videoWidth || !video.videoHeight) {
             alert('Kamera sedang memuat gambar, tunggu sesaat lalu tekan tombol jepret kembali.');
             return;
         }
 
+        adminIsCapturing = true;
+
         // Efek Flash
-        flash.classList.remove('opacity-0');
-        flash.classList.add('opacity-100');
-        setTimeout(() => {
-            flash.classList.remove('opacity-100');
-            flash.classList.add('opacity-0');
-        }, 120);
+        if (flash) {
+            flash.classList.remove('opacity-0');
+            flash.classList.add('opacity-100');
+            setTimeout(() => {
+                flash.classList.remove('opacity-100');
+                flash.classList.add('opacity-0');
+            }, 120);
+        }
 
         let w = video.videoWidth;
         let h = video.videoHeight;
-        const maxDim = 1920;
+        const maxDim = 1440;
         if (w > maxDim || h > maxDim) {
             if (w > h) {
                 h = Math.round((h * maxDim) / w);
@@ -557,20 +595,24 @@
         canvas.width = w;
         canvas.height = h;
         const ctx = canvas.getContext('2d');
-
-        if (adminFacingMode === 'user') {
-            ctx.translate(w, 0);
-            ctx.scale(-1, 1);
-        }
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
         ctx.drawImage(video, 0, 0, w, h);
 
-        const base64Data = canvas.toDataURL('image/jpeg', 0.88);
-        const caption = captionInput?.value?.trim() || 'Dokumentasi Lembar Nilai';
+        const base64Data = canvas.toDataURL('image/jpeg', 0.82);
+        if (!base64Data || base64Data.indexOf('data:image/') !== 0) {
+            adminIsCapturing = false;
+            alert('Gagal mengambil gambar dari kamera. Silakan coba lagi.');
+            return;
+        }
 
-        loading.classList.remove('hidden');
+        const defaultLabel = adminFacingMode === 'user' ? 'Foto Kamera Depan' : 'Lembar Nilai Fisik';
+        const caption = captionInput?.value?.trim() || defaultLabel;
+
+        if (loading) loading.classList.remove('hidden');
 
         fetch(ADMIN_PHOTO_UPLOAD_URL, {
             method: 'POST',
+            credentials: 'same-origin',
             headers: {
                 'Content-Type': 'application/json',
                 'X-CSRF-TOKEN': CSRF_TOKEN,
@@ -582,9 +624,10 @@
                 caption: caption
             })
         })
-        .then(res => res.json())
+        .then(parseAdminJsonResponse)
         .then(data => {
-            loading.classList.add('hidden');
+            adminIsCapturing = false;
+            if (loading) loading.classList.add('hidden');
             if (data.success) {
                 appendAdminPhotoCard(data.photo);
                 closeAdminCameraModal();
@@ -593,16 +636,22 @@
             }
         })
         .catch(err => {
-            loading.classList.add('hidden');
+            adminIsCapturing = false;
+            if (loading) loading.classList.add('hidden');
             console.error('Upload camera error:', err);
-            alert('Terjadi kesalahan saat mengunggah foto ke server.');
+            alert('Gagal mengunggah foto ke server: ' + (err.message || 'Periksa koneksi internet Anda.'));
         });
     }
 
-    // ================= UPLOAD BERKAS FILE (GALERI / DOKUMEN) =================
-    function handleAdminFileUpload(input, teamId) {
+    // ================= UPLOAD BERKAS FILE (GALERI / DOKUMEN / KAMERA BAWAAN) =================
+    function handleAdminFileUpload(input, teamId = null, defaultCaption = null) {
         if (!input.files || input.files.length === 0) return;
         const targetTeamId = teamId || activeAdminTeamId;
+        if (!targetTeamId) {
+            alert('Silakan pilih regu peserta terlebih dahulu.');
+            input.value = '';
+            return;
+        }
 
         const progressContainer = document.getElementById('admin-upload-progress');
         const progressBar = document.getElementById('admin-upload-bar');
@@ -612,10 +661,11 @@
         if (progressContainer) progressContainer.classList.remove('hidden');
 
         const files = Array.from(input.files);
-        let uploadedCount = 0;
 
         function uploadNextFile(index) {
             if (index >= files.length) {
+                if (progressBar) progressBar.style.width = '100%';
+                if (percentText) percentText.innerText = '100%';
                 if (progressContainer) {
                     statusText.innerText = 'Seluruh berkas berhasil diunggah!';
                     setTimeout(() => progressContainer.classList.add('hidden'), 1500);
@@ -628,7 +678,7 @@
             const formData = new FormData();
             formData.append('team_id', targetTeamId);
             formData.append('photo_file', file);
-            formData.append('caption', file.name.replace(/\.[^/.]+$/, ""));
+            formData.append('caption', defaultCaption || file.name.replace(/\.[^/.]+$/, ''));
 
             const percent = Math.round(((index) / files.length) * 100);
             if (progressBar) progressBar.style.width = percent + '%';
@@ -637,23 +687,25 @@
 
             fetch(ADMIN_PHOTO_UPLOAD_URL, {
                 method: 'POST',
+                credentials: 'same-origin',
                 headers: {
                     'X-CSRF-TOKEN': CSRF_TOKEN,
                     'Accept': 'application/json'
                 },
                 body: formData
             })
-            .then(res => res.json())
+            .then(parseAdminJsonResponse)
             .then(data => {
                 if (data.success) {
                     appendAdminPhotoCard(data.photo);
                 } else {
-                    console.error('File upload error:', data.message);
+                    alert('Gagal unggah berkas: ' + (data.message || 'Terjadi kesalahan.'));
                 }
                 uploadNextFile(index + 1);
             })
             .catch(err => {
                 console.error('Upload exception:', err);
+                alert('Gagal unggah berkas: ' + (err.message || 'Terjadi kesalahan jaringan.'));
                 uploadNextFile(index + 1);
             });
         }

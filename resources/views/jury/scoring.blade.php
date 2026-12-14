@@ -34,6 +34,10 @@
     $isMewarnai = str_contains($catName, 'mewarnai') || str_starts_with($catCode, 'MEWARNAI');
     $isOlim = str_contains($catName, 'olimpiade') || str_contains($catName, 'olympiade') || str_starts_with($catCode, 'OLIM');
     $isPP = str_contains($catName, 'pertolongan pertama') || str_starts_with($catCode, 'LPP') || str_starts_with($catCode, 'PP');
+    $isFavorite = $category->scoring_type === 'social_engagement'
+        || str_contains($catName, 'favorite')
+        || str_contains($catName, 'favorit')
+        || str_starts_with($catCode, 'FAV');
 
     // WARNA HANYA UNTUK HEADER CARD & BADGE NOMOR URUT (SESUAI PERMINTAAN USER):
     if ($catLevel === 'Mula') {
@@ -1432,9 +1436,116 @@
                     @endforeach
                 </div>
 
+            @elseif ($isFavorite)
+                <!-- ========================================================================= -->
+                <!-- 5. PMR FAVORITE (ENGAGEMENT MEDIA SOSIAL: LIKES x1 & STIKER x2)           -->
+                <!-- ========================================================================= -->
+                @php
+                    $existingLikes = (int) old('rubric.likes', $existingRubric['likes'] ?? 0);
+                    $existingStickers = (int) old('rubric.stickers', $existingRubric['stickers'] ?? 0);
+                    $existingFavTotal = ($existingLikes * 1) + ($existingStickers * 2);
+                @endphp
+
+                <!-- Banner Formula PMR Favorit (Sesuai Konsep Desktop) -->
+                <div class="bg-gradient-to-r from-rose-950/80 via-purple-950/70 to-pink-950/80 rounded-2xl p-3 border border-rose-500/40 space-y-1.5 shadow-sm">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="px-2.5 py-0.5 rounded-lg font-black text-[9.5px] bg-rose-600 text-white uppercase tracking-wider">
+                            <i class="fa-solid fa-heart mr-1"></i> Formula PMR Favorit
+                        </span>
+                        <span class="text-[9.5px] font-bold text-purple-300">Bilangan Bulat</span>
+                    </div>
+                    <div class="text-xs font-black text-white leading-snug">
+                        Total Poin = (Jumlah Like &times; 1) + (Jumlah Stiker &times; 2)
+                    </div>
+                    <div class="text-[10px] text-slate-300 font-medium">
+                        <i class="fa-solid fa-circle-check text-purple-400 mr-1"></i>
+                        Bobot Stiker: <strong class="text-purple-300">2 Poin</strong> &bull; Like: <strong class="text-rose-300">1 Poin</strong>
+                    </div>
+                </div>
+
+                <!-- Card 1: Jumlah Likes (x1 Poin) -->
+                <div class="bg-slate-900 rounded-2xl p-3.5 border border-rose-500/30 space-y-2.5 shadow-sm">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <label for="input-fav-likes" class="text-xs font-black text-rose-300 uppercase tracking-wide flex items-center gap-1.5">
+                                <i class="fa-solid fa-heart text-rose-500"></i> Jumlah Likes (&times;1)
+                            </label>
+                            <span class="text-[10px] text-slate-400 font-semibold">1 Like = 1 Poin</span>
+                        </div>
+                        <span id="fav-likes-points-badge" class="px-2.5 py-1 rounded-xl bg-rose-950/80 border border-rose-500/40 font-mono font-black text-xs text-rose-300">
+                            {{ $existingLikes }} Poin
+                        </span>
+                    </div>
+
+                    <div class="flex items-center gap-2">
+                        <button type="button" onclick="adjustFavoriteField('likes', -1)" class="w-12 h-12 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 font-black text-slate-100 text-2xl flex items-center justify-center active:scale-95 transition">−</button>
+                        <input type="number" min="0" step="1" inputmode="numeric" name="rubric[likes]" id="input-fav-likes"
+                            value="{{ $existingLikes }}"
+                            oninput="recalculateFavorite()"
+                            class="flex-1 bg-black/50 border border-rose-500/40 rounded-xl py-2.5 px-3 text-center font-mono font-black text-2xl text-white focus:outline-none focus:border-rose-400 shadow-inner">
+                        <button type="button" onclick="adjustFavoriteField('likes', 1)" class="w-12 h-12 rounded-xl bg-rose-600 hover:bg-rose-500 font-black text-white text-2xl flex items-center justify-center active:scale-95 transition">+</button>
+                    </div>
+
+                    <div class="grid grid-cols-4 gap-1.5 pt-0.5">
+                        <button type="button" onclick="adjustFavoriteField('likes', 5)" class="py-1.5 rounded-lg bg-slate-800/90 hover:bg-rose-950/70 border border-slate-700/80 text-[10px] font-mono font-bold text-rose-300 active:scale-95 transition">+5</button>
+                        <button type="button" onclick="adjustFavoriteField('likes', 10)" class="py-1.5 rounded-lg bg-slate-800/90 hover:bg-rose-950/70 border border-slate-700/80 text-[10px] font-mono font-bold text-rose-300 active:scale-95 transition">+10</button>
+                        <button type="button" onclick="adjustFavoriteField('likes', 50)" class="py-1.5 rounded-lg bg-slate-800/90 hover:bg-rose-950/70 border border-slate-700/80 text-[10px] font-mono font-bold text-rose-300 active:scale-95 transition">+50</button>
+                        <button type="button" onclick="adjustFavoriteField('likes', 100)" class="py-1.5 rounded-lg bg-slate-800/90 hover:bg-rose-950/70 border border-slate-700/80 text-[10px] font-mono font-bold text-rose-300 active:scale-95 transition">+100</button>
+                    </div>
+                </div>
+
+                <!-- Card 2: Jumlah Stiker (x2 Poin) -->
+                <div class="bg-slate-900 rounded-2xl p-3.5 border border-purple-500/30 space-y-2.5 shadow-sm">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <label for="input-fav-stickers" class="text-xs font-black text-purple-300 uppercase tracking-wide flex items-center gap-1.5">
+                                <i class="fa-solid fa-star text-purple-400"></i> Jumlah Stiker (&times;2)
+                            </label>
+                            <span class="text-[10px] text-purple-300/80 font-bold">1 Stiker = 2 Poin</span>
+                        </div>
+                        <span id="fav-stickers-points-badge" class="px-2.5 py-1 rounded-xl bg-purple-950/80 border border-purple-500/40 font-mono font-black text-xs text-purple-300">
+                            {{ $existingStickers * 2 }} Poin
+                        </span>
+                    </div>
+
+                    <div class="flex items-center gap-2">
+                        <button type="button" onclick="adjustFavoriteField('stickers', -1)" class="w-12 h-12 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 font-black text-slate-100 text-2xl flex items-center justify-center active:scale-95 transition">−</button>
+                        <input type="number" min="0" step="1" inputmode="numeric" name="rubric[stickers]" id="input-fav-stickers"
+                            value="{{ $existingStickers }}"
+                            oninput="recalculateFavorite()"
+                            class="flex-1 bg-black/50 border border-purple-500/40 rounded-xl py-2.5 px-3 text-center font-mono font-black text-2xl text-white focus:outline-none focus:border-purple-400 shadow-inner">
+                        <button type="button" onclick="adjustFavoriteField('stickers', 1)" class="w-12 h-12 rounded-xl bg-purple-600 hover:bg-purple-500 font-black text-white text-2xl flex items-center justify-center active:scale-95 transition">+</button>
+                    </div>
+
+                    <div class="grid grid-cols-4 gap-1.5 pt-0.5">
+                        <button type="button" onclick="adjustFavoriteField('stickers', 5)" class="py-1.5 rounded-lg bg-slate-800/90 hover:bg-purple-950/70 border border-slate-700/80 text-[10px] font-mono font-bold text-purple-300 active:scale-95 transition">+5</button>
+                        <button type="button" onclick="adjustFavoriteField('stickers', 10)" class="py-1.5 rounded-lg bg-slate-800/90 hover:bg-purple-950/70 border border-slate-700/80 text-[10px] font-mono font-bold text-purple-300 active:scale-95 transition">+10</button>
+                        <button type="button" onclick="adjustFavoriteField('stickers', 50)" class="py-1.5 rounded-lg bg-slate-800/90 hover:bg-purple-950/70 border border-slate-700/80 text-[10px] font-mono font-bold text-purple-300 active:scale-95 transition">+50</button>
+                        <button type="button" onclick="adjustFavoriteField('stickers', 100)" class="py-1.5 rounded-lg bg-slate-800/90 hover:bg-purple-950/70 border border-slate-700/80 text-[10px] font-mono font-bold text-purple-300 active:scale-95 transition">+100</button>
+                    </div>
+                </div>
+
+                <!-- Ringkasan Kalkulasi Poin PMR Favorite -->
+                <div class="bg-slate-900/90 rounded-2xl p-3 border border-slate-800">
+                    <div class="grid grid-cols-3 gap-2 text-center">
+                        <div class="bg-slate-950/80 rounded-xl p-2 border border-rose-500/20">
+                            <div class="text-[9px] font-bold text-slate-400 uppercase">Likes &times; 1</div>
+                            <div id="fav-summary-likes" class="text-sm font-mono font-black text-rose-400 mt-0.5">{{ $existingLikes }}</div>
+                        </div>
+                        <div class="bg-slate-950/80 rounded-xl p-2 border border-purple-500/20">
+                            <div class="text-[9px] font-bold text-slate-400 uppercase">Stiker &times; 2</div>
+                            <div id="fav-summary-stickers" class="text-sm font-mono font-black text-purple-400 mt-0.5">{{ $existingStickers * 2 }}</div>
+                        </div>
+                        <div class="bg-gradient-to-br from-rose-950/70 to-purple-950/70 rounded-xl p-2 border border-rose-500/40">
+                            <div class="text-[9px] font-bold text-rose-200 uppercase">Total Poin</div>
+                            <div id="fav-summary-total" class="text-sm font-mono font-black text-white mt-0.5">{{ $existingFavTotal }}</div>
+                        </div>
+                    </div>
+                </div>
+
             @else
                 <!-- ========================================================================= -->
-                <!-- 5. FALLBACK UMUM (TOUCH STEPPER & WAKTU) -->
+                <!-- 6. FALLBACK UMUM (TOUCH STEPPER & WAKTU) -->
                 <!-- ========================================================================= -->
                 <div class="bg-slate-900 rounded-2xl p-3.5 border border-slate-800">
                     <div class="flex items-center justify-between mb-1.5">
@@ -1517,6 +1628,7 @@
     const IS_MEWARNAI = {{ $isMewarnai ? 'true' : 'false' }};
     const IS_OLIM = {{ $isOlim ? 'true' : 'false' }};
     const IS_PP = {{ $isPP ? 'true' : 'false' }};
+    const IS_FAVORITE = {{ $isFavorite ? 'true' : 'false' }};
 
     // ================= KALKULASI & INTERAKSI SKOR LIVE =================
 
@@ -1921,6 +2033,8 @@
         } else if (IS_OLIM) {
             syncManualTime();
             recalculateMobileOlim();
+        } else if (IS_FAVORITE) {
+            recalculateFavorite();
         } else {
             const generalScore = document.getElementById('input-general-score');
             if (generalScore) updateGeneralScore(generalScore.value);
@@ -2073,11 +2187,56 @@
             });
             recalculatePp();
         }
+        else if (IS_FAVORITE) {
+            recalculateFavorite();
+        }
         else {
             const gen = document.getElementById('input-general-score');
             if (gen) updateGeneralScore(gen.value);
         }
     });
+
+    // 5. PMR FAVORITE (ENGAGEMENT MEDIA SOSIAL: LIKES x1 + STIKER x2)
+    function adjustFavoriteField(field, delta) {
+        const el = document.getElementById(field === 'likes' ? 'input-fav-likes' : 'input-fav-stickers');
+        if (!el) return;
+        const curr = parseInt(el.value || '0', 10) || 0;
+        const next = Math.max(0, curr + delta);
+        el.value = next;
+        recalculateFavorite();
+    }
+
+    function recalculateFavorite() {
+        const likesEl = document.getElementById('input-fav-likes');
+        const stickersEl = document.getElementById('input-fav-stickers');
+        const likes = Math.max(0, parseInt(likesEl?.value || '0', 10) || 0);
+        const stickers = Math.max(0, parseInt(stickersEl?.value || '0', 10) || 0);
+        const likesPts = likes * 1;
+        const stickersPts = stickers * 2;
+        const total = likesPts + stickersPts;
+
+        const likesBadge = document.getElementById('fav-likes-points-badge');
+        const stickersBadge = document.getElementById('fav-stickers-points-badge');
+        const sumLikes = document.getElementById('fav-summary-likes');
+        const sumStickers = document.getElementById('fav-summary-stickers');
+        const sumTotal = document.getElementById('fav-summary-total');
+
+        if (likesBadge) likesBadge.innerText = likesPts + ' Poin';
+        if (stickersBadge) stickersBadge.innerText = stickersPts + ' Poin';
+        if (sumLikes) sumLikes.innerText = likesPts;
+        if (sumStickers) sumStickers.innerText = stickersPts;
+        if (sumTotal) sumTotal.innerText = total;
+
+        const finalInput = document.getElementById('input-final-score');
+        const barScore = document.getElementById('bottom-bar-score');
+        const barMax = document.getElementById('bottom-bar-max');
+        const barSub = document.getElementById('bottom-bar-subtitle');
+
+        if (finalInput) finalInput.value = total;
+        if (barScore) barScore.innerText = total;
+        if (barMax) barMax.innerText = 'POIN';
+        if (barSub) barSub.innerText = 'TOTAL POIN PMR FAVORIT';
+    }
 
     function goToTeamPage(targetPage) {
         const container = document.getElementById('carousel-teams-box');

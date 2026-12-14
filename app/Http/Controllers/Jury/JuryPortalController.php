@@ -415,8 +415,8 @@ class JuryPortalController extends Controller
                 $existingRubric = is_array($details['grid_rubric'] ?? null) ? $details['grid_rubric'] : [];
                 $existingSubtotals = is_array($details['subtotals'] ?? null) ? $details['subtotals'] : [];
 
-                // Fallback dua arah Desktop <-> Mobile untuk Mewarnai (criteria_1..3) dan Olimpiade (benar/salah/kosong)
-                foreach (['criteria_1', 'criteria_2', 'criteria_3', 'benar', 'salah', 'kosong'] as $compatKey) {
+                // Fallback dua arah Desktop <-> Mobile untuk Mewarnai (criteria_1..3), Olimpiade (benar/salah/kosong), dan PMR Favorite (likes/stickers)
+                foreach (['criteria_1', 'criteria_2', 'criteria_3', 'benar', 'salah', 'kosong', 'likes', 'stickers'] as $compatKey) {
                     if (! array_key_exists($compatKey, $existingRubric) && array_key_exists($compatKey, $details)) {
                         $existingRubric[$compatKey] = $details[$compatKey];
                     }
@@ -483,6 +483,10 @@ class JuryPortalController extends Controller
         $categoryName = strtolower($category->name);
         $categoryCode = strtoupper($category->code ?? '');
         $isMewarnai = str_contains($categoryName, 'mewarnai') || str_starts_with($categoryCode, 'MEWARNAI');
+        $isFavorite = $category->scoring_type === 'social_engagement'
+            || str_contains($categoryName, 'favorite')
+            || str_contains($categoryName, 'favorit')
+            || str_starts_with($categoryCode, 'FAV');
 
         foreach (['minutes', 'seconds', 'manual_minutes', 'manual_seconds'] as $timeField) {
             $timeValue = $request->input($timeField);
@@ -492,8 +496,10 @@ class JuryPortalController extends Controller
             }
         }
 
+        $maxFinalScore = $isFavorite ? 10000000 : 2500;
+
         $request->validate([
-            'final_score' => ['required_without:fallback_score', 'numeric', 'min:0', 'max:2500'],
+            'final_score' => ['required_without:fallback_score', 'numeric', 'min:0', 'max:'.$maxFinalScore],
             'minutes' => ['nullable', 'integer', 'min:0', 'max:180'],
             'seconds' => ['nullable', 'integer', 'min:0', 'max:59'],
             'notes' => ['nullable', 'string', 'max:1000'],
@@ -501,7 +507,7 @@ class JuryPortalController extends Controller
             'rubric.*' => ['nullable', 'numeric'],
             'subtotals' => ['nullable', 'array'],
             'subtotals.*' => ['nullable', 'numeric'],
-            'fallback_score' => ['nullable', 'numeric', 'min:0', 'max:2500'],
+            'fallback_score' => ['nullable', 'numeric', 'min:0', 'max:'.$maxFinalScore],
             'manual_minutes' => ['nullable', 'integer', 'min:0', 'max:180'],
             'manual_seconds' => ['nullable', 'integer', 'min:0', 'max:59'],
         ]);
@@ -511,6 +517,13 @@ class JuryPortalController extends Controller
                 'rubric.criteria_1' => ['nullable', 'numeric', 'min:0', 'max:40'],
                 'rubric.criteria_2' => ['nullable', 'numeric', 'min:0', 'max:40'],
                 'rubric.criteria_3' => ['nullable', 'numeric', 'min:0', 'max:20'],
+            ]);
+        }
+
+        if ($isFavorite) {
+            $request->validate([
+                'rubric.likes' => ['nullable', 'integer', 'min:0', 'max:5000000'],
+                'rubric.stickers' => ['nullable', 'integer', 'min:0', 'max:5000000'],
             ]);
         }
 
@@ -585,6 +598,20 @@ class JuryPortalController extends Controller
                 $scoreDetails['waktu_tempuh'] = $timeRecorded;
                 $scoreDetails['time_seconds'] = CompetitionScoreController::parseTimeToSeconds($timeRecorded) ?? 999999;
                 $finalScore = (float) (($b - $s) * 2);
+            } elseif ($isFavorite) {
+                // PMR Favorite: Total Poin = (Jumlah Like x 1) + (Jumlah Stiker x 2)
+                $likes = max(0, (int) ($rubric['likes'] ?? 0));
+                $stickers = max(0, (int) ($rubric['stickers'] ?? 0));
+                $scoreDetails['likes'] = $likes;
+                $scoreDetails['stickers'] = $stickers;
+                $scoreDetails['likes_points'] = $likes * 1;
+                $scoreDetails['stickers_points'] = $stickers * 2;
+                $scoreDetails['grid_rubric'] = [
+                    'likes' => $likes,
+                    'stickers' => $stickers,
+                ];
+                $finalScore = (float) (($likes * 1) + ($stickers * 2));
+                $timeRecorded = null;
             } else {
                 $sumScore = 0;
                 foreach ($rubric as $v) {
@@ -853,75 +880,74 @@ class JuryPortalController extends Controller
         }
 
         $storageDirectory = "competition_evidences/{$team->competition_category_id}/{$team->id}";
-        $publicMirrorDir = public_path("storage/{$storageDirectory}");
-        File::ensureDirectoryExists($publicMirrorDir, 0755, true);
-
         $filename = 'evidence_'.time().'_'.Str::random(8);
-        $fileSizeFormatted = '300 KB';
+        $fileSizeFormatted = '0 KB';
         $relativeStoragePath = '';
 
-        // Kasus 1: Upload via Base64 (Dari Bidik Kamera HP Langsung Canvas)
+        // Kasus 1: Upload via Base64 (Dari Bidik Kamera HP Langsung Canvas — Depan / Belakang)
         if ($request->filled('image_base64')) {
-            $base64Data = (string) $request->input('image_base64');
-            if (preg_match('/^data:image\/(\w+);base64,/', $base64Data, $type)) {
-                $base64Data = substr($base64Data, strpos($base64Data, ',') + 1);
-                $ext = strtolower($type[1]);
-                if (! in_array($ext, ['jpg', 'jpeg', 'png', 'webp'])) {
-                    return response()->json(['success' => false, 'message' => 'Format gambar kamera tidak didukung.'], 422);
-                }
-
-                $decodedData = base64_decode($base64Data, true);
-                if ($decodedData === false) {
-                    return response()->json(['success' => false, 'message' => 'Gagal memproses data gambar dari kamera.'], 422);
-                }
-
-                $filename .= '.'.$ext;
-                $relativeStoragePath = $storageDirectory.'/'.$filename;
-                if (! Storage::disk('public')->put($relativeStoragePath, $decodedData)) {
-                    return response()->json(['success' => false, 'message' => 'Foto kamera gagal disimpan.'], 500);
-                }
-
-                $storedPath = Storage::disk('public')->path($relativeStoragePath);
-                if (! File::copy($storedPath, $publicMirrorDir.'/'.$filename)) {
-                    Storage::disk('public')->delete($relativeStoragePath);
-
-                    return response()->json(['success' => false, 'message' => 'Foto kamera gagal disimpan ke lokasi publik.'], 500);
-                }
-
-                $fileSize = strlen($decodedData);
-                $fileSizeFormatted = $fileSize > 1048576
-                    ? round($fileSize / 1048576, 1).' MB'
-                    : round($fileSize / 1024).' KB';
-
+            $base64Data = trim((string) $request->input('image_base64'));
+            if (! preg_match('/^data:image\/([a-zA-Z0-9.+-]+);base64,/', $base64Data, $type)) {
+                return response()->json(['success' => false, 'message' => 'Format data foto kamera tidak valid.'], 422);
             }
+
+            $rawBase64 = preg_replace('/\s+/', '', substr($base64Data, strpos($base64Data, ',') + 1));
+            $ext = strtolower($type[1]);
+            if ($ext === 'jpeg') {
+                $ext = 'jpg';
+            }
+
+            if (! in_array($ext, ['jpg', 'png', 'webp', 'gif'], true)) {
+                return response()->json(['success' => false, 'message' => 'Format gambar kamera tidak didukung.'], 422);
+            }
+
+            $decodedData = base64_decode((string) $rawBase64, true);
+            if ($decodedData === false || $decodedData === '') {
+                return response()->json(['success' => false, 'message' => 'Gagal memproses data gambar dari kamera.'], 422);
+            }
+
+            $filename .= '.'.$ext;
+            $relativeStoragePath = $storageDirectory.'/'.$filename;
+            if (! Storage::disk('public')->put($relativeStoragePath, $decodedData)) {
+                return response()->json(['success' => false, 'message' => 'Foto kamera gagal disimpan ke penyimpanan.'], 500);
+            }
+
+            $this->mirrorPublicStorageIfNeeded($relativeStoragePath);
+
+            $fileSize = strlen($decodedData);
+            $fileSizeFormatted = $fileSize > 1048576
+                ? round($fileSize / 1048576, 1).' MB'
+                : max(1, (int) round($fileSize / 1024)).' KB';
         }
-        // Kasus 2: Upload via Berkas File (Pilih dari Galeri)
-        elseif ($request->hasFile('photo_file')) {
+        // Kasus 2: Upload via Berkas File (Kamera Bawaan HP / Galeri)
+        elseif ($request->hasFile('photo_file') || $request->hasFile('photo')) {
+            $inputKey = $request->hasFile('photo_file') ? 'photo_file' : 'photo';
             $request->validate([
-                'photo_file' => ['required', 'image', 'mimes:jpeg,png,jpg,webp', 'max:15360'],
+                $inputKey => ['required', 'file', 'mimes:jpeg,png,jpg,webp,gif', 'max:15360'],
             ]);
 
-            $file = $request->file('photo_file');
-            $ext = $file->getClientOriginalExtension() ?: 'jpg';
+            $file = $request->file($inputKey);
+            $ext = strtolower($file->getClientOriginalExtension() ?: $file->extension() ?: 'jpg');
+            if ($ext === 'jpeg') {
+                $ext = 'jpg';
+            }
             $filename .= '.'.$ext;
+            $fileSize = (int) ($file->getSize() ?: 0);
 
             $relativeStoragePath = $storageDirectory.'/'.$filename;
             if (! Storage::disk('public')->putFileAs($storageDirectory, $file, $filename)) {
-                return response()->json(['success' => false, 'message' => 'Foto gagal disimpan.'], 500);
+                return response()->json(['success' => false, 'message' => 'Foto gagal disimpan ke penyimpanan.'], 500);
             }
 
-            $storedPath = Storage::disk('public')->path($relativeStoragePath);
-            if (! File::copy($storedPath, $publicMirrorDir.'/'.$filename)) {
-                Storage::disk('public')->delete($relativeStoragePath);
+            $this->mirrorPublicStorageIfNeeded($relativeStoragePath);
 
-                return response()->json(['success' => false, 'message' => 'Foto gagal disimpan ke lokasi publik.'], 500);
+            if ($fileSize <= 0 && Storage::disk('public')->exists($relativeStoragePath)) {
+                $fileSize = (int) Storage::disk('public')->size($relativeStoragePath);
             }
 
-            $fileSize = File::size($destinationDir.'/'.$filename);
             $fileSizeFormatted = $fileSize > 1048576
                 ? round($fileSize / 1048576, 1).' MB'
-                : round($fileSize / 1024).' KB';
-
+                : max(1, (int) round($fileSize / 1024)).' KB';
         } else {
             return response()->json(['success' => false, 'message' => 'Tidak ada gambar yang dikirimkan.'], 400);
         }
@@ -955,14 +981,16 @@ class JuryPortalController extends Controller
      */
     public function deletePhoto(CompetitionScorePhoto $photo): JsonResponse
     {
-        $filePath = storage_path('app/public/'.$photo->photo_path);
-        if (File::exists($filePath)) {
-            File::delete($filePath);
-        }
+        if ($photo->photo_path) {
+            Storage::disk('public')->delete($photo->photo_path);
 
-        $publicPath = public_path('storage/'.$photo->photo_path);
-        if (File::exists($publicPath)) {
-            File::delete($publicPath);
+            $publicStorageRoot = public_path('storage');
+            if (! is_link($publicStorageRoot) && is_dir($publicStorageRoot)) {
+                $publicPath = $publicStorageRoot.'/'.ltrim($photo->photo_path, '/');
+                if (File::exists($publicPath)) {
+                    @File::delete($publicPath);
+                }
+            }
         }
 
         $photo->delete();
@@ -971,6 +999,41 @@ class JuryPortalController extends Controller
             'success' => true,
             'message' => 'Foto dokumentasi berhasil dihapus.',
         ]);
+    }
+
+    /**
+     * Salin berkas ke public/storage hanya bila public/storage adalah direktori fisik terpisah (bukan symlink).
+     */
+    private function mirrorPublicStorageIfNeeded(string $relativeStoragePath): void
+    {
+        try {
+            $publicStorageRoot = public_path('storage');
+            if (is_link($publicStorageRoot) || ! is_dir($publicStorageRoot)) {
+                return;
+            }
+
+            $realPublic = realpath($publicStorageRoot);
+            $realStorage = realpath(storage_path('app/public'));
+            if ($realPublic === false || $realPublic === $realStorage) {
+                return;
+            }
+
+            $sourcePath = Storage::disk('public')->path($relativeStoragePath);
+            if (! is_file($sourcePath)) {
+                return;
+            }
+
+            $targetPath = $publicStorageRoot.'/'.ltrim($relativeStoragePath, '/');
+            if (realpath(dirname($targetPath)) === realpath(dirname($sourcePath))) {
+                return;
+            }
+
+            File::ensureDirectoryExists(dirname($targetPath), 0755, true);
+            @File::copy($sourcePath, $targetPath);
+        } catch (\Throwable) {
+            // Abaikan error mirror: berkas utama sudah tersimpan di Storage::disk('public')
+            // dan dapat diakses lewat symlink atau fallback route /storage/{path}.
+        }
     }
 
     /**

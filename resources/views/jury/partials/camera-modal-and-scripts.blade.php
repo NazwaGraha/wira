@@ -70,6 +70,28 @@
         var currentStream = null;
         var currentFacingMode = 'environment';
         var availableVideoDevices = [];
+        var isCapturingPhoto = false;
+
+        function parseCameraJsonResponse(res) {
+            return res.text().then(function(text) {
+                var data = null;
+                try {
+                    data = JSON.parse(text);
+                } catch (e) {
+                    data = null;
+                }
+                if (!res.ok) {
+                    if (res.status === 419) {
+                        throw new Error('Sesi login telah habis (419). Muat ulang halaman lalu coba lagi.');
+                    }
+                    if (res.status === 413) {
+                        throw new Error('Ukuran foto terlalu besar (413). Silakan coba jepret ulang.');
+                    }
+                    throw new Error((data && data.message) ? data.message : ('Gagal menyimpan foto (HTTP ' + res.status + ').'));
+                }
+                return data || { success: false, message: 'Respons server tidak valid.' };
+            });
+        }
 
         function getLegacyUserMedia(constraints) {
             if (navigator.mediaDevices && typeof navigator.mediaDevices.getUserMedia === 'function') {
@@ -233,15 +255,19 @@
         };
 
         window.capturePhoto = function() {
+            if (isCapturingPhoto) return;
+
             var video = document.getElementById('camera-video');
             var canvas = document.getElementById('camera-canvas');
             var flash = document.getElementById('camera-flash');
             var loading = document.getElementById('camera-uploading');
 
-            if (!video || !video.videoWidth) {
+            if (!video || !video.videoWidth || !video.videoHeight) {
                 alert('Kamera sedang memuat gambar, tunggu 1 detik lalu tekan kembali.');
                 return;
             }
+
+            isCapturingPhoto = true;
 
             if (flash) {
                 flash.classList.remove('opacity-0');
@@ -268,14 +294,28 @@
             canvas.width = w;
             canvas.height = h;
             var ctx = canvas.getContext('2d');
+            ctx.setTransform(1, 0, 0, 1, 0, 0);
             ctx.drawImage(video, 0, 0, w, h);
 
-            var dataUrl = canvas.toDataURL('image/jpeg', 0.78);
+            var dataUrl = '';
+            try {
+                dataUrl = canvas.toDataURL('image/jpeg', 0.78);
+            } catch (e) {
+                dataUrl = '';
+            }
+
+            if (!dataUrl || dataUrl.indexOf('data:image/') !== 0) {
+                isCapturingPhoto = false;
+                alert('Gagal memproses hasil jepretan kamera. Silakan coba lagi atau gunakan tombol Kamera HP.');
+                return;
+            }
+
             var captionText = (currentFacingMode === 'user') ? 'Kamera Depan HP' : 'Kamera Belakang HP';
 
             if (loading) loading.classList.remove('hidden');
 
             uploadBase64Photo(dataUrl, captionText, function(ok) {
+                isCapturingPhoto = false;
                 if (loading) loading.classList.add('hidden');
                 if (ok) window.closeCameraModal();
             });
@@ -284,6 +324,7 @@
         function uploadBase64Photo(dataUrl, captionText, done) {
             fetch(CAMERA_UPLOAD_URL, {
                 method: 'POST',
+                credentials: 'same-origin',
                 headers: {
                     'Content-Type': 'application/json',
                     'X-CSRF-TOKEN': CAMERA_CSRF,
@@ -295,7 +336,7 @@
                     caption: captionText || 'Dokumentasi Lapangan'
                 })
             })
-            .then(function(res) { return res.json(); })
+            .then(parseCameraJsonResponse)
             .then(function(data) {
                 if (data && data.success) {
                     appendPhotoCard(data.photo);
@@ -305,8 +346,8 @@
                     if (done) done(false);
                 }
             })
-            .catch(function() {
-                alert('Koneksi terputus saat menyimpan foto. Silakan coba lagi.');
+            .catch(function(err) {
+                alert('Gagal menyimpan foto: ' + ((err && err.message) || 'Koneksi terputus. Silakan coba lagi.'));
                 if (done) done(false);
             });
         }
@@ -319,13 +360,14 @@
 
             fetch(CAMERA_UPLOAD_URL, {
                 method: 'POST',
+                credentials: 'same-origin',
                 headers: {
                     'X-CSRF-TOKEN': CAMERA_CSRF,
                     'Accept': 'application/json'
                 },
                 body: formData
             })
-            .then(function(res) { return res.json(); })
+            .then(parseCameraJsonResponse)
             .then(function(data) {
                 if (data && data.success) {
                     appendPhotoCard(data.photo);
@@ -335,8 +377,8 @@
                     if (done) done(false);
                 }
             })
-            .catch(function() {
-                alert('Koneksi terputus saat mengunggah foto.');
+            .catch(function(err) {
+                alert('Gagal mengunggah foto: ' + ((err && err.message) || 'Koneksi terputus.'));
                 if (done) done(false);
             });
         }
@@ -370,6 +412,10 @@
                         var ctx = canvas.getContext('2d');
                         ctx.drawImage(img, 0, 0, w, h);
                         var compressedDataUrl = canvas.toDataURL('image/jpeg', 0.78);
+                        if (!compressedDataUrl || compressedDataUrl.indexOf('data:image/') !== 0) {
+                            uploadRawFile(file, captionText, done);
+                            return;
+                        }
                         uploadBase64Photo(compressedDataUrl, captionText, done);
                     } catch (e) {
                         uploadRawFile(file, captionText, done);

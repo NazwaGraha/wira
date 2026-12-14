@@ -17,6 +17,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 class CompetitionScoreController extends Controller
@@ -3648,63 +3649,75 @@ class CompetitionScoreController extends Controller
             return response()->json(['success' => false, 'message' => 'Data regu peserta tidak ditemukan.'], 404);
         }
 
-        $destinationDir = storage_path("app/public/competition_evidences/{$team->competition_category_id}/{$team->id}");
-        File::ensureDirectoryExists($destinationDir, 0755, true);
-
-        $publicMirrorDir = public_path("storage/competition_evidences/{$team->competition_category_id}/{$team->id}");
-        File::ensureDirectoryExists($publicMirrorDir, 0755, true);
-
+        $storageDirectory = "competition_evidences/{$team->competition_category_id}/{$team->id}";
         $filename = 'grid_evidence_'.time().'_'.Str::random(8);
-        $fileSizeFormatted = '300 KB';
+        $fileSizeFormatted = '0 KB';
         $relativeStoragePath = '';
 
-        // Kasus 1: Upload via Base64 (Dari Bidik Kamera Webcam / HP)
+        // Kasus 1: Upload via Base64 (Dari Bidik Kamera Webcam / HP — Depan / Belakang)
         if ($request->filled('image_base64')) {
-            $base64Data = (string) $request->input('image_base64');
-            if (preg_match('/^data:image\/(\w+);base64,/', $base64Data, $type)) {
-                $base64Data = substr($base64Data, strpos($base64Data, ',') + 1);
-                $ext = strtolower($type[1]);
-                if (! in_array($ext, ['jpg', 'jpeg', 'png', 'webp'])) {
-                    $ext = 'jpg';
-                }
-
-                $decodedData = base64_decode($base64Data);
-                if ($decodedData === false) {
-                    return response()->json(['success' => false, 'message' => 'Gagal memproses data gambar dari kamera.'], 422);
-                }
-
-                $filename .= '.'.$ext;
-                $fullPath = $destinationDir.'/'.$filename;
-                file_put_contents($fullPath, $decodedData);
-                @copy($fullPath, $publicMirrorDir.'/'.$filename);
-
-                $fileSize = strlen($decodedData);
-                $fileSizeFormatted = $fileSize > 1048576
-                    ? round($fileSize / 1048576, 1).' MB'
-                    : round($fileSize / 1024).' KB';
-
-                $relativeStoragePath = "competition_evidences/{$team->competition_category_id}/{$team->id}/".$filename;
+            $base64Data = trim((string) $request->input('image_base64'));
+            if (! preg_match('/^data:image\/([a-zA-Z0-9.+-]+);base64,/', $base64Data, $type)) {
+                return response()->json(['success' => false, 'message' => 'Format data foto kamera tidak valid.'], 422);
             }
-        }
-        // Kasus 2: Upload via File Upload (Galeri / File Picker)
-        elseif ($request->hasFile('photo_file')) {
-            $request->validate([
-                'photo_file' => ['required', 'file', 'mimes:jpeg,png,jpg,webp,pdf', 'max:15360'],
-            ]);
 
-            $file = $request->file('photo_file');
-            $ext = strtolower($file->getClientOriginalExtension() ?: 'jpg');
+            $rawBase64 = preg_replace('/\s+/', '', substr($base64Data, strpos($base64Data, ',') + 1));
+            $ext = strtolower($type[1]);
+            if ($ext === 'jpeg') {
+                $ext = 'jpg';
+            }
+
+            if (! in_array($ext, ['jpg', 'png', 'webp', 'gif'], true)) {
+                return response()->json(['success' => false, 'message' => 'Format gambar kamera tidak didukung.'], 422);
+            }
+
+            $decodedData = base64_decode((string) $rawBase64, true);
+            if ($decodedData === false || $decodedData === '') {
+                return response()->json(['success' => false, 'message' => 'Gagal memproses data gambar dari kamera.'], 422);
+            }
+
             $filename .= '.'.$ext;
+            $relativeStoragePath = $storageDirectory.'/'.$filename;
+            if (! Storage::disk('public')->put($relativeStoragePath, $decodedData)) {
+                return response()->json(['success' => false, 'message' => 'Foto kamera gagal disimpan ke penyimpanan.'], 500);
+            }
 
-            $file->move($destinationDir, $filename);
-            @copy($destinationDir.'/'.$filename, $publicMirrorDir.'/'.$filename);
+            $this->mirrorPublicStorageIfNeeded($relativeStoragePath);
 
-            $fileSize = File::size($destinationDir.'/'.$filename);
+            $fileSize = strlen($decodedData);
             $fileSizeFormatted = $fileSize > 1048576
                 ? round($fileSize / 1048576, 1).' MB'
-                : round($fileSize / 1024).' KB';
+                : max(1, (int) round($fileSize / 1024)).' KB';
+        }
+        // Kasus 2: Upload via File Upload (Kamera Bawaan / Galeri / File Picker)
+        elseif ($request->hasFile('photo_file') || $request->hasFile('photo')) {
+            $inputKey = $request->hasFile('photo_file') ? 'photo_file' : 'photo';
+            $request->validate([
+                $inputKey => ['required', 'file', 'mimes:jpeg,png,jpg,webp,gif,pdf', 'max:15360'],
+            ]);
 
-            $relativeStoragePath = "competition_evidences/{$team->competition_category_id}/{$team->id}/".$filename;
+            $file = $request->file($inputKey);
+            $ext = strtolower($file->getClientOriginalExtension() ?: $file->extension() ?: 'jpg');
+            if ($ext === 'jpeg') {
+                $ext = 'jpg';
+            }
+            $filename .= '.'.$ext;
+            $fileSize = (int) ($file->getSize() ?: 0);
+
+            $relativeStoragePath = $storageDirectory.'/'.$filename;
+            if (! Storage::disk('public')->putFileAs($storageDirectory, $file, $filename)) {
+                return response()->json(['success' => false, 'message' => 'Berkas gagal disimpan ke penyimpanan.'], 500);
+            }
+
+            $this->mirrorPublicStorageIfNeeded($relativeStoragePath);
+
+            if ($fileSize <= 0 && Storage::disk('public')->exists($relativeStoragePath)) {
+                $fileSize = (int) Storage::disk('public')->size($relativeStoragePath);
+            }
+
+            $fileSizeFormatted = $fileSize > 1048576
+                ? round($fileSize / 1048576, 1).' MB'
+                : max(1, (int) round($fileSize / 1024)).' KB';
         } else {
             return response()->json(['success' => false, 'message' => 'Tidak ada berkas/gambar yang dikirimkan.'], 400);
         }
@@ -3739,14 +3752,16 @@ class CompetitionScoreController extends Controller
      */
     public function deletePhoto(CompetitionScorePhoto $photo): JsonResponse
     {
-        $filePath = storage_path('app/public/'.$photo->photo_path);
-        if (File::exists($filePath)) {
-            File::delete($filePath);
-        }
+        if ($photo->photo_path) {
+            Storage::disk('public')->delete($photo->photo_path);
 
-        $publicPath = public_path('storage/'.$photo->photo_path);
-        if (File::exists($publicPath)) {
-            File::delete($publicPath);
+            $publicStorageRoot = public_path('storage');
+            if (! is_link($publicStorageRoot) && is_dir($publicStorageRoot)) {
+                $publicPath = $publicStorageRoot.'/'.ltrim($photo->photo_path, '/');
+                if (File::exists($publicPath)) {
+                    @File::delete($publicPath);
+                }
+            }
         }
 
         $photo->delete();
@@ -3755,6 +3770,41 @@ class CompetitionScoreController extends Controller
             'success' => true,
             'message' => 'Foto/dokumen grid berhasil dihapus.',
         ]);
+    }
+
+    /**
+     * Salin berkas ke public/storage hanya bila public/storage adalah direktori fisik terpisah (bukan symlink).
+     */
+    private function mirrorPublicStorageIfNeeded(string $relativeStoragePath): void
+    {
+        try {
+            $publicStorageRoot = public_path('storage');
+            if (is_link($publicStorageRoot) || ! is_dir($publicStorageRoot)) {
+                return;
+            }
+
+            $realPublic = realpath($publicStorageRoot);
+            $realStorage = realpath(storage_path('app/public'));
+            if ($realPublic === false || $realPublic === $realStorage) {
+                return;
+            }
+
+            $sourcePath = Storage::disk('public')->path($relativeStoragePath);
+            if (! is_file($sourcePath)) {
+                return;
+            }
+
+            $targetPath = $publicStorageRoot.'/'.ltrim($relativeStoragePath, '/');
+            if (realpath(dirname($targetPath)) === realpath(dirname($sourcePath))) {
+                return;
+            }
+
+            File::ensureDirectoryExists(dirname($targetPath), 0755, true);
+            @File::copy($sourcePath, $targetPath);
+        } catch (\Throwable) {
+            // Abaikan error mirror: berkas utama sudah tersimpan di Storage::disk('public')
+            // dan dapat diakses lewat symlink atau fallback route /storage/{path}.
+        }
     }
 
     /**
