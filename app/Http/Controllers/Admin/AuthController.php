@@ -148,8 +148,16 @@ class AuthController extends Controller
         $member = null;
 
         if ($nri) {
-            $advisor = Advisor::where('nip', $nri)->orWhere('email', $nri)->first();
-            $memberRecord = Member::where('nri', $nri)->orWhere('nip', $nri)->first();
+            $normalizedNri = strtolower(preg_replace('/\s+/', '', trim((string) $nri)));
+            $advisor = Advisor::where('nip', $nri)
+                ->orWhere('email', $nri)
+                ->orWhereRaw("LOWER(REPLACE(COALESCE(nip, ''), ' ', '')) = ?", [$normalizedNri])
+                ->first();
+            $memberRecord = Member::where('nri', $nri)
+                ->orWhere('nip', $nri)
+                ->orWhereRaw("LOWER(REPLACE(COALESCE(nri, ''), ' ', '')) = ?", [$normalizedNri])
+                ->orWhereRaw("LOWER(REPLACE(COALESCE(nip, ''), ' ', '')) = ?", [$normalizedNri])
+                ->first();
             $member = $advisor ?: $memberRecord;
         }
 
@@ -172,10 +180,18 @@ class AuthController extends Controller
             'password.confirmed' => 'Konfirmasi kata sandi tidak cocok.',
         ]);
 
-        $loginId = trim($request->input('nri'));
+        $loginId = trim((string) $request->input('nri'));
+        $normalizedLogin = strtolower(preg_replace('/\s+/', '', $loginId));
 
-        $advisor = Advisor::where('nip', $loginId)->orWhere('email', $loginId)->first();
-        $member = Member::where('nri', $loginId)->orWhere('nip', $loginId)->first();
+        $advisor = Advisor::where('nip', $loginId)
+            ->orWhere('email', $loginId)
+            ->orWhereRaw("LOWER(REPLACE(COALESCE(nip, ''), ' ', '')) = ?", [$normalizedLogin])
+            ->first();
+        $member = Member::where('nri', $loginId)
+            ->orWhere('nip', $loginId)
+            ->orWhereRaw("LOWER(REPLACE(COALESCE(nri, ''), ' ', '')) = ?", [$normalizedLogin])
+            ->orWhereRaw("LOWER(REPLACE(COALESCE(nip, ''), ' ', '')) = ?", [$normalizedLogin])
+            ->first();
 
         if (! $advisor && ! $member) {
             return back()->withErrors(['nri' => 'Data anggota atau pembina dengan nomor tersebut tidak ditemukan.'])->withInput();

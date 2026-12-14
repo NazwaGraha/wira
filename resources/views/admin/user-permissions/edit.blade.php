@@ -215,12 +215,19 @@
                                 <span class="text-xs font-black uppercase tracking-wider text-slate-800 truncate">{{ $module['name'] }}</span>
                             </div>
 
-                            <!-- Select All within this module -->
-                            <button type="button" 
-                                    @click="toggleModuleGroup('{{ $moduleKey }}')"
-                                    class="text-[11px] font-bold text-pmr-primary hover:text-pmr-dark hover:underline transition shrink-0 ml-2">
-                                Toggle Grup
-                            </button>
+                            <!-- Select All & Unselect All within this module -->
+                            <div class="flex items-center gap-1.5 shrink-0 ml-2">
+                                <button type="button"
+                                        @click="selectModuleGroup('{{ $moduleKey }}')"
+                                        class="px-2 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-[10.5px] font-extrabold transition active:scale-95">
+                                    Select All
+                                </button>
+                                <button type="button"
+                                        @click="unselectModuleGroup('{{ $moduleKey }}')"
+                                        class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-rose-50 text-slate-600 hover:text-rose-700 border border-slate-200 hover:border-rose-200 text-[10.5px] font-extrabold transition active:scale-95">
+                                    Unselect All
+                                </button>
+                            </div>
                         </div>
 
                         <!-- Module Items Checklist -->
@@ -330,6 +337,21 @@
             unselectAll() {
                 this.mode = 'custom';
                 this.checkedPermissions = [];
+            },
+
+            selectModuleGroup(moduleKey) {
+                this.mode = 'custom';
+                const checkboxes = document.querySelectorAll(`input[data-module="${moduleKey}"]`);
+                const groupCodes = Array.from(checkboxes).map(cb => cb.value);
+                const merged = new Set([...this.checkedPermissions, ...groupCodes]);
+                this.checkedPermissions = Array.from(merged);
+            },
+
+            unselectModuleGroup(moduleKey) {
+                this.mode = 'custom';
+                const checkboxes = document.querySelectorAll(`input[data-module="${moduleKey}"]`);
+                const groupCodes = Array.from(checkboxes).map(cb => cb.value);
+                this.checkedPermissions = this.checkedPermissions.filter(code => !groupCodes.includes(code));
             },
 
             toggleModuleGroup(moduleKey) {

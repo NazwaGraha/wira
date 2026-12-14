@@ -227,4 +227,67 @@ class UserPermissionTest extends TestCase
             ->assertRedirect(route('admin.competition-scores.index'))
             ->assertSessionHas('error');
     }
+
+    public function test_newly_created_advisor_and_member_can_activate_and_login_to_dashboard(): void
+    {
+        $advisor = Advisor::create([
+            'name' => 'Pembina Baru',
+            'nip' => '123456789',
+            'email' => 'pembina.baru@pmr.test',
+            'password' => null,
+            'is_active' => true,
+        ]);
+
+        // 1. Pembina login pertama kali -> diarahkan ke aktivasi
+        $this->post(route('admin.login.submit'), [
+            'login_id' => '123456789',
+            'password' => 'sembarang',
+        ])->assertRedirect(route('admin.activate', ['nri' => '123456789']));
+
+        // 2. Pembina aktivasi membuat password baru
+        $this->post(route('admin.activate.submit'), [
+            'nri' => '123456789',
+            'password' => 'rahasia123',
+            'password_confirmation' => 'rahasia123',
+        ])->assertRedirect(route('admin.login'));
+
+        // 3. Pembina login dengan password baru & masuk dashboard
+        $this->post(route('admin.login.submit'), [
+            'login_id' => '123456789',
+            'password' => 'rahasia123',
+        ])->assertRedirect(route('admin.dashboard'));
+
+        $this->app['auth']->forgetGuards();
+        $this->get(route('admin.dashboard'))->assertOk();
+        $this->post(route('admin.logout'));
+
+        // 4. Anggota baru tanpa password -> aktivasi -> login -> masuk dashboard
+        $member = Member::create([
+            'nri' => '202601',
+            'name' => 'Anggota Baru',
+            'position' => 'Anggota',
+            'member_status' => 'Aktif',
+            'entry_year' => (int) date('Y'),
+            'password' => null,
+        ]);
+
+        $this->post(route('admin.login.submit'), [
+            'login_id' => '202601',
+            'password' => 'sembarang',
+        ])->assertRedirect(route('admin.activate', ['nri' => '202601']));
+
+        $this->post(route('admin.activate.submit'), [
+            'nri' => '202601',
+            'password' => 'anggota123',
+            'password_confirmation' => 'anggota123',
+        ])->assertRedirect(route('admin.login'));
+
+        $this->post(route('admin.login.submit'), [
+            'login_id' => '202601',
+            'password' => 'anggota123',
+        ])->assertRedirect(route('admin.dashboard'));
+
+        $this->app['auth']->forgetGuards();
+        $this->get(route('admin.dashboard'))->assertOk();
+    }
 }
