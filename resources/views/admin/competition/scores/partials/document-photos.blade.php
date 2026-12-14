@@ -330,6 +330,9 @@
     let adminFacingMode = 'environment';
     let adminVideoDevices = [];
     let adminIsCapturing = false;
+    const adminIsLowEndDevice = (typeof navigator.deviceMemory === 'number' && navigator.deviceMemory <= 2)
+        || (typeof navigator.hardwareConcurrency === 'number' && navigator.hardwareConcurrency <= 4)
+        || (window.screen && Math.min(window.screen.width || 999, window.screen.height || 999) <= 380);
 
     function getAdminLegacyUserMedia(constraints) {
         if (navigator.mediaDevices && typeof navigator.mediaDevices.getUserMedia === 'function') {
@@ -466,12 +469,14 @@
 
         const targetFacing = adminFacingMode;
         const matchedDeviceId = preferredDeviceId || findAdminDeviceForFacing(targetFacing);
+        const idealW = adminIsLowEndDevice ? 640 : 1280;
+        const idealH = adminIsLowEndDevice ? 480 : 960;
         const attempts = [];
         if (matchedDeviceId) {
-            attempts.push({ audio: false, video: { deviceId: { exact: matchedDeviceId }, width: { ideal: 1280 }, height: { ideal: 960 } } });
+            attempts.push({ audio: false, video: { deviceId: { exact: matchedDeviceId }, width: { ideal: idealW }, height: { ideal: idealH } } });
         }
-        attempts.push({ audio: false, video: { facingMode: { exact: targetFacing }, width: { ideal: 1280 }, height: { ideal: 960 } } });
-        attempts.push({ audio: false, video: { facingMode: { ideal: targetFacing }, width: { ideal: 1280 }, height: { ideal: 960 } } });
+        attempts.push({ audio: false, video: { facingMode: { exact: targetFacing }, width: { ideal: idealW }, height: { ideal: idealH } } });
+        attempts.push({ audio: false, video: { facingMode: { ideal: targetFacing }, width: { ideal: idealW }, height: { ideal: idealH } } });
         attempts.push({ audio: false, video: { facingMode: targetFacing } });
         attempts.push({ audio: false, video: true });
 
@@ -581,7 +586,8 @@
 
         let w = video.videoWidth;
         let h = video.videoHeight;
-        const maxDim = 1440;
+        const maxDim = adminIsLowEndDevice ? 960 : 1440;
+        const jpegQuality = adminIsLowEndDevice ? 0.72 : 0.82;
         if (w > maxDim || h > maxDim) {
             if (w > h) {
                 h = Math.round((h * maxDim) / w);
@@ -598,7 +604,9 @@
         ctx.setTransform(1, 0, 0, 1, 0, 0);
         ctx.drawImage(video, 0, 0, w, h);
 
-        const base64Data = canvas.toDataURL('image/jpeg', 0.82);
+        const base64Data = canvas.toDataURL('image/jpeg', jpegQuality);
+        canvas.width = 1;
+        canvas.height = 1;
         if (!base64Data || base64Data.indexOf('data:image/') !== 0) {
             adminIsCapturing = false;
             alert('Gagal mengambil gambar dari kamera. Silakan coba lagi.');
@@ -643,7 +651,60 @@
         });
     }
 
-    // ================= UPLOAD BERKAS FILE (GALERI / DOKUMEN / KAMERA BAWAAN) =================
+    // ================= UPLOAD BERKAS FILE (GALERI / DOKUMEN / KAMERA BAWAAN + KOMPRESI HP KENTANG) =================
+    function compressAdminImageFile(file) {
+        return new Promise((resolve) => {
+            const isImage = file && file.type && file.type.startsWith('image/') && file.type !== 'image/gif';
+            if (!isImage || !document.createElement('canvas').getContext || !window.URL || typeof window.URL.createObjectURL !== 'function') {
+                resolve(null);
+                return;
+            }
+            let objectUrl = null;
+            try {
+                objectUrl = window.URL.createObjectURL(file);
+            } catch (e) {
+                resolve(null);
+                return;
+            }
+            const img = new Image();
+            img.onload = () => {
+                try {
+                    let w = img.width;
+                    let h = img.height;
+                    const maxDim = adminIsLowEndDevice ? 960 : 1440;
+                    const jpegQuality = adminIsLowEndDevice ? 0.72 : 0.82;
+                    if (w > maxDim || h > maxDim) {
+                        if (w > h) {
+                            h = Math.round((h * maxDim) / w);
+                            w = maxDim;
+                        } else {
+                            w = Math.round((w * maxDim) / h);
+                            h = maxDim;
+                        }
+                    }
+                    const canvas = document.createElement('canvas');
+                    canvas.width = w;
+                    canvas.height = h;
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0, w, h);
+                    const dataUrl = canvas.toDataURL('image/jpeg', jpegQuality);
+                    canvas.width = 1;
+                    canvas.height = 1;
+                    window.URL.revokeObjectURL(objectUrl);
+                    resolve(dataUrl && dataUrl.indexOf('data:image/') === 0 ? dataUrl : null);
+                } catch (e) {
+                    window.URL.revokeObjectURL(objectUrl);
+                    resolve(null);
+                }
+            };
+            img.onerror = () => {
+                window.URL.revokeObjectURL(objectUrl);
+                resolve(null);
+            };
+            img.src = objectUrl;
+        });
+    }
+
     function handleAdminFileUpload(input, teamId = null, defaultCaption = null) {
         if (!input.files || input.files.length === 0) return;
         const targetTeamId = teamId || activeAdminTeamId;
@@ -662,7 +723,7 @@
 
         const files = Array.from(input.files);
 
-        function uploadNextFile(index) {
+        async function uploadNextFile(index) {
             if (index >= files.length) {
                 if (progressBar) progressBar.style.width = '100%';
                 if (percentText) percentText.innerText = '100%';
@@ -675,25 +736,48 @@
             }
 
             const file = files[index];
-            const formData = new FormData();
-            formData.append('team_id', targetTeamId);
-            formData.append('photo_file', file);
-            formData.append('caption', defaultCaption || file.name.replace(/\.[^/.]+$/, ''));
+            const captionVal = defaultCaption || file.name.replace(/\.[^/.]+$/, '');
 
             const percent = Math.round(((index) / files.length) * 100);
             if (progressBar) progressBar.style.width = percent + '%';
             if (percentText) percentText.innerText = percent + '%';
-            if (statusText) statusText.innerText = `Mengunggah berkas (${index + 1}/${files.length}): ${file.name}...`;
+            if (statusText) statusText.innerText = `Mengompres & mengunggah (${index + 1}/${files.length}): ${file.name}...`;
 
-            fetch(ADMIN_PHOTO_UPLOAD_URL, {
-                method: 'POST',
-                credentials: 'same-origin',
-                headers: {
-                    'X-CSRF-TOKEN': CSRF_TOKEN,
-                    'Accept': 'application/json'
-                },
-                body: formData
-            })
+            const compressedDataUrl = await compressAdminImageFile(file);
+
+            let fetchOpts;
+            if (compressedDataUrl) {
+                fetchOpts = {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRF-TOKEN': CSRF_TOKEN,
+                        'Accept': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        team_id: targetTeamId,
+                        image_base64: compressedDataUrl,
+                        caption: captionVal
+                    })
+                };
+            } else {
+                const formData = new FormData();
+                formData.append('team_id', targetTeamId);
+                formData.append('photo_file', file);
+                formData.append('caption', captionVal);
+                fetchOpts = {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: {
+                        'X-CSRF-TOKEN': CSRF_TOKEN,
+                        'Accept': 'application/json'
+                    },
+                    body: formData
+                };
+            }
+
+            fetch(ADMIN_PHOTO_UPLOAD_URL, fetchOpts)
             .then(parseAdminJsonResponse)
             .then(data => {
                 if (data.success) {

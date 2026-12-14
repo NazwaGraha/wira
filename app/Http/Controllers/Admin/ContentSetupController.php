@@ -4,9 +4,9 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\ContentSectionImage;
+use App\Support\PublicStorageMirror;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 
@@ -516,28 +516,14 @@ class ContentSetupController extends Controller
      */
     private function uploadFile($file, string $targetFolder): string
     {
-        $filename = time().'_'.Str::random(10).'.'.$file->getClientOriginalExtension();
-
-        if (! file_exists(storage_path("app/public/{$targetFolder}"))) {
-            File::ensureDirectoryExists(storage_path("app/public/{$targetFolder}"), 0755, true);
-        }
-        if (! file_exists(public_path("storage/{$targetFolder}"))) {
-            File::ensureDirectoryExists(public_path("storage/{$targetFolder}"), 0755, true);
-        }
+        $ext = strtolower($file->getClientOriginalExtension() ?: $file->extension() ?: 'jpg');
+        $filename = time().'_'.Str::random(10).'.'.$ext;
+        $relativePath = "{$targetFolder}/{$filename}";
 
         $file->storeAs($targetFolder, $filename, 'public');
+        PublicStorageMirror::mirror($relativePath);
 
-        try {
-            $src = storage_path("app/public/{$targetFolder}/{$filename}");
-            $dst = public_path("storage/{$targetFolder}/{$filename}");
-            if (file_exists($src) && ! file_exists($dst)) {
-                @copy($src, $dst);
-            }
-        } catch (\Throwable $e) {
-            // Abaikan kesalahan penyalinan sekunder
-        }
-
-        return "{$targetFolder}/{$filename}";
+        return $relativePath;
     }
 
     /**

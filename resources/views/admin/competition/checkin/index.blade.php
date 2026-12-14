@@ -600,42 +600,57 @@ function checkinApp() {
                 this.stopMediaStreamOnly();
 
                 try {
-                    // Susun constraints video yang dioptimalkan untuk HP dan Desktop
+                    // Helper ramah browser / HP kentang & jadul
+                    const requestMedia = (constraints) => {
+                        if (navigator.mediaDevices && typeof navigator.mediaDevices.getUserMedia === 'function') {
+                            return navigator.mediaDevices.getUserMedia(constraints);
+                        }
+                        const legacy = navigator.getUserMedia || navigator.webkitGetUserMedia || navigator.mozGetUserMedia || navigator.msGetUserMedia;
+                        if (!legacy) {
+                            return Promise.reject(new Error('Browser tidak mendukung kamera WebRTC. Gunakan tombol "Upload / Foto QR".'));
+                        }
+                        return new Promise((resolve, reject) => legacy.call(navigator, constraints, resolve, reject));
+                    };
+
+                    // Resolusi ringan 640x480 agar sangat lancar & hemat RAM di HP kentang
                     let videoConstraints = {
-                        width: { ideal: 1280 },
-                        height: { ideal: 720 }
+                        width: { ideal: 640 },
+                        height: { ideal: 480 }
                     };
 
                     if (this.selectedCameraId) {
                         videoConstraints.deviceId = { exact: this.selectedCameraId };
                     } else {
-                        // Gunakan ideal facingMode (environment = belakang, user = depan)
                         videoConstraints.facingMode = { ideal: this.currentFacingMode };
                     }
 
-                    // Panggil kamera native
+                    // Panggil kamera native dengan fallback berjenjang
                     try {
-                        this.mediaStream = await navigator.mediaDevices.getUserMedia({
+                        this.mediaStream = await requestMedia({
                             video: videoConstraints,
                             audio: false
                         });
                     } catch (firstErr) {
                         console.warn("getUserMedia dengan constraints detail gagal, mencoba fallback facingMode ideal:", firstErr);
                         try {
-                            this.mediaStream = await navigator.mediaDevices.getUserMedia({
+                            this.mediaStream = await requestMedia({
                                 video: { facingMode: { ideal: this.currentFacingMode } },
                                 audio: false
                             });
                         } catch (secondErr) {
                             console.warn("Fallback facingMode ideal gagal, mencoba fallback kamera default:", secondErr);
-                            this.mediaStream = await navigator.mediaDevices.getUserMedia({
+                            this.mediaStream = await requestMedia({
                                 video: true,
                                 audio: false
                             });
                         }
                     }
 
-                    video.srcObject = this.mediaStream;
+                    if ('srcObject' in video) {
+                        video.srcObject = this.mediaStream;
+                    } else {
+                        video.src = window.URL.createObjectURL(this.mediaStream);
+                    }
                     video.setAttribute("playsinline", "true");
                     video.setAttribute("webkit-playsinline", "true");
                     video.setAttribute("muted", "true");
@@ -721,7 +736,8 @@ function checkinApp() {
 
         startQrLoop() {
             if (this.scanIntervalId) {
-                clearInterval(this.scanIntervalId);
+                clearTimeout(this.scanIntervalId);
+                this.scanIntervalId = null;
             }
 
             const video = document.getElementById('webcam-video');
@@ -730,32 +746,52 @@ function checkinApp() {
 
             const ctx = canvas.getContext('2d', { willReadFrequently: true });
 
-            this.scanIntervalId = setInterval(() => {
+            const scanFrame = () => {
                 if (!this.scannerActive || !this.isCameraStreaming) {
-                    clearInterval(this.scanIntervalId);
                     return;
                 }
 
-                if (video.readyState === video.HAVE_ENOUGH_DATA) {
-                    canvas.width = video.videoWidth;
-                    canvas.height = video.videoHeight;
-                    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+                if (video.readyState === video.HAVE_ENOUGH_DATA && video.videoWidth > 0) {
+                    // Downscale ke maks 480px agar sangat cepat & tidak membekukan CPU/RAM HP kentang
+                    let sw = video.videoWidth;
+                    let sh = video.videoHeight;
+                    const maxScanDim = 480;
+                    if (sw > maxScanDim || sh > maxScanDim) {
+                        if (sw > sh) {
+                            sh = Math.round((sh * maxScanDim) / sw);
+                            sw = maxScanDim;
+                        } else {
+                            sw = Math.round((sw * maxScanDim) / sh);
+                            sh = maxScanDim;
+                        }
+                    }
 
-                    const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+                    if (canvas.width !== sw || canvas.height !== sh) {
+                        canvas.width = sw;
+                        canvas.height = sh;
+                    }
+                    ctx.drawImage(video, 0, 0, sw, sh);
+
+                    const imageData = ctx.getImageData(0, 0, sw, sh);
                     if (window.jsQR) {
                         const code = jsQR(imageData.data, imageData.width, imageData.height, {
                             inversionAttempts: "dontInvert"
                         });
                         if (code && code.data && code.data.trim()) {
                             console.log("QR Code Terdeteksi via jsQR:", code.data);
-                            clearInterval(this.scanIntervalId);
                             this.stopScanner();
                             this.inputCode = code.data;
                             this.lookupCode(code.data);
+                            return;
                         }
                     }
                 }
-            }, 180); // Cek tiap 180ms (~5.5 frame per detik, sangat cepat dan hemat CPU)
+
+                // Rekursif setTimeout (tidak pernah menumpuk frame di CPU HP lambat)
+                this.scanIntervalId = setTimeout(scanFrame, 220);
+            };
+
+            this.scanIntervalId = setTimeout(scanFrame, 220);
         },
 
         async switchCamera() {
@@ -766,7 +802,7 @@ function checkinApp() {
 
         stopMediaStreamOnly() {
             if (this.scanIntervalId) {
-                clearInterval(this.scanIntervalId);
+                clearTimeout(this.scanIntervalId);
                 this.scanIntervalId = null;
             }
             if (this.mediaStream) {
@@ -793,35 +829,80 @@ function checkinApp() {
             this.isLoading = true;
             this.errorMessage = '';
 
-            const reader = new FileReader();
-            reader.onload = (e) => {
+            const processImage = (srcUrl, revokeAfter) => {
                 const img = new Image();
                 img.onload = () => {
-                    const canvas = document.createElement('canvas');
-                    canvas.width = img.width;
-                    canvas.height = img.height;
-                    const ctx = canvas.getContext('2d');
-                    ctx.drawImage(img, 0, 0);
-                    const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-
-                    if (window.jsQR) {
-                        const code = jsQR(imageData.data, imageData.width, imageData.height);
-                        if (code && code.data) {
-                            this.isLoading = false;
-                            this.inputCode = code.data;
-                            this.lookupCode(code.data);
-                            return;
+                    try {
+                        // Downscale foto kamera HP (12MP+) ke maks 1024px agar tidak crash OOM di HP RAM kecil
+                        let w = img.width;
+                        let h = img.height;
+                        const maxDim = 1024;
+                        if (w > maxDim || h > maxDim) {
+                            if (w > h) {
+                                h = Math.round((h * maxDim) / w);
+                                w = maxDim;
+                            } else {
+                                w = Math.round((w * maxDim) / h);
+                                h = maxDim;
+                            }
                         }
-                    }
 
-                    this.isLoading = false;
-                    this.errorMessage = "QR Code tidak terbaca pada file gambar ini. Pastikan foto QR cukup jelas dan tegak.";
+                        const canvas = document.createElement('canvas');
+                        canvas.width = w;
+                        canvas.height = h;
+                        const ctx = canvas.getContext('2d');
+                        ctx.drawImage(img, 0, 0, w, h);
+                        const imageData = ctx.getImageData(0, 0, w, h);
+                        canvas.width = 1;
+                        canvas.height = 1;
+                        if (revokeAfter && window.URL && typeof window.URL.revokeObjectURL === 'function') {
+                            window.URL.revokeObjectURL(srcUrl);
+                        }
+
+                        if (window.jsQR) {
+                            const code = jsQR(imageData.data, imageData.width, imageData.height, {
+                                inversionAttempts: "attemptBoth"
+                            });
+                            if (code && code.data) {
+                                this.isLoading = false;
+                                this.inputCode = code.data;
+                                this.lookupCode(code.data);
+                                return;
+                            }
+                        }
+
+                        this.isLoading = false;
+                        this.errorMessage = "QR Code tidak terbaca pada file gambar ini. Pastikan foto QR cukup jelas dan tegak.";
+                    } catch (err) {
+                        if (revokeAfter && window.URL && typeof window.URL.revokeObjectURL === 'function') {
+                            window.URL.revokeObjectURL(srcUrl);
+                        }
+                        this.isLoading = false;
+                        this.errorMessage = "Gagal memproses file gambar QR.";
+                    }
                 };
                 img.onerror = () => {
+                    if (revokeAfter && window.URL && typeof window.URL.revokeObjectURL === 'function') {
+                        window.URL.revokeObjectURL(srcUrl);
+                    }
                     this.isLoading = false;
                     this.errorMessage = "Gagal memproses file gambar.";
                 };
-                img.src = e.target.result;
+                img.src = srcUrl;
+            };
+
+            if (window.URL && typeof window.URL.createObjectURL === 'function') {
+                try {
+                    processImage(window.URL.createObjectURL(file), true);
+                    return;
+                } catch (e) {}
+            }
+
+            const reader = new FileReader();
+            reader.onload = (e) => processImage(e.target.result, false);
+            reader.onerror = () => {
+                this.isLoading = false;
+                this.errorMessage = "Gagal membaca berkas gambar.";
             };
             reader.readAsDataURL(file);
         },

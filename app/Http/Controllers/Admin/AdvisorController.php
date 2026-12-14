@@ -4,12 +4,12 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Advisor;
+use App\Support\PublicStorageMirror;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -172,26 +172,12 @@ class AdvisorController extends Controller
 
         if ($request->hasFile('photo')) {
             $photo = $request->file('photo');
-            $filename = 'advisor_'.time().'_'.Str::random(10).'.'.$photo->getClientOriginalExtension();
-
-            $storageDir = storage_path('app/public/advisors');
-            File::ensureDirectoryExists($storageDir, 0755, true);
-
-            $publicDir = public_path('storage/advisors');
-            File::ensureDirectoryExists($publicDir, 0755, true);
+            $ext = strtolower($photo->getClientOriginalExtension() ?: $photo->extension() ?: 'jpg');
+            $filename = 'advisor_'.time().'_'.Str::random(10).'.'.$ext;
 
             $path = $photo->storeAs('advisors', $filename, 'public');
             $validated['photo'] = $path;
-
-            try {
-                $fullSourcePath = storage_path('app/public/'.$path);
-                $fullDestPath = public_path('storage/'.$path);
-                if (file_exists($fullSourcePath)) {
-                    @copy($fullSourcePath, $fullDestPath);
-                }
-            } catch (\Throwable $e) {
-                // Ignore fallback copy error
-            }
+            PublicStorageMirror::mirror($path);
         }
 
         Advisor::create($validated);
@@ -254,26 +240,12 @@ class AdvisorController extends Controller
             }
 
             $photo = $request->file('photo');
-            $filename = 'advisor_'.time().'_'.Str::random(10).'.'.$photo->getClientOriginalExtension();
-
-            $storageDir = storage_path('app/public/advisors');
-            File::ensureDirectoryExists($storageDir, 0755, true);
-
-            $publicDir = public_path('storage/advisors');
-            File::ensureDirectoryExists($publicDir, 0755, true);
+            $ext = strtolower($photo->getClientOriginalExtension() ?: $photo->extension() ?: 'jpg');
+            $filename = 'advisor_'.time().'_'.Str::random(10).'.'.$ext;
 
             $path = $photo->storeAs('advisors', $filename, 'public');
             $validated['photo'] = $path;
-
-            try {
-                $fullSourcePath = storage_path('app/public/'.$path);
-                $fullDestPath = public_path('storage/'.$path);
-                if (file_exists($fullSourcePath)) {
-                    @copy($fullSourcePath, $fullDestPath);
-                }
-            } catch (\Throwable $e) {
-                // Ignore fallback copy error
-            }
+            PublicStorageMirror::mirror($path);
         }
 
         $advisor->update($validated);

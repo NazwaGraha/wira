@@ -187,14 +187,14 @@
                         Kamera: <span id="cameraLabel" class="text-white">Kamera Belakang</span>
                     </span>
                 </div>
-                <span class="text-[10px] text-slate-500 font-mono shrink-0">12 FPS • Ready</span>
+                <span class="text-[10px] text-slate-500 font-mono shrink-0">8 FPS • Hemat RAM</span>
             </div>
 
             <!-- Notice jika kamera belum diizinkan / error -->
             <div id="cameraNotice" class="hidden p-3 bg-rose-500/10 border border-rose-500/30 rounded-2xl flex items-start gap-2.5 text-xs text-rose-300">
                 <i class="fa-solid fa-triangle-exclamation text-rose-400 mt-0.5 shrink-0"></i>
                 <div class="flex-1 min-w-0">
-                    <span id="cameraNoticeText">Kamera tidak aktif. Pastikan izin kamera browser telah diberikan.</span>
+                    <span id="cameraNoticeText">Kamera live tidak aktif. Gunakan tombol <strong>Foto QR (Kamera HP)</strong> di bawah atau ketik kode tiket manual.</span>
                     <button type="button" onclick="initScanner()" class="mt-1 block text-[11px] font-bold text-rose-400 underline hover:text-rose-200">
                         Coba Hubungkan Ulang Kamera
                     </button>
@@ -243,6 +243,19 @@
                         Arahkan ke QR Code Tiket / Karcis
                     </span>
                 </div>
+            </div>
+
+            <!-- Tombol Fallback Foto QR Kamera HP (Ramah HP Kentang / Jadul tanpa WebRTC) -->
+            <div class="grid grid-cols-2 gap-2">
+                <label for="parking-native-qr-input" class="py-2 px-3 bg-slate-900 hover:bg-slate-800 border border-emerald-500/40 rounded-2xl text-[11px] font-bold text-emerald-300 flex items-center justify-center gap-1.5 cursor-pointer active:scale-95 transition">
+                    <i class="fa-solid fa-camera text-emerald-400"></i>
+                    <span>Foto QR (Kamera HP)</span>
+                </label>
+                <button type="button" onclick="switchCameraFacing()" class="py-2 px-3 bg-slate-900 hover:bg-slate-800 border border-slate-700 rounded-2xl text-[11px] font-bold text-slate-200 flex items-center justify-center gap-1.5 active:scale-95 transition">
+                    <i class="fa-solid fa-camera-rotate text-rose-400"></i>
+                    <span>Depan / Belakang</span>
+                </button>
+                <input type="file" id="parking-native-qr-input" accept="image/*" capture="environment" class="sr-only" onchange="scanParkingQrFromPhoto(this)">
             </div>
 
             <!-- Integrated Search Pill (Terkunci Rapi, Tidak Melebar) -->
@@ -877,6 +890,49 @@
             });
         }
 
+        function extractCleanParkingQr(decodedText) {
+            let cleanCode = decodedText ? decodedText.trim() : '';
+            try {
+                if (cleanCode.startsWith('http://') || cleanCode.startsWith('https://')) {
+                    const urlObj = new URL(cleanCode);
+                    const pathSegments = urlObj.pathname.split('/').filter(Boolean);
+                    if (pathSegments.length > 0) {
+                        cleanCode = pathSegments[pathSegments.length - 1];
+                    }
+                } else if (cleanCode.includes('/')) {
+                    const parts = cleanCode.split('/').filter(Boolean);
+                    if (parts.length > 0) {
+                        cleanCode = parts[parts.length - 1].split('?')[0].split('#')[0];
+                    }
+                }
+            } catch (e) {
+                console.warn('URL parsing fallback:', e);
+            }
+            return cleanCode || decodedText;
+        }
+
+        async function scanParkingQrFromPhoto(inputEl) {
+            const file = inputEl && inputEl.files ? inputEl.files[0] : null;
+            if (!file) return;
+            try {
+                if (html5QrCode && isScanning) {
+                    try { await html5QrCode.stop(); } catch (e) {}
+                    isScanning = false;
+                }
+                if (!html5QrCode) {
+                    html5QrCode = new Html5Qrcode("qr-reader");
+                }
+                const decodedText = await html5QrCode.scanFile(file, false);
+                if (decodedText) {
+                    verifyCode(extractCleanParkingQr(decodedText));
+                }
+            } catch (err) {
+                alert('QR Tiket tidak terbaca pada foto. Pastikan QR terlihat jelas dan tidak buram.');
+            } finally {
+                inputEl.value = '';
+            }
+        }
+
         async function startCameraScanner(targetCamera = null) {
             if (!html5QrCode) {
                 html5QrCode = new Html5Qrcode("qr-reader");
@@ -893,39 +949,20 @@
             }
 
             const config = {
-                fps: 12,
+                fps: 8,
                 qrbox: function(viewfinderWidth, viewfinderHeight) {
-                    const minEdge = Math.min(viewfinderWidth, viewfinderHeight);
-                    const boxSize = Math.floor(minEdge * 0.72);
+                    const minEdge = Math.min(viewfinderWidth || 240, viewfinderHeight || 240);
+                    const boxSize = Math.max(150, Math.min(280, Math.floor(minEdge * 0.75)));
                     return { width: boxSize, height: boxSize };
                 },
-                aspectRatio: 1.0
+                aspectRatio: 1.0,
+                disableFlip: false
             };
 
             const onScanSuccess = (decodedText) => {
                 if (!isProcessing) {
                     isProcessing = true;
-
-                    // Bersihkan jika QR Code berisi URL lengkap (misal: https://.../parkir/tiket/{token})
-                    let cleanCode = decodedText ? decodedText.trim() : '';
-                    try {
-                        if (cleanCode.startsWith('http://') || cleanCode.startsWith('https://')) {
-                            const urlObj = new URL(cleanCode);
-                            const pathSegments = urlObj.pathname.split('/').filter(Boolean);
-                            if (pathSegments.length > 0) {
-                                cleanCode = pathSegments[pathSegments.length - 1];
-                            }
-                        } else if (cleanCode.includes('/')) {
-                            const parts = cleanCode.split('/').filter(Boolean);
-                            if (parts.length > 0) {
-                                cleanCode = parts[parts.length - 1].split('?')[0].split('#')[0];
-                            }
-                        }
-                    } catch (e) {
-                        console.warn('URL parsing fallback:', e);
-                    }
-
-                    verifyCode(cleanCode || decodedText);
+                    verifyCode(extractCleanParkingQr(decodedText));
                 }
             };
 

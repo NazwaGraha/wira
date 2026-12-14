@@ -71,6 +71,9 @@
         var currentFacingMode = 'environment';
         var availableVideoDevices = [];
         var isCapturingPhoto = false;
+        var isLowEndDevice = (typeof navigator.deviceMemory === 'number' && navigator.deviceMemory <= 2)
+            || (typeof navigator.hardwareConcurrency === 'number' && navigator.hardwareConcurrency <= 4)
+            || (window.screen && Math.min(window.screen.width || 999, window.screen.height || 999) <= 380);
 
         function parseCameraJsonResponse(res) {
             return res.text().then(function(text) {
@@ -178,12 +181,14 @@
             var targetFacing = currentFacingMode;
             var matchedDeviceId = findDeviceForFacing(targetFacing);
 
+            var idealW = isLowEndDevice ? 640 : 1280;
+            var idealH = isLowEndDevice ? 480 : 960;
             var attempts = [];
             if (matchedDeviceId) {
-                attempts.push({ audio: false, video: { deviceId: { exact: matchedDeviceId }, width: { ideal: 1280 }, height: { ideal: 960 } } });
+                attempts.push({ audio: false, video: { deviceId: { exact: matchedDeviceId }, width: { ideal: idealW }, height: { ideal: idealH } } });
             }
-            attempts.push({ audio: false, video: { facingMode: { exact: targetFacing }, width: { ideal: 1280 }, height: { ideal: 960 } } });
-            attempts.push({ audio: false, video: { facingMode: { ideal: targetFacing }, width: { ideal: 1280 }, height: { ideal: 960 } } });
+            attempts.push({ audio: false, video: { facingMode: { exact: targetFacing }, width: { ideal: idealW }, height: { ideal: idealH } } });
+            attempts.push({ audio: false, video: { facingMode: { ideal: targetFacing }, width: { ideal: idealW }, height: { ideal: idealH } } });
             attempts.push({ audio: false, video: { facingMode: targetFacing } });
             attempts.push({ audio: false, video: true });
 
@@ -280,7 +285,8 @@
 
             var w = video.videoWidth;
             var h = video.videoHeight;
-            var maxDim = 1280;
+            var maxDim = isLowEndDevice ? 960 : 1280;
+            var jpegQuality = isLowEndDevice ? 0.72 : 0.78;
             if (w > maxDim || h > maxDim) {
                 if (w > h) {
                     h = Math.round((h * maxDim) / w);
@@ -299,10 +305,13 @@
 
             var dataUrl = '';
             try {
-                dataUrl = canvas.toDataURL('image/jpeg', 0.78);
+                dataUrl = canvas.toDataURL('image/jpeg', jpegQuality);
             } catch (e) {
                 dataUrl = '';
             }
+            // Bebaskan memori bitmap canvas segera (krusial untuk HP RAM 1-2GB)
+            canvas.width = 1;
+            canvas.height = 1;
 
             if (!dataUrl || dataUrl.indexOf('data:image/') !== 0) {
                 isCapturingPhoto = false;
@@ -384,19 +393,19 @@
         }
 
         function compressAndUploadFile(file, captionText, done) {
-            if (!window.FileReader || !document.createElement('canvas').getContext) {
+            if (!document.createElement('canvas').getContext) {
                 uploadRawFile(file, captionText, done);
                 return;
             }
 
-            var reader = new FileReader();
-            reader.onload = function(ev) {
+            function processImageSource(srcUrl, revokeAfter) {
                 var img = new Image();
                 img.onload = function() {
                     try {
                         var w = img.width;
                         var h = img.height;
-                        var maxDim = 1280;
+                        var maxDim = isLowEndDevice ? 960 : 1280;
+                        var jpegQuality = isLowEndDevice ? 0.72 : 0.78;
                         if (w > maxDim || h > maxDim) {
                             if (w > h) {
                                 h = Math.round((h * maxDim) / w);
@@ -411,20 +420,50 @@
                         canvas.height = h;
                         var ctx = canvas.getContext('2d');
                         ctx.drawImage(img, 0, 0, w, h);
-                        var compressedDataUrl = canvas.toDataURL('image/jpeg', 0.78);
+                        var compressedDataUrl = canvas.toDataURL('image/jpeg', jpegQuality);
+                        canvas.width = 1;
+                        canvas.height = 1;
+                        if (revokeAfter && window.URL && typeof window.URL.revokeObjectURL === 'function') {
+                            window.URL.revokeObjectURL(srcUrl);
+                        }
                         if (!compressedDataUrl || compressedDataUrl.indexOf('data:image/') !== 0) {
                             uploadRawFile(file, captionText, done);
                             return;
                         }
                         uploadBase64Photo(compressedDataUrl, captionText, done);
                     } catch (e) {
+                        if (revokeAfter && window.URL && typeof window.URL.revokeObjectURL === 'function') {
+                            window.URL.revokeObjectURL(srcUrl);
+                        }
                         uploadRawFile(file, captionText, done);
                     }
                 };
                 img.onerror = function() {
+                    if (revokeAfter && window.URL && typeof window.URL.revokeObjectURL === 'function') {
+                        window.URL.revokeObjectURL(srcUrl);
+                    }
                     uploadRawFile(file, captionText, done);
                 };
-                img.src = ev.target.result;
+                img.src = srcUrl;
+            }
+
+            // Prioritaskan URL.createObjectURL (hemat RAM pada HP kentang dibanding FileReader base64)
+            if (window.URL && typeof window.URL.createObjectURL === 'function') {
+                try {
+                    var objectUrl = window.URL.createObjectURL(file);
+                    processImageSource(objectUrl, true);
+                    return;
+                } catch (e) {}
+            }
+
+            if (!window.FileReader) {
+                uploadRawFile(file, captionText, done);
+                return;
+            }
+
+            var reader = new FileReader();
+            reader.onload = function(ev) {
+                processImageSource(ev.target.result, false);
             };
             reader.onerror = function() {
                 uploadRawFile(file, captionText, done);

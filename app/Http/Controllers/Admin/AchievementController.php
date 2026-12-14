@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Achievement;
 use App\Models\Member;
+use App\Support\PublicStorageMirror;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Artisan;
@@ -514,28 +515,15 @@ class AchievementController extends Controller
      */
     protected function uploadFile($file, string $subfolder): string
     {
-        $filename = time().'_'.Str::random(8).'.'.$file->getClientOriginalExtension();
+        $ext = strtolower($file->getClientOriginalExtension() ?: $file->extension() ?: 'jpg');
+        $filename = time().'_'.Str::random(8).'.'.$ext;
         $targetFolder = "achievements/{$subfolder}";
+        $relativePath = "{$targetFolder}/{$filename}";
 
-        File::ensureDirectoryExists(storage_path("app/public/{$targetFolder}"), 0755, true);
-        if (file_exists(public_path('storage'))) {
-            File::ensureDirectoryExists(public_path("storage/{$targetFolder}"), 0755, true);
-        }
+        $file->storeAs($targetFolder, $filename, 'public');
+        PublicStorageMirror::mirror($relativePath);
 
-        $path = $file->storeAs($targetFolder, $filename, 'public');
-
-        // Copy fallback jika cPanel symlink bermasalah
-        try {
-            $src = storage_path("app/public/{$targetFolder}/{$filename}");
-            $dst = public_path("storage/{$targetFolder}/{$filename}");
-            if (file_exists($src) && ! file_exists($dst)) {
-                @copy($src, $dst);
-            }
-        } catch (\Throwable $e) {
-            // Ignore copy failure
-        }
-
-        return "{$targetFolder}/{$filename}";
+        return $relativePath;
     }
 
     /**
