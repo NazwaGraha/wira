@@ -107,7 +107,7 @@ class Advisor extends Authenticatable
 
     public function isSuperUser(): bool
     {
-        return false;
+        return $this->is_active === null || (bool) $this->is_active;
     }
 
     public function hasCustomPermissions(): bool

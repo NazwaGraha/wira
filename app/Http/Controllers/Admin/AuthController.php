@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Http\Middleware\CheckBackofficeRole;
 use App\Models\Advisor;
 use App\Models\Member;
 use Illuminate\Http\Request;
@@ -22,7 +23,7 @@ class AuthController extends Controller
             /** @var Member $user */
             $user = Auth::user();
             if (method_exists($user, 'canAccessBackoffice') && $user->canAccessBackoffice()) {
-                return redirect()->route('admin.dashboard');
+                return redirect()->route(CheckBackofficeRole::resolveFirstAllowedRoute($user));
             }
 
             return redirect()->route('member.profile');
@@ -77,9 +78,17 @@ class AuthController extends Controller
             return redirect()->route('home')->with('auth_error', 'Akses Ditolak: Kata sandi Admin darurat tidak sesuai.');
         }
 
-        // 3. Pencarian Data Pembina atau Anggota
-        $advisor = Advisor::where('nip', $loginId)->orWhere('email', $loginId)->first();
-        $member = Member::where('nri', $loginId)->orWhere('nip', $loginId)->first();
+        // 3. Pencarian Data Pembina atau Anggota (tahan perbedaan spasi & huruf besar/kecil pada NRI/NIP)
+        $normalizedLogin = strtolower(preg_replace('/\s+/', '', $loginId));
+        $advisor = Advisor::where('nip', $loginId)
+            ->orWhere('email', $loginId)
+            ->orWhereRaw("LOWER(REPLACE(COALESCE(nip, ''), ' ', '')) = ?", [$normalizedLogin])
+            ->first();
+        $member = Member::where('nri', $loginId)
+            ->orWhere('nip', $loginId)
+            ->orWhereRaw("LOWER(REPLACE(COALESCE(nri, ''), ' ', '')) = ?", [$normalizedLogin])
+            ->orWhereRaw("LOWER(REPLACE(COALESCE(nip, ''), ' ', '')) = ?", [$normalizedLogin])
+            ->first();
 
         $user = $advisor ?: $member;
 
@@ -111,15 +120,16 @@ class AuthController extends Controller
             }
 
             if (method_exists($loggedInUser, 'canAccessBackoffice') && $loggedInUser->canAccessBackoffice()) {
+                $landingRoute = CheckBackofficeRole::resolveFirstAllowedRoute($loggedInUser);
                 $intended = session()->get('url.intended');
-                // Jika intended url adalah rute client area member atau kosong, arahkan langsung ke admin dashboard
+                // Jika intended url adalah rute client area member atau kosong, arahkan langsung ke menu pertama yang diizinkan
                 if (empty($intended) || str_contains($intended, '/member')) {
                     session()->forget('url.intended');
 
-                    return redirect()->route('admin.dashboard');
+                    return redirect()->route($landingRoute);
                 }
 
-                return redirect()->intended(route('admin.dashboard'));
+                return redirect()->intended(route($landingRoute));
             }
 
             return redirect()->route('member.profile')->with('info', 'Selamat datang di Area Anggota PMR Wira SMAN 1 Ciawi! Akun Anda berstatus Purna sehingga akses dibatasi pada biodata pribadi.');

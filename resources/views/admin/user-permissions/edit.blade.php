@@ -152,6 +152,7 @@
                                name="can_export" 
                                value="1" 
                                x-model="canExport"
+                               @change="mode = 'custom'"
                                class="w-5 h-5 rounded-md text-emerald-600 border-slate-600 focus:ring-emerald-500 accent-emerald-500 mt-1 shrink-0">
                     </label>
 
@@ -171,8 +172,33 @@
                                name="can_delete" 
                                value="1" 
                                x-model="canDelete"
+                               @change="mode = 'custom'"
                                class="w-5 h-5 rounded-md text-rose-600 border-slate-600 focus:ring-rose-500 accent-rose-500 mt-1 shrink-0">
                     </label>
+                </div>
+
+                <!-- Optional Password Setup for Member Login -->
+                <div class="bg-slate-800/70 border border-slate-700/80 rounded-2xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                    <div>
+                        <div class="text-sm font-bold text-white flex items-center gap-2">
+                            <i class="fa-solid fa-key text-amber-400"></i>
+                            <span>Kata Sandi Login Backoffice (Opsional)</span>
+                            @if(!empty($user->password))
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">Sudah Aktif</span>
+                            @else
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-500/20 text-amber-300 border border-amber-500/30">Belum Ada Password</span>
+                            @endif
+                        </div>
+                        <p class="text-xs text-slate-400 mt-1">
+                            Anggota login di <code class="text-amber-300">/admin/login</code> memakai NRI <strong class="text-white">{{ $user->nri ?: '-' }}</strong>. Isi kolom ini (min. 6 karakter) jika ingin langsung membuat/mengganti password anggota.
+                        </p>
+                    </div>
+                    <input type="text"
+                           name="new_password"
+                           minlength="6"
+                           autocomplete="new-password"
+                           placeholder="Kosongkan jika tidak ubah password"
+                           class="w-full md:w-72 px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-600 text-xs font-semibold text-white placeholder-slate-400 focus:outline-none focus:border-amber-400">
                 </div>
             </div>
 
@@ -218,6 +244,7 @@
                                                value="{{ $code }}" 
                                                data-module="{{ $moduleKey }}"
                                                x-model="checkedPermissions"
+                                               @change="mode = 'custom'"
                                                class="w-4 h-4 rounded text-pmr-primary border-slate-300 focus:ring-pmr-primary accent-pmr-primary shrink-0">
                                         <span class="text-xs font-semibold text-slate-700 group-hover:text-slate-900 truncate">
                                             {{ $item['label'] }}

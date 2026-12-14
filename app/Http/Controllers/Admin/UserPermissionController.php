@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Member;
 use App\Support\PermissionRegistry;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Hash;
 
 class UserPermissionController extends Controller
 {
@@ -118,7 +119,12 @@ class UserPermissionController extends Controller
             'allowed_menus.*' => 'string',
             'can_delete' => 'nullable|boolean',
             'can_export' => 'nullable|boolean',
+            'new_password' => 'nullable|string|min:6',
         ]);
+
+        if ($request->filled('new_password')) {
+            $user->password = Hash::make((string) $request->input('new_password'));
+        }
 
         if ($validated['mode'] === 'default') {
             // Reset kembali ke wewenang otomatis bawaan jabatan

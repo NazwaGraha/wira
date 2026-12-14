@@ -162,19 +162,24 @@ class PmrUserProvider implements UserProvider
             return null;
         }
 
+        $normalizedLogin = strtolower(preg_replace('/\s+/', '', $loginId));
+
         // 1. Cek Advisor terlebih dahulu berdasarkan NIP atau Email jika ada
         $advisor = Advisor::where('nip', $loginId)
             ->orWhere('email', $loginId)
+            ->orWhereRaw("LOWER(REPLACE(COALESCE(nip, ''), ' ', '')) = ?", [$normalizedLogin])
             ->first();
 
         if ($advisor) {
             return $advisor;
         }
 
-        // 2. Cek Member berdasarkan NRI atau NIP
-        $member = $this->model::where(function ($query) use ($loginId) {
+        // 2. Cek Member berdasarkan NRI atau NIP (tahan beda spasi & huruf besar/kecil)
+        $member = $this->model::where(function ($query) use ($loginId, $normalizedLogin) {
             $query->where('nri', $loginId)
-                ->orWhere('nip', $loginId);
+                ->orWhere('nip', $loginId)
+                ->orWhereRaw("LOWER(REPLACE(COALESCE(nri, ''), ' ', '')) = ?", [$normalizedLogin])
+                ->orWhereRaw("LOWER(REPLACE(COALESCE(nip, ''), ' ', '')) = ?", [$normalizedLogin]);
         })->first();
 
         if ($member) {

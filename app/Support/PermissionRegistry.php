@@ -382,7 +382,17 @@ class PermissionRegistry
                         'label' => 'Input & Edit Nilai Lomba',
                         'type' => 'edit',
                         'badge' => 'Nilai',
-                        'routes' => ['admin.competition-scores.store', 'admin.competition-scores.update', 'admin.competition-scores.input'],
+                        'routes' => [
+                            'admin.competition-scores.store',
+                            'admin.competition-scores.update',
+                            'admin.competition-scores.input',
+                            'admin.competition-scores.grid*',
+                            'admin.competition-scores.lct*',
+                            'admin.competition-scores.olimpiade*',
+                            'admin.competition-scores.document-photos*',
+                            'admin.competition-scores.assign-termins',
+                            'admin.competition-scores.auto-termins',
+                        ],
                     ],
                     'competition_scores.master_sheet' => [
                         'label' => 'Akses Lembar Skor Utama (Rekap)',
@@ -406,7 +416,7 @@ class PermissionRegistry
                         'label' => 'Lihat Rekap Juara Umum & Klasemen',
                         'type' => 'view',
                         'badge' => 'Lihat',
-                        'routes' => ['admin.competition-leaderboard.index'],
+                        'routes' => ['admin.competition-leaderboard.index', 'admin.competition-leaderboard.export-excel'],
                     ],
                     'competition_leaderboard.publish' => [
                         'label' => 'Publikasi Juara ke Website',

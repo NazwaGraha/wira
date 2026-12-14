@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Advisor;
 use App\Models\Member;
 use App\Models\ParkingLocation;
 use App\Models\User;
@@ -172,5 +173,58 @@ class UserPermissionTest extends TestCase
         $response->assertStatus(302);
         $response->assertSessionHas('error');
         $this->assertDatabaseHas('parking_locations', ['id' => $location->id]);
+    }
+
+    public function test_pembina_is_superuser_can_assign_custom_menus_and_password_and_member_can_login(): void
+    {
+        $pembina = Advisor::create([
+            'name' => 'Pembina Uji PMR',
+            'nip' => '199805102025211039',
+            'email' => 'pembina.uji@pmr.test',
+            'password' => bcrypt('pembina123'),
+            'is_active' => true,
+        ]);
+
+        $this->assertTrue($pembina->isSuperUser());
+        $this->assertTrue($pembina->canManagePermissions());
+
+        $member = Member::create([
+            'nri' => '26.51.058 AI',
+            'name' => 'Anggota Panitia Lomba',
+            'position' => 'Anggota',
+            'member_status' => 'Aktif',
+            'entry_year' => (int) date('Y'),
+            'password' => null,
+        ]);
+
+        // 1. Pembina login & atur hak akses kustom (tanpa dashboard.view) + set password anggota
+        $this->actingAs($pembina)
+            ->put(route('admin.user-permissions.update', $member->id), [
+                'mode' => 'custom',
+                'allowed_menus' => ['competition_scores.view', 'competition_scores.input'],
+                'can_export' => '1',
+                'can_delete' => '0',
+                'new_password' => 'anggota123',
+            ])
+            ->assertRedirect(route('admin.user-permissions.index'));
+
+        $member->refresh();
+        $this->assertTrue($member->hasCustomPermissions());
+        $this->assertNotEmpty($member->password);
+
+        // Logout pembina
+        $this->post(route('admin.logout'));
+
+        // 2. Anggota login dengan NRI (beda huruf besar/kecil & spasi) -> langsung masuk ke menu pertama yang diizinkan
+        $this->post(route('admin.login.submit'), [
+            'login_id' => '26.51.058ai',
+            'password' => 'anggota123',
+        ])->assertRedirect(route('admin.competition-scores.index'));
+
+        // 3. Anggota dapat membuka halaman input nilai lomba & diblokir dari menu yang tidak diizinkan
+        $this->get(route('admin.competition-scores.index'))->assertOk();
+        $this->get(route('admin.user-permissions.index'))
+            ->assertRedirect(route('admin.competition-scores.index'))
+            ->assertSessionHas('error');
     }
 }

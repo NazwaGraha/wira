@@ -7,6 +7,7 @@ use App\Support\PermissionRegistry;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Route;
 use Symfony\Component\HttpFoundation\Response;
 
 class CheckBackofficeRole
@@ -90,10 +91,12 @@ class CheckBackofficeRole
             }
 
             if (! $isAllowed) {
-                // Tentukan halaman fallback aman
-                $fallbackRoute = in_array('dashboard.view', $allowedCodes, true)
-                    ? 'admin.dashboard'
-                    : 'member.profile';
+                // Tentukan halaman fallback aman (arahkan ke menu pertama yang diizinkan di Backoffice)
+                $fallbackRoute = self::resolveFirstAllowedRoute($user);
+
+                if ($routeName === 'admin.dashboard' && $fallbackRoute !== 'member.profile') {
+                    return redirect()->route($fallbackRoute);
+                }
 
                 return redirect()->route($fallbackRoute)->with(
                     'error',
@@ -192,5 +195,78 @@ class CheckBackofficeRole
         }
 
         return $next($request);
+    }
+
+    /**
+     * Tentukan rute beranda Backoffice pertama yang diizinkan bagi pengguna
+     * agar anggota dengan custom permissions (tanpa dashboard.view) tidak tertendang keluar.
+     */
+    public static function resolveFirstAllowedRoute(object $user): string
+    {
+        if (method_exists($user, 'isSuperUser') && $user->isSuperUser()) {
+            return 'admin.dashboard';
+        }
+
+        if (! method_exists($user, 'hasCustomPermissions') || ! $user->hasCustomPermissions()) {
+            return 'admin.dashboard';
+        }
+
+        $allowedCodes = $user->custom_permissions['allowed_menus'] ?? [];
+        if (in_array('dashboard.view', $allowedCodes, true)) {
+            return 'admin.dashboard';
+        }
+
+        $preferredMap = [
+            'articles.view' => 'admin.articles.index',
+            'categories.view' => 'admin.categories.index',
+            'advisors.view' => 'admin.advisors.index',
+            'members.view' => 'admin.members.index',
+            'member_registrations.view' => 'admin.member-registrations.index',
+            'competition_scores.view' => 'admin.competition-scores.index',
+            'competition_scores.input' => 'admin.competition-scores.index',
+            'competition_scores.master_sheet' => 'admin.competition-scores.master-sheet',
+            'competition_leaderboard.view' => 'admin.competition-leaderboard.index',
+            'competition_registrations.view' => 'admin.competition-registrations.index',
+            'competition_checkin.view' => 'admin.competition-checkin.index',
+            'competition_juries.view' => 'admin.competition-juries.index',
+            'competition_event.view' => 'admin.competition-events.index',
+            'competition_participants.view' => 'admin.competition-participants.index',
+            'parking_locations.view' => 'admin.parking-locations.index',
+            'parking_tickets.view' => 'admin.parking-tickets.index',
+            'blood_stocks.view' => 'admin.blood-stocks.index',
+            'blood_donation_events.view' => 'admin.blood-donation-events.index',
+            'blood_donor_registrations.view' => 'admin.blood-donor-registrations.index',
+            'accounting.view' => 'admin.accounting.index',
+            'activities.view' => 'admin.activities.index',
+            'gallery.view' => 'admin.galleries.index',
+            'organization.view' => 'admin.organization.index',
+            'prestasi.view' => 'admin.achievements.index',
+            'media_manager.view' => 'admin.media-manager.index',
+            'user_permissions.view' => 'admin.user-permissions.index',
+        ];
+
+        foreach ($preferredMap as $code => $routeName) {
+            if (in_array($code, $allowedCodes, true) && Route::has($routeName)) {
+                return $routeName;
+            }
+        }
+
+        foreach (PermissionRegistry::all() as $module) {
+            foreach ($module['items'] as $code => $perm) {
+                if (! in_array($code, $allowedCodes, true)) {
+                    continue;
+                }
+                foreach ($perm['routes'] as $pattern) {
+                    if (! str_contains($pattern, '*') && Route::has($pattern)) {
+                        $route = Route::getRoutes()->getByName($pattern);
+                        if ($route && in_array('GET', $route->methods(), true) && empty($route->parameterNames())) {
+                            return $pattern;
+                        }
+                    }
+                }
+            }
+        }
+
+        return 'member.profile';
     }
 }
