@@ -388,11 +388,25 @@ class CompetitionCategory extends Model
     public function getWinners(): Collection
     {
         // Khusus kategori berbabak sistem gugur seperti Cepat Tepat (LCT)
-        $isLctRounds = $this->has_rounds
-            && ! str_contains(strtolower($this->name), 'olimpiade')
-            && ! str_starts_with($this->code ?? '', 'OLIM');
+        $isLctCategory = ($this->has_rounds
+                || $this->scoring_type === 'bracket_quiz'
+                || str_contains(strtolower((string) $this->name), 'cepat tepat')
+                || str_contains(strtolower((string) $this->name), 'cerdas cermat')
+                || str_starts_with(strtoupper((string) ($this->code ?? '')), 'LCT'))
+            && ! str_contains(strtolower((string) $this->name), 'olimpiade')
+            && ! str_starts_with(strtoupper((string) ($this->code ?? '')), 'OLIM');
 
-        if ($isLctRounds) {
+        $hasLctKnockoutScores = $isLctCategory && CompetitionScore::where('competition_category_id', $this->id)
+            ->where(function ($q) {
+                $q->where('round_name', 'like', '%Final%')
+                    ->orWhere('round_name', 'like', '%Semifinal%')
+                    ->orWhere('round_name', 'like', '%Babak 2%')
+                    ->orWhere('round_name', 'like', '%Babak 3%');
+            })
+            ->where('final_score', '>', 0)
+            ->exists();
+
+        if ($hasLctKnockoutScores) {
             $winners = collect();
 
             // 1. Ambil Finalis dari Babak Final

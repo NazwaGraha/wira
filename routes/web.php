@@ -832,6 +832,10 @@ Route::middleware(['auth'])->prefix('juri')->name('jury.')->group(function () {
     Route::get('/dashboard', [JuryPortalController::class, 'dashboard'])->name('dashboard');
     Route::get('/kategori/{category}', [JuryPortalController::class, 'scoring'])->name('scoring');
     Route::post('/kategori/{category}/regu/{team}/simpan', [JuryPortalController::class, 'saveScore'])->name('save-score');
+    Route::post('/kategori/{category}/lct/tahap-1/{team}', [JuryPortalController::class, 'saveLctPrelim'])->name('lct.save-prelim');
+    Route::post('/kategori/{category}/lct/buka-tahap-2', [JuryPortalController::class, 'unlockLctStage2'])->name('lct.unlock-stage2');
+    Route::post('/kategori/{category}/lct/tahap-2', [JuryPortalController::class, 'saveLctSemifinal'])->name('lct.save-semifinal');
+    Route::post('/kategori/{category}/lct/tahap-3', [JuryPortalController::class, 'saveLctFinal'])->name('lct.save-final');
     Route::post('/upload-foto', [JuryPortalController::class, 'uploadPhoto'])->name('upload-photo');
     Route::delete('/foto/{photo}', [JuryPortalController::class, 'deletePhoto'])->name('delete-photo');
 });

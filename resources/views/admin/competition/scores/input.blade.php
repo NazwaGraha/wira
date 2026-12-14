@@ -1055,14 +1055,14 @@
                                     </td>
                                 @elseif($category->scoring_type == 'multi_criteria')
                                     <td class="px-4 py-3">
-                                        <input type="number" step="0.01" name="scores[{{ $team->id }}][criteria_1]" value="{{ $details['criteria_1'] ?? '' }}" placeholder="{{ $category->criteria_schema[0] ?? 'Kriteria 1' }}" class="input-crit w-full p-2 bg-slate-50 border border-slate-200 rounded-lg text-xs focus:bg-white focus:outline-none focus:border-red-500 font-semibold">
+                                        <input type="number" step="0.01" name="scores[{{ $team->id }}][criteria_1]" value="{{ $details['criteria_1'] ?? ($details['grid_rubric']['criteria_1'] ?? '') }}" placeholder="{{ $category->criteria_schema[0] ?? 'Kriteria 1' }}" class="input-crit w-full p-2 bg-slate-50 border border-slate-200 rounded-lg text-xs focus:bg-white focus:outline-none focus:border-red-500 font-semibold">
                                     </td>
                                     <td class="px-4 py-3">
-                                        <input type="number" step="0.01" name="scores[{{ $team->id }}][criteria_2]" value="{{ $details['criteria_2'] ?? '' }}" placeholder="{{ $category->criteria_schema[1] ?? 'Kriteria 2' }}" class="input-crit w-full p-2 bg-slate-50 border border-slate-200 rounded-lg text-xs focus:bg-white focus:outline-none focus:border-red-500 font-semibold">
+                                        <input type="number" step="0.01" name="scores[{{ $team->id }}][criteria_2]" value="{{ $details['criteria_2'] ?? ($details['grid_rubric']['criteria_2'] ?? '') }}" placeholder="{{ $category->criteria_schema[1] ?? 'Kriteria 2' }}" class="input-crit w-full p-2 bg-slate-50 border border-slate-200 rounded-lg text-xs focus:bg-white focus:outline-none focus:border-red-500 font-semibold">
                                     </td>
                                     @if(isset($category->criteria_schema[2]))
                                         <td class="px-4 py-3">
-                                            <input type="number" step="0.01" name="scores[{{ $team->id }}][criteria_3]" value="{{ $details['criteria_3'] ?? '' }}" placeholder="{{ $category->criteria_schema[2] ?? 'Kriteria 3' }}" class="input-crit w-full p-2 bg-slate-50 border border-slate-200 rounded-lg text-xs focus:bg-white focus:outline-none focus:border-red-500 font-semibold">
+                                            <input type="number" step="0.01" name="scores[{{ $team->id }}][criteria_3]" value="{{ $details['criteria_3'] ?? ($details['grid_rubric']['criteria_3'] ?? '') }}" placeholder="{{ $category->criteria_schema[2] ?? 'Kriteria 3' }}" class="input-crit w-full p-2 bg-slate-50 border border-slate-200 rounded-lg text-xs focus:bg-white focus:outline-none focus:border-red-500 font-semibold">
                                         </td>
                                     @endif
                                 @elseif($category->scoring_type == 'social_engagement')

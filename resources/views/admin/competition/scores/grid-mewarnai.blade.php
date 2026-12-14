@@ -141,9 +141,9 @@
                                 @php
                                     $score = $scores->get($team->id);
                                     $details = is_array($score?->score_details) ? $score->score_details : (json_decode($score?->score_details ?? '', true) ?? []);
-                                    $v1 = $details['criteria_1'] ?? null;
-                                    $v2 = $details['criteria_2'] ?? null;
-                                    $v3 = $details['criteria_3'] ?? null;
+                                    $v1 = $details['criteria_1'] ?? ($details['grid_rubric']['criteria_1'] ?? null);
+                                    $v2 = $details['criteria_2'] ?? ($details['grid_rubric']['criteria_2'] ?? null);
+                                    $v3 = $details['criteria_3'] ?? ($details['grid_rubric']['criteria_3'] ?? null);
                                     $finalVal = $score?->final_score ?? null;
                                     $rank = $score?->rank ?? null;
                                     $reg = $team->registration;

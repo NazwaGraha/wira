@@ -1796,14 +1796,17 @@ class CompetitionScoreController extends Controller
             ->orderBy('order_number')
             ->get();
 
-        // 1. DATA SESI 1: TAHAP PENYISIHAN
+        // 1. DATA SESI 1: TAHAP PENYISIHAN (termasuk fallback skor lama ber-round 'Utama')
         $prelimScores = CompetitionScore::where('competition_category_id', $category->id)
             ->where(function ($q) {
                 $q->where('round_name', 'Penyisihan')
                     ->orWhere('round_name', 'like', '%Penyisihan%')
-                    ->orWhere('round_name', 'like', '%Babak 1%');
+                    ->orWhere('round_name', 'like', '%Babak 1%')
+                    ->orWhere('round_name', 'Utama');
             })
+            ->orderByRaw("CASE WHEN round_name = 'Utama' THEN 1 ELSE 0 END ASC")
             ->get()
+            ->unique('competition_participant_team_id')
             ->keyBy('competition_participant_team_id');
 
         // Petakan tim penyisihan dengan skor dan kalkulasi rank
@@ -1996,7 +1999,26 @@ class CompetitionScoreController extends Controller
         }
 
         $hasSemiResults = $termin1Teams->isNotEmpty() || $termin2Teams->isNotEmpty() || $termin3Teams->isNotEmpty();
+        $hasSemiScoresEntered = $semiScores->where('final_score', '>', 0)->isNotEmpty();
         $hasFinalResults = $finalGrandTeams->isNotEmpty() && $finalGrandTeams->where('total_score', '>', 0)->isNotEmpty();
+
+        $prelimScoredCount = $sortedPrelim->filter(fn ($t) => $t->prelim_score !== null)->count();
+        $isStage1Complete = $allTeams->isNotEmpty() && $prelimScoredCount >= $allTeams->count();
+        $isStage2Unlocked = $hasSemiResults;
+        $isStage3Unlocked = $finalScores->isNotEmpty() && ($hasSemiScoresEntered || $hasFinalResults);
+
+        // Kunci alur berurutan: Tahap 2 hanya terbuka setelah Tahap 1 selesai; Tahap 3 hanya terbuka setelah Tahap 2 selesai
+        if ($activeStage === 2 && ! $isStage2Unlocked) {
+            return redirect()->route('admin.competition-scores.lct', ['category' => $category->id, 'stage' => 1])
+                ->with('info', 'Grid Tahap 2 (Semi-Final) masih terkunci. Selesaikan dan simpan nilai Tahap 1 (Penyisihan) terlebih dahulu.');
+        }
+
+        if ($activeStage === 3 && ! $isStage3Unlocked) {
+            $fallbackStage = $isStage2Unlocked ? 2 : 1;
+
+            return redirect()->route('admin.competition-scores.lct', ['category' => $category->id, 'stage' => $fallbackStage])
+                ->with('info', 'Grid Tahap 3 (Grand Final) masih terkunci. Selesaikan dan simpan nilai Tahap 2 (Semi-Final) terlebih dahulu.');
+        }
 
         return view('admin.competition.scores.grid-lct', compact(
             'category',
@@ -2012,7 +2034,11 @@ class CompetitionScoreController extends Controller
             'harapan2Team',
             'finalGrandTeams',
             'hasSemiResults',
-            'hasFinalResults'
+            'hasFinalResults',
+            'prelimScoredCount',
+            'isStage1Complete',
+            'isStage2Unlocked',
+            'isStage3Unlocked'
         ));
     }
 
@@ -2083,7 +2109,23 @@ class CompetitionScoreController extends Controller
                 $sc->save();
             }
 
+            $totalActiveTeams = CompetitionParticipantTeam::where('competition_category_id', $category->id)
+                ->where('is_active', true)
+                ->count();
+            $shouldAutoUnlockStage2 = ($request->boolean('auto_unlock_stage_2') && $sorted->count() >= 3)
+                || ($totalActiveTeams >= 3 && $sorted->count() >= $totalActiveTeams);
+
+            $unlockedCount = 0;
+            if ($shouldAutoUnlockStage2) {
+                $unlockedCount = self::syncLctSemifinalBracket($category, $juryUserId);
+            }
+
             DB::commit();
+
+            if ($unlockedCount > 0) {
+                return redirect()->route('admin.competition-scores.lct', ['category' => $category->id, 'stage' => 2])
+                    ->with('success', "Nilai Tahap 1 selesai! {$unlockedCount} regu terbaik otomatis dibagi ke 3 Termin (anti-bentrok) dan Grid Tahap 2 (Semi-Final) telah dibuka.");
+            }
 
             return redirect()->route('admin.competition-scores.lct', ['category' => $category->id, 'stage' => 1])
                 ->with('success', 'Nilai & Waktu Tempuh Babak Penyisihan berhasil disimpan! Ranking otomatis diperbarui.');
@@ -2098,6 +2140,90 @@ class CompetitionScoreController extends Controller
     }
 
     /**
+     * Sinkronisasi & generate bagan Semifinal LCT (Top 9 -> 3 Termin anti-bentrok sekolah).
+     * Dipakai bersama oleh Desktop Admin & Portal Juri Mobile.
+     */
+    public static function syncLctSemifinalBracket(CompetitionCategory $category, ?int $juryUserId = null): int
+    {
+        $prelimScores = CompetitionScore::where('competition_category_id', $category->id)
+            ->where(function ($q) {
+                $q->where('round_name', 'Penyisihan')
+                    ->orWhere('round_name', 'like', '%Penyisihan%')
+                    ->orWhere('round_name', 'like', '%Babak 1%')
+                    ->orWhere('round_name', 'Utama');
+            })
+            ->orderByRaw("CASE WHEN round_name = 'Utama' THEN 1 ELSE 0 END ASC")
+            ->get()
+            ->unique('competition_participant_team_id')
+            ->sort(function (CompetitionScore $a, CompetitionScore $b): int {
+                if ((float) $a->final_score !== (float) $b->final_score) {
+                    return (float) $b->final_score <=> (float) $a->final_score;
+                }
+                $secA = $a->score_details['time_seconds'] ?? self::parseTimeToSeconds($a->time_recorded) ?? 999999;
+                $secB = $b->score_details['time_seconds'] ?? self::parseTimeToSeconds($b->time_recorded) ?? 999999;
+
+                return $secA <=> $secB;
+            })
+            ->values()
+            ->take(9);
+
+        if ($prelimScores->count() < 3) {
+            return 0;
+        }
+
+        $teamIds = $prelimScores->pluck('competition_participant_team_id');
+        $topTeams = CompetitionParticipantTeam::whereIn('id', $teamIds)
+            ->with('registration')
+            ->get()
+            ->sortBy(fn ($t) => $prelimScores->firstWhere('competition_participant_team_id', $t->id)?->rank ?? 99)
+            ->values();
+
+        $distributed = self::distributeTeamsToTermins($topTeams);
+        $qualifiedIds = $topTeams->pluck('id')->all();
+
+        // Bersihkan entri Semi Final lama dari tim yang tidak lagi masuk Top 9 (hanya jika skornya masih 0)
+        CompetitionScore::where('competition_category_id', $category->id)
+            ->where('round_name', 'Semi Final')
+            ->whereNotIn('competition_participant_team_id', $qualifiedIds)
+            ->where('final_score', 0)
+            ->delete();
+
+        foreach ($distributed as $terminNum => $teamsInTermin) {
+            foreach ($teamsInTermin as $team) {
+                $existingSemi = CompetitionScore::where('competition_category_id', $category->id)
+                    ->where('competition_participant_team_id', $team->id)
+                    ->where('round_name', 'Semi Final')
+                    ->first();
+
+                $details = is_array($existingSemi?->score_details) ? $existingSemi->score_details : (json_decode($existingSemi?->score_details ?? '', true) ?? []);
+                $details['termin'] = $terminNum;
+                $details['soal_amplop'] = $details['soal_amplop'] ?? 0;
+                $details['rebutan'] = $details['rebutan'] ?? 0;
+                $details['balon'] = $details['balon'] ?? 0;
+
+                $semiScoreData = [
+                    'final_score' => $existingSemi?->final_score ?? 0,
+                    'score_details' => $details,
+                ];
+                if (Schema::hasColumn('competition_scores', 'jury_user_id') && $juryUserId) {
+                    $semiScoreData['jury_user_id'] = $juryUserId;
+                }
+
+                CompetitionScore::updateOrCreate(
+                    [
+                        'competition_category_id' => $category->id,
+                        'competition_participant_team_id' => $team->id,
+                        'round_name' => 'Semi Final',
+                    ],
+                    $semiScoreData
+                );
+            }
+        }
+
+        return $topTeams->count();
+    }
+
+    /**
      * Generate Bagan Semifinal Otomatis (Algoritma Pemisahan Satu Pangkalan Sekolah)
      */
     public function lctGenerateSemifinal(CompetitionCategory $category, Request $request)
@@ -2105,70 +2231,16 @@ class CompetitionScoreController extends Controller
         try {
             DB::beginTransaction();
 
-            // Ambil 9 besar dari Penyisihan
-            $prelimScores = CompetitionScore::where('competition_category_id', $category->id)
-                ->where('round_name', 'Penyisihan')
-                ->orderByRaw('`rank` IS NULL, `rank` ASC')
-                ->take(9)
-                ->get();
+            $juryUserId = $this->resolveSafeJuryUserId($category);
+            $totalLolos = self::syncLctSemifinalBracket($category, $juryUserId);
 
-            if ($prelimScores->count() < 3) {
+            if ($totalLolos < 3) {
                 DB::rollBack();
 
                 return redirect()->back()->with('error', 'Peserta Babak Penyisihan yang dinilai belum mencukupi (minimal 3 regu).');
             }
 
-            $teamIds = $prelimScores->pluck('competition_participant_team_id');
-            $topTeams = CompetitionParticipantTeam::whereIn('id', $teamIds)
-                ->with('registration')
-                ->get();
-
-            // Urutkan sesuai rank penyisihan
-            $topTeams = $topTeams->sortBy(function ($t) use ($prelimScores) {
-                return $prelimScores->firstWhere('competition_participant_team_id', $t->id)?->rank ?? 99;
-            })->values();
-
-            // Jalankan Algoritma Smart Bracket
-            $distributed = self::distributeTeamsToTermins($topTeams);
-
-            $juryUserId = $this->resolveSafeJuryUserId($category);
-
-            // Simpan penugasan termin ke database
-            foreach ($distributed as $terminNum => $teamsInTermin) {
-                foreach ($teamsInTermin as $team) {
-                    $existingSemi = CompetitionScore::where('competition_category_id', $category->id)
-                        ->where('competition_participant_team_id', $team->id)
-                        ->where('round_name', 'Semi Final')
-                        ->first();
-
-                    $details = is_array($existingSemi?->score_details) ? $existingSemi->score_details : (json_decode($existingSemi?->score_details ?? '', true) ?? []);
-                    $details['termin'] = $terminNum;
-                    $details['soal_amplop'] = $details['soal_amplop'] ?? 0;
-                    $details['rebutan'] = $details['rebutan'] ?? 0;
-                    $details['balon'] = $details['balon'] ?? 0;
-
-                    $semiScoreData = [
-                        'final_score' => $existingSemi?->final_score ?? 0,
-                        'score_details' => $details,
-                    ];
-                    if (Schema::hasColumn('competition_scores', 'jury_user_id')) {
-                        $semiScoreData['jury_user_id'] = $juryUserId;
-                    }
-
-                    CompetitionScore::updateOrCreate(
-                        [
-                            'competition_category_id' => $category->id,
-                            'competition_participant_team_id' => $team->id,
-                            'round_name' => 'Semi Final',
-                        ],
-                        $semiScoreData
-                    );
-                }
-            }
-
             DB::commit();
-
-            $totalLolos = $topTeams->count();
 
             return redirect()->route('admin.competition-scores.lct', ['category' => $category->id, 'stage' => 2])
                 ->with('success', "Bagan Semifinal Berhasil Dibuat! {$totalLolos} Tim telah didistribusikan ke 3 Termin dengan algoritma pemisahan satu pangkalan.");
@@ -2246,6 +2318,15 @@ class CompetitionScoreController extends Controller
                 }
             }
 
+            // Bersihkan slot Final lama (skor 0) jika pemenang termin berubah
+            if (! empty($finalistTeamIds)) {
+                CompetitionScore::where('competition_category_id', $category->id)
+                    ->where('round_name', 'Final')
+                    ->whereNotIn('competition_participant_team_id', $finalistTeamIds)
+                    ->where('final_score', 0)
+                    ->delete();
+            }
+
             // Otomatis daftarkan 3 pemenang termin ke Babak Final jika belum ada
             foreach ($finalistTeamIds as $fId) {
                 CompetitionScore::firstOrCreate(
@@ -2266,10 +2347,19 @@ class CompetitionScoreController extends Controller
                 );
             }
 
+            $allTerminsHaveScores = ! empty($savedScores) && collect($savedScores)->every(function (array $scoresInTermin): bool {
+                return collect($scoresInTermin)->contains(fn (CompetitionScore $sc) => (float) $sc->final_score > 0);
+            });
+
             DB::commit();
 
+            if ($allTerminsHaveScores && ! empty($finalistTeamIds)) {
+                return redirect()->route('admin.competition-scores.lct', ['category' => $category->id, 'stage' => 3])
+                    ->with('success', 'Nilai Tahap 2 (Semi-Final) selesai! Juara tiap termin otomatis melaju ke Grand Final, Harapan 1 & 2 terkunci, dan Grid Tahap 3 telah dibuka.');
+            }
+
             return redirect()->route('admin.competition-scores.lct', ['category' => $category->id, 'stage' => 2])
-                ->with('success', 'Nilai Semifinal untuk seluruh termin berhasil disimpan! Juara tiap termin otomatis melaju ke Grand Final.');
+                ->with('success', 'Nilai Semifinal berhasil disimpan! Lengkapi nilai seluruh termin agar Grid Tahap 3 (Grand Final) terbuka otomatis.');
         } catch (\Throwable $e) {
             DB::rollBack();
             Log::error('Error in lctSaveSemifinal: '.$e->getMessage(), ['exception' => $e]);

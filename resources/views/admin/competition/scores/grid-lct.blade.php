@@ -74,84 +74,149 @@
                 </p>
             </div>
 
-            <!-- Quick Stage Switcher Pills -->
-            <div class="flex items-center gap-2 bg-slate-100 p-1.5 rounded-2xl shrink-0">
+            <!-- Quick Stage Switcher Pills (Auto-Unlock Berurutan) -->
+            <div class="flex flex-wrap items-center gap-2 bg-slate-100 p-1.5 rounded-2xl shrink-0">
                 <a href="{{ route('admin.competition-scores.lct', ['category' => $category->id, 'stage' => 1]) }}"
-                   class="px-4 py-2 rounded-xl font-black text-xs transition flex items-center gap-2 {{ $activeStage === 1 ? 'bg-red-600 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200' }}">
-                    <i class="fa-solid fa-users"></i>
-                    <span>Sesi 1: Penyisihan</span>
+                   class="px-4 py-2 rounded-xl font-black text-xs transition flex items-center gap-2 {{ $activeStage === 1 ? 'bg-emerald-600 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200' }}">
+                    <i class="fa-solid {{ $isStage2Unlocked ? 'fa-circle-check text-emerald-300' : 'fa-users' }}"></i>
+                    <span>Tahap 1: Penyisihan</span>
                 </a>
-                <a href="{{ route('admin.competition-scores.lct', ['category' => $category->id, 'stage' => 2]) }}"
-                   class="px-4 py-2 rounded-xl font-black text-xs transition flex items-center gap-2 {{ $activeStage === 2 ? 'bg-red-600 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200' }}">
-                    <i class="fa-solid fa-diagram-project"></i>
-                    <span>Sesi 2: Semi-Final</span>
-                </a>
-                <a href="{{ route('admin.competition-scores.lct', ['category' => $category->id, 'stage' => 3]) }}"
-                   class="px-4 py-2 rounded-xl font-black text-xs transition flex items-center gap-2 {{ $activeStage === 3 ? 'bg-red-600 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200' }}">
-                    <i class="fa-solid fa-trophy"></i>
-                    <span>Sesi 3: Grand Final</span>
-                </a>
+
+                @if($isStage2Unlocked)
+                    <a href="{{ route('admin.competition-scores.lct', ['category' => $category->id, 'stage' => 2]) }}"
+                       class="px-4 py-2 rounded-xl font-black text-xs transition flex items-center gap-2 {{ $activeStage === 2 ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200' }}">
+                        <i class="fa-solid {{ $isStage3Unlocked ? 'fa-circle-check text-emerald-300' : 'fa-diagram-project' }}"></i>
+                        <span>Tahap 2: Semi-Final</span>
+                    </a>
+                @else
+                    <span class="px-4 py-2 rounded-xl font-bold text-xs text-slate-400 bg-slate-200/70 flex items-center gap-2 cursor-not-allowed select-none"
+                          title="Terkunci — Selesaikan & simpan Tahap 1 (Penyisihan) terlebih dahulu">
+                        <i class="fa-solid fa-lock text-[10px]"></i>
+                        <span>Tahap 2: Semi-Final</span>
+                    </span>
+                @endif
+
+                @if($isStage3Unlocked)
+                    <a href="{{ route('admin.competition-scores.lct', ['category' => $category->id, 'stage' => 3]) }}"
+                       class="px-4 py-2 rounded-xl font-black text-xs transition flex items-center gap-2 {{ $activeStage === 3 ? 'bg-amber-500 text-slate-950 shadow-sm' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200' }}">
+                        <i class="fa-solid fa-trophy"></i>
+                        <span>Tahap 3: Grand Final</span>
+                    </a>
+                @else
+                    <span class="px-4 py-2 rounded-xl font-bold text-xs text-slate-400 bg-slate-200/70 flex items-center gap-2 cursor-not-allowed select-none"
+                          title="Terkunci — Selesaikan & simpan semua termin Tahap 2 (Semi-Final) terlebih dahulu">
+                        <i class="fa-solid fa-lock text-[10px]"></i>
+                        <span>Tahap 3: Grand Final</span>
+                    </span>
+                @endif
             </div>
         </div>
 
-        <!-- 3-Stage Progress Stepper Bar -->
+        @if(session('info'))
+            <div class="px-4 py-3 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 text-xs font-bold flex items-center gap-2">
+                <i class="fa-solid fa-lock text-amber-600"></i>
+                <span>{{ session('info') }}</span>
+            </div>
+        @endif
+
+        <!-- 3-Stage Progress Stepper Bar (Auto-Unlock) -->
         <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
             <!-- Step 1 Card -->
             <a href="{{ route('admin.competition-scores.lct', ['category' => $category->id, 'stage' => 1]) }}"
-               class="p-4 rounded-2xl border-2 transition text-left flex items-start gap-3.5 {{ $activeStage === 1 ? 'bg-red-50/60 border-red-500 shadow-2xs' : 'bg-slate-50/70 border-slate-200 hover:border-slate-300' }}">
-                <div class="w-10 h-10 rounded-xl flex items-center justify-center font-black text-sm shrink-0 {{ $activeStage === 1 ? 'bg-red-600 text-white shadow-xs' : 'bg-slate-200 text-slate-700' }}">
-                    1
-                </div>
-                <div>
-                    <div class="font-black text-xs text-slate-900 uppercase tracking-wider">Tahap 1: Penyisihan</div>
-                    <div class="text-[11px] text-slate-600 font-semibold mt-0.5">Saring 9 Regu Terbaik (Nilai & Waktu)</div>
-                    <div class="text-[10px] text-slate-400 mt-1">
-                        @if($top9Teams->count() >= 9)
-                            <span class="text-emerald-700 font-bold"><i class="fa-solid fa-circle-check"></i> 9 Regu Siap Lolos</span>
+               class="p-4 rounded-2xl border-2 transition text-left flex items-start justify-between gap-3 {{ $activeStage === 1 ? 'bg-emerald-50/70 border-emerald-500 shadow-2xs' : ($isStage2Unlocked ? 'bg-emerald-50/30 border-emerald-300 hover:border-emerald-400' : 'bg-slate-50/70 border-slate-200 hover:border-slate-300') }}">
+                <div class="flex items-start gap-3 min-w-0">
+                    <div class="w-10 h-10 rounded-xl flex items-center justify-center font-black text-sm shrink-0 {{ $isStage2Unlocked || $activeStage === 1 ? 'bg-emerald-600 text-white shadow-xs' : 'bg-slate-200 text-slate-700' }}">
+                        @if($isStage2Unlocked)
+                            <i class="fa-solid fa-check"></i>
                         @else
-                            <span class="text-amber-700 font-bold"><i class="fa-solid fa-clock"></i> {{ $top9Teams->count() }} Regu Terdata</span>
+                            1
                         @endif
                     </div>
+                    <div class="min-w-0">
+                        <div class="font-black text-xs text-slate-900 uppercase tracking-wider">Tahap 1: Penyisihan</div>
+                        <div class="text-[11px] text-slate-600 font-semibold mt-0.5">{{ $prelimScoredCount }} / {{ $allTeams->count() }} Regu Dinilai &bull; Top 9 Lolos</div>
+                    </div>
                 </div>
+                <span class="px-2.5 py-1 rounded-full text-[9.5px] font-black uppercase tracking-wider shrink-0 {{ $isStage2Unlocked ? 'bg-emerald-600 text-white' : 'bg-amber-100 text-amber-800 border border-amber-300' }}">
+                    {{ $isStage2Unlocked ? 'SELESAI' : 'AKTIF' }}
+                </span>
             </a>
 
             <!-- Step 2 Card -->
-            <a href="{{ route('admin.competition-scores.lct', ['category' => $category->id, 'stage' => 2]) }}"
-               class="p-4 rounded-2xl border-2 transition text-left flex items-start gap-3.5 {{ $activeStage === 2 ? 'bg-indigo-50/60 border-indigo-500 shadow-2xs' : 'bg-slate-50/70 border-slate-200 hover:border-slate-300' }}">
-                <div class="w-10 h-10 rounded-xl flex items-center justify-center font-black text-sm shrink-0 {{ $activeStage === 2 ? 'bg-indigo-600 text-white shadow-xs' : 'bg-slate-200 text-slate-700' }}">
-                    2
-                </div>
-                <div>
-                    <div class="font-black text-xs text-slate-900 uppercase tracking-wider">Tahap 2: Semi-Final</div>
-                    <div class="text-[11px] text-slate-600 font-semibold mt-0.5">3 Termin @ 3 Tim (Anti-Satu Sekolah)</div>
-                    <div class="text-[10px] text-slate-400 mt-1">
-                        @if($hasSemiResults)
-                            <span class="text-emerald-700 font-bold"><i class="fa-solid fa-circle-check"></i> Juara Termin & Harapan Terpilih</span>
-                        @else
-                            <span class="text-slate-500">Amplop &bull; Rebutan &bull; Balon</span>
-                        @endif
+            @if($isStage2Unlocked)
+                <a href="{{ route('admin.competition-scores.lct', ['category' => $category->id, 'stage' => 2]) }}"
+                   class="p-4 rounded-2xl border-2 transition text-left flex items-start justify-between gap-3 {{ $activeStage === 2 ? 'bg-indigo-50/70 border-indigo-500 shadow-2xs' : ($isStage3Unlocked ? 'bg-emerald-50/30 border-emerald-300 hover:border-emerald-400' : 'bg-indigo-50/30 border-indigo-200 hover:border-indigo-400') }}">
+                    <div class="flex items-start gap-3 min-w-0">
+                        <div class="w-10 h-10 rounded-xl flex items-center justify-center font-black text-sm shrink-0 {{ $isStage3Unlocked ? 'bg-emerald-600 text-white shadow-xs' : 'bg-indigo-600 text-white shadow-xs' }}">
+                            @if($isStage3Unlocked)
+                                <i class="fa-solid fa-check"></i>
+                            @else
+                                2
+                            @endif
+                        </div>
+                        <div class="min-w-0">
+                            <div class="font-black text-xs text-slate-900 uppercase tracking-wider">Tahap 2: Semi-Final</div>
+                            <div class="text-[11px] text-slate-600 font-semibold mt-0.5">3 Termin &bull; Tentukan 3 Finalis &amp; Harapan 1-2</div>
+                        </div>
                     </div>
+                    <span class="px-2.5 py-1 rounded-full text-[9.5px] font-black uppercase tracking-wider shrink-0 {{ $isStage3Unlocked ? 'bg-emerald-600 text-white' : 'bg-indigo-600 text-white' }}">
+                        {{ $isStage3Unlocked ? 'SELESAI' : 'TERBUKA' }}
+                    </span>
+                </a>
+            @else
+                <div class="p-4 rounded-2xl border-2 border-dashed border-slate-200 bg-slate-100/80 text-left flex items-start justify-between gap-3 opacity-80 cursor-not-allowed">
+                    <div class="flex items-start gap-3 min-w-0">
+                        <div class="w-10 h-10 rounded-xl flex items-center justify-center font-black text-sm shrink-0 bg-slate-300 text-slate-500">
+                            <i class="fa-solid fa-lock"></i>
+                        </div>
+                        <div class="min-w-0">
+                            <div class="font-black text-xs text-slate-500 uppercase tracking-wider">Tahap 2: Semi-Final</div>
+                            <div class="text-[11px] text-slate-400 font-medium mt-0.5">Otomatis terbuka saat Tahap 1 selesai disimpan</div>
+                        </div>
+                    </div>
+                    <span class="px-2.5 py-1 rounded-full text-[9.5px] font-black uppercase tracking-wider shrink-0 bg-slate-300 text-slate-600">
+                        TERKUNCI
+                    </span>
                 </div>
-            </a>
+            @endif
 
             <!-- Step 3 Card -->
-            <a href="{{ route('admin.competition-scores.lct', ['category' => $category->id, 'stage' => 3]) }}"
-               class="p-4 rounded-2xl border-2 transition text-left flex items-start gap-3.5 {{ $activeStage === 3 ? 'bg-amber-50/60 border-amber-500 shadow-2xs' : 'bg-slate-50/70 border-slate-200 hover:border-slate-300' }}">
-                <div class="w-10 h-10 rounded-xl flex items-center justify-center font-black text-sm shrink-0 {{ $activeStage === 3 ? 'bg-amber-500 text-slate-950 shadow-xs' : 'bg-slate-200 text-slate-700' }}">
-                    3
-                </div>
-                <div>
-                    <div class="font-black text-xs text-slate-900 uppercase tracking-wider">Tahap 3: Grand Final</div>
-                    <div class="text-[11px] text-slate-600 font-semibold mt-0.5">Perebutan Juara 1, 2, dan 3</div>
-                    <div class="text-[10px] text-slate-400 mt-1">
-                        @if($hasFinalResults)
-                            <span class="text-amber-800 font-bold"><i class="fa-solid fa-trophy"></i> Juara LCT Resmi Ditetapkan</span>
-                        @else
-                            <span class="text-slate-500">Rebutan Bertingkat &amp; Taruh Nilai</span>
-                        @endif
+            @if($isStage3Unlocked)
+                <a href="{{ route('admin.competition-scores.lct', ['category' => $category->id, 'stage' => 3]) }}"
+                   class="p-4 rounded-2xl border-2 transition text-left flex items-start justify-between gap-3 {{ $activeStage === 3 ? 'bg-amber-50/70 border-amber-500 shadow-2xs' : 'bg-amber-50/30 border-amber-300 hover:border-amber-400' }}">
+                    <div class="flex items-start gap-3 min-w-0">
+                        <div class="w-10 h-10 rounded-xl flex items-center justify-center font-black text-sm shrink-0 {{ $hasFinalResults ? 'bg-emerald-600 text-white' : 'bg-amber-500 text-slate-950' }} shadow-xs">
+                            @if($hasFinalResults)
+                                <i class="fa-solid fa-trophy"></i>
+                            @else
+                                3
+                            @endif
+                        </div>
+                        <div class="min-w-0">
+                            <div class="font-black text-xs text-slate-900 uppercase tracking-wider">Tahap 3: Grand Final</div>
+                            <div class="text-[11px] text-slate-600 font-semibold mt-0.5">3 Meja Finalis &bull; Juara 1, 2, dan 3</div>
+                        </div>
                     </div>
+                    <span class="px-2.5 py-1 rounded-full text-[9.5px] font-black uppercase tracking-wider shrink-0 {{ $hasFinalResults ? 'bg-emerald-600 text-white' : 'bg-amber-500 text-slate-950' }}">
+                        {{ $hasFinalResults ? 'SAH' : 'TERBUKA' }}
+                    </span>
+                </a>
+            @else
+                <div class="p-4 rounded-2xl border-2 border-dashed border-slate-200 bg-slate-100/80 text-left flex items-start justify-between gap-3 opacity-80 cursor-not-allowed">
+                    <div class="flex items-start gap-3 min-w-0">
+                        <div class="w-10 h-10 rounded-xl flex items-center justify-center font-black text-sm shrink-0 bg-slate-300 text-slate-500">
+                            <i class="fa-solid fa-lock"></i>
+                        </div>
+                        <div class="min-w-0">
+                            <div class="font-black text-xs text-slate-500 uppercase tracking-wider">Tahap 3: Grand Final</div>
+                            <div class="text-[11px] text-slate-400 font-medium mt-0.5">Otomatis terbuka saat 3 Termin Tahap 2 selesai</div>
+                        </div>
+                    </div>
+                    <span class="px-2.5 py-1 rounded-full text-[9.5px] font-black uppercase tracking-wider shrink-0 bg-slate-300 text-slate-600">
+                        TERKUNCI
+                    </span>
                 </div>
-            </a>
+            @endif
         </div>
     </div>
 
@@ -357,10 +422,16 @@
                                 Peringkat 10+ (Gugur)
                             </span>
                         </div>
-                        <button type="submit" class="px-5 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold text-xs shadow-md transition flex items-center gap-2 cursor-pointer shrink-0">
-                            <i class="fa-solid fa-floppy-disk"></i>
-                            <span>Simpan Nilai Penyisihan</span>
-                        </button>
+                        <div class="flex flex-wrap items-center gap-2 shrink-0">
+                            <button type="submit" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-bold text-xs shadow-sm transition flex items-center gap-2 cursor-pointer">
+                                <i class="fa-solid fa-floppy-disk"></i>
+                                <span>Simpan Sementara</span>
+                            </button>
+                            <button type="submit" name="auto_unlock_stage_2" value="1" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs shadow-md transition flex items-center gap-2 cursor-pointer">
+                                <i class="fa-solid fa-unlock-keyhole"></i>
+                                <span>Simpan &amp; Buka Otomatis Grid Tahap 2 &rarr;</span>
+                            </button>
+                        </div>
                     </div>
                 </div>
             </form>
@@ -522,9 +593,9 @@
                         <div class="text-xs text-slate-600 font-medium">
                             * Nilai total otomatis terhitung. Tekan tombol simpan untuk memperbarui tiket Final dan Juara Harapan.
                         </div>
-                        <button type="submit" class="px-6 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow-md transition flex items-center gap-2 cursor-pointer">
-                            <i class="fa-solid fa-floppy-disk"></i>
-                            <span>Simpan Nilai Semifinal (Semua Termin)</span>
+                        <button type="submit" class="px-6 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-black text-xs shadow-md transition flex items-center gap-2 cursor-pointer">
+                            <i class="fa-solid fa-unlock-keyhole"></i>
+                            <span>Simpan &amp; Buka Otomatis Grid Tahap 3 (Grand Final) &rarr;</span>
                         </button>
                     </div>
 
