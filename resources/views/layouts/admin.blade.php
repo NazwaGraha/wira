@@ -224,10 +224,12 @@
                      x-transition:leave-start="opacity-100 translate-y-0"
                      x-transition:leave-end="opacity-0 -translate-y-1"
                      class="pl-2 space-y-1 border-l-2 border-slate-800 ml-3.5 my-1">
+                    @if(auth()->user()?->hasPermission('dashboard.view'))
                     <a href="{{ route('admin.dashboard') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-xl font-medium text-xs md:text-sm transition {{ request()->routeIs('admin.dashboard') ? 'bg-pmr-primary text-white shadow-md shadow-red-950/40' : 'hover:bg-slate-800 text-slate-300' }}">
                         <i class="fa-solid fa-chart-pie w-4 text-center"></i>
                         <span>Dashboard</span>
                     </a>
+                    @endif
 
                     @if(auth()->user()?->hasPermission('articles.view'))
                     <a href="{{ route('admin.articles.index') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-xl font-medium text-xs md:text-sm transition {{ request()->routeIs('admin.articles.*') ? 'bg-pmr-primary text-white shadow-md shadow-red-950/40' : 'hover:bg-slate-800 text-slate-300' }}">
@@ -515,13 +517,29 @@
             <!-- ========================================== -->
             @if(
                 auth()->user()?->hasPermission('competition_event.view') ||
+                auth()->user()?->hasPermission('competition_event.manage') ||
+                auth()->user()?->hasPermission('competition_categories.manage') ||
+                auth()->user()?->hasPermission('competition_galleries.manage') ||
+                auth()->user()?->hasPermission('competition_sponsors.manage') ||
+                auth()->user()?->hasPermission('competition_bank_accounts.manage') ||
+                auth()->user()?->hasPermission('competition_fees.manage') ||
+                auth()->user()?->hasPermission('competition_quotas.manage') ||
                 auth()->user()?->hasPermission('competition_registrations.view') ||
+                auth()->user()?->hasPermission('competition_mutations.manage') ||
                 auth()->user()?->hasPermission('competition_checkin.view') ||
+                auth()->user()?->hasPermission('competition_juries.view') ||
                 auth()->user()?->hasPermission('competition_scores.view') ||
+                auth()->user()?->hasPermission('competition_scores.input') ||
+                auth()->user()?->hasPermission('competition_scores.master_sheet') ||
+                auth()->user()?->hasPermission('competition_mascots.manage') ||
                 auth()->user()?->hasPermission('competition_leaderboard.view') ||
+                auth()->user()?->hasPermission('competition_reports.view') ||
                 auth()->user()?->hasPermission('competition_participants.view') ||
+                auth()->user()?->hasPermission('competition_broadcast.send') ||
+                auth()->user()?->hasPermission('competition_info_menus.manage') ||
                 auth()->user()?->hasPermission('parking_locations.view') ||
-                auth()->user()?->hasPermission('parking_tickets.view')
+                auth()->user()?->hasPermission('parking_tickets.view') ||
+                auth()->user()?->hasPermission('parking_officers.manage')
             )
             @php $isManajemenLombaActive = ($currentActiveSection === 'manajemen_lomba'); @endphp
             <div class="pt-1 space-y-1">
@@ -552,6 +570,8 @@
                         <i class="fa-solid fa-sliders w-4 text-center text-rose-400"></i>
                         <span class="truncate">Pengaturan Event Lomba</span>
                     </a>
+                    @endif
+                    @if(auth()->user()?->hasPermission('competition_categories.manage') || auth()->user()?->hasPermission('competition_event.manage'))
                     @php
                         $sidebarActiveEv = \App\Models\CompetitionEvent::where('is_active', true)->first() ?: \App\Models\CompetitionEvent::latest()->first();
                     @endphp
@@ -564,6 +584,8 @@
                         </div>
                     </a>
                     @endif
+                    @endif
+                    @if(auth()->user()?->hasPermission('competition_galleries.manage'))
                     <a href="{{ route('admin.competition-galleries.index') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-xl font-medium text-xs md:text-sm transition {{ request()->routeIs('admin.competition-galleries.*') ? 'bg-pmr-primary text-white shadow-md shadow-red-950/40' : 'hover:bg-slate-800 text-slate-300' }}">
                         <i class="fa-solid fa-camera-retro w-4 text-center text-amber-400"></i>
                         <div class="flex items-center justify-between flex-grow min-w-0">
@@ -571,6 +593,8 @@
                             <span class="text-[9px] bg-amber-500/20 text-amber-300 border border-amber-500/30 px-1.5 py-0.2 rounded font-black uppercase shrink-0 ml-1">Momen</span>
                         </div>
                     </a>
+                    @endif
+                    @if(auth()->user()?->hasPermission('competition_sponsors.manage'))
                     <a href="{{ route('admin.competition-sponsors.index') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-xl font-medium text-xs md:text-sm transition {{ request()->routeIs('admin.competition-sponsors.*') ? 'bg-pmr-primary text-white shadow-md shadow-red-950/40' : 'hover:bg-slate-800 text-slate-300' }}">
                         <i class="fa-solid fa-handshake w-4 text-center text-amber-300"></i>
                         <div class="flex items-center justify-between flex-grow min-w-0">
@@ -611,6 +635,8 @@
                         <i class="fa-solid fa-clipboard-check w-4 text-center text-amber-400"></i>
                         <span class="truncate">Verifikasi Pendaftar</span>
                     </a>
+                    @endif
+                    @if(auth()->user()?->hasPermission('competition_mutations.manage'))
                     @php
                         $pendingMutationCount = \Illuminate\Support\Facades\Schema::hasTable('competition_team_mutations')
                             ? \App\Models\CompetitionTeamMutation::where('status', 'pending')->count()
@@ -671,7 +697,7 @@
                         <span class="truncate">Rekap Juara Umum</span>
                     </a>
                     @endif
-                    @if(auth()->user()?->hasPermission('competition_participants.view'))
+                    @if(auth()->user()?->hasPermission('competition_reports.view'))
                     <a href="{{ route('admin.competition-reports.participants') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-xl font-medium text-xs md:text-sm transition {{ request()->routeIs('admin.competition-reports.*') ? 'bg-pmr-primary text-white shadow-md shadow-red-950/40' : 'hover:bg-slate-800 text-slate-300' }}" title="Laporan & Rekapitulasi Rinci Peserta Lomba (Pilah Tingkat & Pecah Kategori)">
                         <i class="fa-solid fa-file-invoice w-4 text-center text-emerald-400"></i>
                         <div class="flex items-center justify-between flex-grow min-w-0">
@@ -679,6 +705,8 @@
                             <span class="text-[9px] bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 px-1.5 py-0.2 rounded font-black uppercase shrink-0 ml-1">Rekap</span>
                         </div>
                     </a>
+                    @endif
+                    @if(auth()->user()?->hasPermission('competition_participants.view'))
                     <a href="{{ route('admin.competition-participants.index') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-xl font-medium text-xs md:text-sm transition {{ request()->routeIs('admin.competition-participants.*') ? 'bg-pmr-primary text-white shadow-md shadow-red-950/40' : 'hover:bg-slate-800 text-slate-300' }}">
                         <i class="fa-solid fa-medal w-4 text-center text-amber-400"></i>
                         <div class="flex items-center justify-between flex-grow min-w-0">
@@ -699,7 +727,7 @@
                         <span class="truncate">Informasi Lomba</span>
                     </a>
                     @endif
-                    @if(auth()->user()?->hasPermission('parking_locations.view') || auth()->user()?->hasPermission('parking_tickets.view'))
+                    @if(auth()->user()?->hasPermission('parking_locations.view') || auth()->user()?->hasPermission('parking_tickets.view') || auth()->user()?->hasPermission('parking_officers.manage'))
                     <a href="{{ route('admin.parking.index') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-xl font-medium text-xs md:text-sm transition {{ request()->routeIs('admin.parking.*') ? 'bg-pmr-primary text-white shadow-md shadow-red-950/40' : 'hover:bg-slate-800 text-slate-300' }}" title="Kelola Kantong Parkir & Tiket Kendaraan Kontingen">
                         <i class="fa-solid fa-square-parking w-4 text-center text-amber-400"></i>
                         <span class="truncate">Tiket & Kantong Parkir</span>
@@ -784,7 +812,7 @@
             </div>
             @endif
 
-            @if(auth()->user() && method_exists(auth()->user(), 'canManageCustomReceipts') && auth()->user()->canManageCustomReceipts())
+            @if(auth()->user() && (auth()->user()->hasPermission('custom_receipts.manage') || (method_exists(auth()->user(), 'canManageCustomReceipts') && auth()->user()->canManageCustomReceipts())))
             <!-- ========================================== -->
             <!-- KWITANSI CUSTOM (KHUSUS SUPER USER & PEMBINA) -->
             <!-- ========================================== -->
@@ -921,6 +949,7 @@
                         <i class="fa-solid fa-arrow-up-right-from-square w-4 text-center"></i>
                         <span class="truncate">Lihat Web Publik</span>
                     </a>
+                    @if(auth()->user()?->hasPermission('wira_agent.sync'))
                     <form action="{{ route('admin.wira-agent.sync-knowledge') }}" method="POST" onsubmit="return confirm('Kompilasi dan sinkronkan seluruh materi website sekarang ke memori Wira Agent AI?')" class="w-full">
                         @csrf
                         <button type="submit" class="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl font-medium text-xs md:text-sm transition hover:bg-slate-800 text-amber-400 group cursor-pointer text-left">
@@ -929,6 +958,7 @@
                             <span class="text-[9px] bg-amber-500/20 text-amber-300 border border-amber-400/30 px-1.5 py-0.2 rounded font-black uppercase ml-auto shrink-0">Manual</span>
                         </button>
                     </form>
+                    @endif
                 </div>
             </div>
 

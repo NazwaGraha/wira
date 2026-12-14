@@ -1181,12 +1181,17 @@ class JuryPortalController extends Controller
                 && $terminTeams[$tNum]->contains(fn ($t) => $t->total_score > 0);
         }
 
+        $activePhotos = $activeTeam && Schema::hasTable('competition_score_photos')
+            ? CompetitionScorePhoto::where('competition_participant_team_id', $activeTeam->id)->get()
+            : collect();
+
         return view('jury.lct-scoring', compact(
             'category',
             'user',
             'teams',
             'activeStage',
             'activeTeam',
+            'activePhotos',
             'prelimScores',
             'activePrelimScore',
             'prelimScoredCount',

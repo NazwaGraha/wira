@@ -173,6 +173,11 @@
         @endphp
 
         <div class="p-3 space-y-3">
+            <!-- Dokumentasi Foto Regu (Kamera Depan/Belakang + Mode HP Jadul) -->
+            <div class="-mx-3 -mt-3">
+                @include('jury.partials.camera-card', ['cameraTeam' => $activeTeam, 'cameraPhotos' => $activePhotos ?? collect()])
+            </div>
+
             <!-- 5-Column Participant Selector Grid -->
             <div id="lct-teams-box" class="bg-slate-900 border border-emerald-600/40 rounded-2xl p-3" data-current-page="{{ $initialTeamPage }}" data-total-pages="{{ $totalTeamPages }}">
                 <div class="flex items-center justify-between gap-2 mb-2.5">
@@ -520,6 +525,8 @@
     @endif
 
 </div>
+
+@include('jury.partials.camera-modal-and-scripts', ['cameraTeam' => $activeTeam])
 @endsection
 
 @push('scripts')
