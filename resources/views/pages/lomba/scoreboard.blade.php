@@ -176,6 +176,39 @@
                     </div>
                 </div>
 
+                @if(!empty($isLctCategory))
+                    @php
+                        $currentRoundTab = $activeRound ?? 'resmi';
+                        $lctTabs = [
+                            'resmi' => 'Klasemen Resmi Juara',
+                            'Penyisihan' => 'Tahap 1: Penyisihan',
+                            'Semifinal' => 'Tahap 2: Semifinal',
+                            'Final' => 'Tahap 3: Final',
+                        ];
+                    @endphp
+                    <div class="px-6 py-3 bg-slate-50/70 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            @foreach($lctTabs as $roundKey => $roundLabel)
+                                <a href="{{ route('lomba.scoreboard', ['level' => $level, 'category_id' => $selectedCategory->id, 'round' => $roundKey]) }}"
+                                    class="px-3 py-1.5 rounded-lg text-xs font-bold transition {{ $currentRoundTab === $roundKey ? 'bg-slate-900 text-white shadow-sm' : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100' }}">
+                                    {{ $roundLabel }}
+                                </a>
+                            @endforeach
+                        </div>
+                        <span class="text-[11px] text-slate-500 font-medium">
+                            @if($currentRoundTab === 'resmi')
+                                Juara 1–3 dari Babak Final &bull; Harapan 1–2 dari Nilai Tertinggi Semifinal (Non-Finalis)
+                            @elseif($currentRoundTab === 'Penyisihan')
+                                Top 9 terbaik Penyisihan lolos ke Tahap 2 (Semifinal)
+                            @elseif($currentRoundTab === 'Semifinal')
+                                Pemenang tiap Termin lolos ke Final &bull; Non-Finalis tertinggi meraih Harapan 1 &amp; 2
+                            @else
+                                Perebutan Juara 1, Juara 2, dan Juara 3
+                            @endif
+                        </span>
+                    </div>
+                @endif
+
                 <div class="overflow-x-auto">
                     <table class="w-full text-left text-sm">
                         <thead class="bg-slate-100 text-slate-700 text-xs font-bold uppercase border-y border-slate-200">
@@ -189,26 +222,46 @@
                         </thead>
                         <tbody class="divide-y divide-slate-100">
                             @forelse($scores as $sc)
-                                <tr class="hover:bg-slate-50 transition {{ $sc->is_disqualified ? 'bg-slate-900 text-slate-400' : ($sc->rank == 1 ? 'bg-yellow-50/70 text-slate-900 font-bold' : ($sc->rank == 2 ? 'bg-blue-50/60' : ($sc->rank == 3 ? 'bg-emerald-50/50' : ''))) }}">
+                                @php
+                                    $displayRank = $sc->official_rank ?? $sc->rank;
+                                    $showChampionBadges = empty($isLctCategory) || ($activeRound ?? 'resmi') === 'resmi' || ($activeRound ?? '') === 'Final';
+                                @endphp
+                                <tr class="hover:bg-slate-50 transition {{ $sc->is_disqualified ? 'bg-slate-900 text-slate-400' : ($showChampionBadges && $displayRank == 1 ? 'bg-yellow-50/70 text-slate-900 font-bold' : ($showChampionBadges && $displayRank == 2 ? 'bg-blue-50/60' : ($showChampionBadges && $displayRank == 3 ? 'bg-emerald-50/50' : ''))) }}">
                                     <td class="px-6 py-4 text-center">
                                         @if($sc->is_disqualified)
                                             <span class="bg-red-900 text-red-200 text-[10px] font-black px-2 py-0.5 rounded">DISKUALIFIKASI</span>
-                                        @elseif($sc->rank == 1)
+                                        @elseif($showChampionBadges && $displayRank == 1)
                                             <span class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-yellow-400 text-slate-950 font-black text-xs ring-2 ring-yellow-300/80 shadow-sm animate-pulse" title="Juara 1">1</span>
-                                        @elseif($sc->rank == 2)
+                                        @elseif($showChampionBadges && $displayRank == 2)
                                             <span class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-blue-600 text-white font-black text-xs ring-2 ring-blue-300/80 shadow-sm animate-pulse" title="Juara 2">2</span>
-                                        @elseif($sc->rank == 3)
+                                        @elseif($showChampionBadges && $displayRank == 3)
                                             <span class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-emerald-600 text-white font-black text-xs ring-2 ring-emerald-300/80 shadow-sm animate-pulse" title="Juara 3">3</span>
-                                        @elseif($sc->rank == 4)
+                                        @elseif($showChampionBadges && $displayRank == 4)
                                             <span class="inline-flex items-center justify-center px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 font-black text-[11px] border border-blue-200 animate-pulse" title="Juara Harapan 1">Harapan 1</span>
-                                        @elseif($sc->rank == 5)
+                                        @elseif($showChampionBadges && $displayRank == 5)
                                             <span class="inline-flex items-center justify-center px-2 py-0.5 rounded-full bg-cyan-100 text-cyan-800 font-black text-[11px] border border-cyan-200 animate-pulse" title="Juara Harapan 2">Harapan 2</span>
                                         @else
-                                            <span class="text-slate-500 font-bold text-xs">{{ $sc->rank ?: '-' }}</span>
+                                            <span class="text-slate-500 font-bold text-xs">{{ $displayRank ?: '-' }}</span>
                                         @endif
                                     </td>
                                     <td class="px-6 py-4">
-                                        <div class="font-extrabold text-base">{{ $sc->team?->team_name ?? '-' }}</div>
+                                        <div class="font-extrabold text-base flex flex-wrap items-center gap-2">
+                                            <span>{{ $sc->team?->team_name ?? '-' }}</span>
+                                            @if(!empty($isLctCategory) && !empty($sc->round_name))
+                                                @php
+                                                    $rLower = strtolower($sc->round_name);
+                                                    $rBadgeClass = str_contains($rLower, 'semi')
+                                                        ? 'bg-purple-100 text-purple-800 border-purple-200'
+                                                        : (str_contains($rLower, 'final')
+                                                            ? 'bg-amber-100 text-amber-900 border-amber-200'
+                                                            : 'bg-slate-100 text-slate-700 border-slate-200');
+                                                    $terminNum = $sc->score_details['termin'] ?? null;
+                                                @endphp
+                                                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full border {{ $rBadgeClass }}">
+                                                    {{ $sc->round_name }}@if($terminNum) &bull; Termin {{ $terminNum }}@endif
+                                                </span>
+                                            @endif
+                                        </div>
                                         <div class="text-xs text-slate-400">No. Urut: {{ $sc->team?->order_number ?: '-' }}</div>
                                     </td>
                                     <td class="px-6 py-4 text-xs">

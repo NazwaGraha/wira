@@ -380,6 +380,25 @@ class CompetitionCategory extends Model
     }
 
     /**
+     * Deteksi apakah kategori ini adalah cabang berbabak multi-tahap (LCT / Cepat Tepat).
+     */
+    public function isMultiStageLct(): bool
+    {
+        $name = strtolower((string) $this->name);
+        $code = strtoupper((string) ($this->code ?? ''));
+
+        if (str_contains($name, 'olimpiade') || str_contains($name, 'olympiade') || str_starts_with($code, 'OLIM')) {
+            return false;
+        }
+
+        return (bool) $this->has_rounds
+            || $this->scoring_type === 'bracket_quiz'
+            || str_contains($name, 'cepat tepat')
+            || str_contains($name, 'cerdas cermat')
+            || str_starts_with($code, 'LCT');
+    }
+
+    /**
      * Dapatkan daftar 5 besar pemenang (Juara 1 s.d. Harapan 2) untuk kategori ini.
      * Khusus kategori berbabak (seperti Cerdas Cermat / LCT):
      * - Juara 1, 2, 3 diambil dari Babak Final.
@@ -388,13 +407,7 @@ class CompetitionCategory extends Model
     public function getWinners(): Collection
     {
         // Khusus kategori berbabak sistem gugur seperti Cepat Tepat (LCT)
-        $isLctCategory = ($this->has_rounds
-                || $this->scoring_type === 'bracket_quiz'
-                || str_contains(strtolower((string) $this->name), 'cepat tepat')
-                || str_contains(strtolower((string) $this->name), 'cerdas cermat')
-                || str_starts_with(strtoupper((string) ($this->code ?? '')), 'LCT'))
-            && ! str_contains(strtolower((string) $this->name), 'olimpiade')
-            && ! str_starts_with(strtoupper((string) ($this->code ?? '')), 'OLIM');
+        $isLctCategory = $this->isMultiStageLct();
 
         $hasLctKnockoutScores = $isLctCategory && CompetitionScore::where('competition_category_id', $this->id)
             ->where(function ($q) {

@@ -19,6 +19,7 @@ use App\Services\CompetitionMutationService;
 use App\Services\CompetitionSpreadsheetService;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
@@ -1708,6 +1709,8 @@ class CompetitionController extends Controller
 
         $selectedCategory = null;
         $scores = collect();
+        $isLctCategory = false;
+        $activeRound = 'resmi';
 
         if ($categoryId) {
             $selectedCategory = CompetitionCategory::find($categoryId);
@@ -1716,42 +1719,137 @@ class CompetitionController extends Controller
         }
 
         if ($selectedCategory) {
-            if ($selectedCategory->has_rounds) {
-                $round = $request->query('round');
-                if ($round) {
-                    $scores = CompetitionScore::where('competition_category_id', $selectedCategory->id)
-                        ->where('round_name', $round)
-                        ->with('team.registration')
-                        ->orderBy('is_disqualified', 'asc')
-                        ->orderByRaw('`rank` IS NULL, `rank` ASC')
-                        ->orderBy('final_score', 'desc')
-                        ->get();
+            $isLctCategory = $selectedCategory->isMultiStageLct();
+
+            if ($isLctCategory) {
+                $requestedRound = trim((string) $request->query('round', ''));
+                $normalizedRound = strtolower($requestedRound);
+
+                if (in_array($normalizedRound, ['penyisihan', 'babak 1', 'tahap 1'], true)) {
+                    $activeRound = 'Penyisihan';
+                    $scores = $this->fetchLctStageScores($selectedCategory, 'Penyisihan');
+                } elseif (in_array($normalizedRound, ['semifinal', 'semi final', 'babak 2', 'tahap 2'], true)) {
+                    $activeRound = 'Semifinal';
+                    $scores = $this->fetchLctStageScores($selectedCategory, 'Semifinal');
+                } elseif (in_array($normalizedRound, ['final', 'babak 3', 'tahap 3'], true)) {
+                    $activeRound = 'Final';
+                    $scores = $this->fetchLctStageScores($selectedCategory, 'Final');
                 } else {
-                    // Default untuk kategori berbabak: tampilkan pemenang resmi (Juara 1, 2, 3 Final + Harapan 1, 2 Semifinal)
-                    $scores = $selectedCategory->getWinners();
+                    // Default LCT: Klasemen Resmi Juara (Final Juara 1-3 + Semifinal Harapan 1-2/3), bebas duplikat regu
+                    $activeRound = 'resmi';
+                    $hasKnockout = CompetitionScore::where('competition_category_id', $selectedCategory->id)
+                        ->where(function ($q) {
+                            $q->where('round_name', 'like', '%Final%')
+                                ->orWhere('round_name', 'like', '%Semifinal%')
+                                ->orWhere('round_name', 'like', '%Babak 2%')
+                                ->orWhere('round_name', 'like', '%Babak 3%');
+                        })
+                        ->where('final_score', '>', 0)
+                        ->exists();
+
+                    if ($hasKnockout) {
+                        $scores = $selectedCategory->getWinners();
+                    }
+
                     if ($scores->isEmpty()) {
-                        $scores = CompetitionScore::where('competition_category_id', $selectedCategory->id)
-                            ->with('team.registration')
-                            ->orderBy('is_disqualified', 'asc')
-                            ->orderByRaw('`rank` IS NULL, `rank` ASC')
-                            ->orderBy('final_score', 'desc')
-                            ->get();
+                        // Jika babak Semifinal/Final belum berjalan, tampilkan Tahap 1 (Penyisihan) secara bersih
+                        $activeRound = 'Penyisihan';
+                        $scores = $this->fetchLctStageScores($selectedCategory, 'Penyisihan');
                     }
                 }
             } else {
                 $scores = CompetitionScore::where('competition_category_id', $selectedCategory->id)
                     ->with('team.registration')
+                    ->orderByRaw("CASE WHEN round_name = 'Utama' THEN 0 ELSE 1 END ASC")
                     ->orderBy('is_disqualified', 'asc')
                     ->orderByRaw('`rank` IS NULL, `rank` ASC')
                     ->orderBy('final_score', 'desc')
-                    ->get();
+                    ->get()
+                    ->unique('competition_participant_team_id')
+                    ->values()
+                    ->sort(function (CompetitionScore $a, CompetitionScore $b): int {
+                        if ((bool) $a->is_disqualified !== (bool) $b->is_disqualified) {
+                            return (int) $a->is_disqualified <=> (int) $b->is_disqualified;
+                        }
+                        $rankA = $a->rank ?? PHP_INT_MAX;
+                        $rankB = $b->rank ?? PHP_INT_MAX;
+                        if ($rankA !== $rankB) {
+                            return $rankA <=> $rankB;
+                        }
+
+                        return (float) $b->final_score <=> (float) $a->final_score;
+                    })
+                    ->values();
             }
         }
 
         // Juara Umum Calculation per level
         $overallStandings = $this->calculateOverallStandings($event?->id, $level);
 
-        return view('pages.lomba.scoreboard', compact('event', 'level', 'categories', 'selectedCategory', 'scores', 'overallStandings'));
+        return view('pages.lomba.scoreboard', compact(
+            'event',
+            'level',
+            'categories',
+            'selectedCategory',
+            'scores',
+            'overallStandings',
+            'isLctCategory',
+            'activeRound'
+        ));
+    }
+
+    /**
+     * Ambil daftar nilai LCT untuk satu tahap tertentu tanpa mencampur babak lain atau menduplikasi regu.
+     */
+    private function fetchLctStageScores(CompetitionCategory $category, string $stage): Collection
+    {
+        $query = CompetitionScore::where('competition_category_id', $category->id)
+            ->with('team.registration');
+
+        if ($stage === 'Penyisihan') {
+            $query->where(function ($q) {
+                $q->where('round_name', 'like', '%Penyisihan%')
+                    ->orWhere('round_name', 'like', '%Babak 1%')
+                    ->orWhere('round_name', 'Utama');
+            });
+        } elseif ($stage === 'Semifinal') {
+            $query->where(function ($q) {
+                $q->where('round_name', 'like', '%Semifinal%')
+                    ->orWhere('round_name', 'like', '%Semi Final%')
+                    ->orWhere('round_name', 'like', '%Babak 2%');
+            });
+        } elseif ($stage === 'Final') {
+            $query->where(function ($q) {
+                $q->where('round_name', 'like', '%Final%')
+                    ->orWhere('round_name', 'like', '%Babak 3%');
+            })->where('round_name', 'not like', '%Semi%');
+        }
+
+        $rows = $query
+            ->orderBy('is_disqualified', 'asc')
+            ->orderBy('final_score', 'desc')
+            ->get()
+            ->unique('competition_participant_team_id')
+            ->values();
+
+        return $rows->sort(function (CompetitionScore $a, CompetitionScore $b): int {
+            if ((bool) $a->is_disqualified !== (bool) $b->is_disqualified) {
+                return (int) $a->is_disqualified <=> (int) $b->is_disqualified;
+            }
+            if ((float) $a->final_score !== (float) $b->final_score) {
+                return (float) $b->final_score <=> (float) $a->final_score;
+            }
+            $secA = $a->score_details['time_seconds'] ?? PHP_INT_MAX;
+            $secB = $b->score_details['time_seconds'] ?? PHP_INT_MAX;
+
+            return $secA <=> $secB;
+        })->values()->map(function (CompetitionScore $score, int $index): CompetitionScore {
+            if (! $score->is_disqualified) {
+                $score->official_rank = $index + 1;
+            }
+
+            return $score;
+        });
     }
 
     private function calculateOverallStandings($eventId, $level)
