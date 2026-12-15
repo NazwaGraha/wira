@@ -15,6 +15,7 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -29,15 +30,21 @@ use Illuminate\View\View;
 class JuryPortalController extends Controller
 {
     /**
-     * Tampilan login khusus juri (100% Mobile-Friendly)
+     * Tampilan login khusus juri (100% Mobile-Friendly & Ramah HP/Browser Jadul)
      */
-    public function showLogin(): View|RedirectResponse
+    public function showLogin(): Response|RedirectResponse
     {
-        if (Auth::check()) {
+        $authUser = Auth::user();
+        if ($authUser instanceof User && in_array($authUser->role, ['jury', 'admin', 'superuser'], true)) {
             return redirect()->route('jury.dashboard');
         }
 
-        return view('jury.login');
+        // Kirim header no-store agar browser/HP jadul tidak pernah men-cache token CSRF lama (anti error 419)
+        return response()
+            ->view('jury.login')
+            ->header('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0')
+            ->header('Pragma', 'no-cache')
+            ->header('Expires', '0');
     }
 
     /**
@@ -53,16 +60,24 @@ class JuryPortalController extends Controller
             'password.required' => 'PIN / Kata sandi wajib diisi.',
         ]);
 
-        $username = Str::lower(trim((string) $request->input('username')));
+        // Bersihkan spasi & karakter tak terlihat yang sering ditambahkan keyboard HP jadul
+        $rawUsername = preg_replace('/[\x{200B}-\x{200D}\x{FEFF}]/u', '', (string) $request->input('username'));
+        $username = Str::lower(trim((string) $rawUsername));
         $password = (string) $request->input('password');
+        $trimmedPassword = trim($password);
         $remember = $request->boolean('remember');
 
-        // Cari user berdasarkan username atau email
-        $user = User::where('username', $username)
-            ->orWhere('email', $username)
+        // Cari user berdasarkan username atau email (case-insensitive)
+        $user = User::whereRaw('LOWER(TRIM(username)) = ?', [$username])
+            ->orWhereRaw('LOWER(TRIM(email)) = ?', [$username])
             ->first();
 
-        if ($user && $user->password && Hash::check($password, $user->password)) {
+        $passwordMatched = $user && $user->password && (
+            Hash::check($password, $user->password)
+            || ($trimmedPassword !== $password && Hash::check($trimmedPassword, $user->password))
+        );
+
+        if ($passwordMatched) {
             Auth::login($user, $remember);
 
             // Cek jika juri login pertama kali dan wajib ganti password
@@ -81,7 +96,8 @@ class JuryPortalController extends Controller
 
         // Coba login via credentials default
         if (Auth::attempt(['login_id' => $username, 'password' => $password], $remember)
-            || Auth::attempt(['username' => $username, 'password' => $password], $remember)) {
+            || Auth::attempt(['username' => $username, 'password' => $password], $remember)
+            || ($trimmedPassword !== $password && Auth::attempt(['username' => $username, 'password' => $trimmedPassword], $remember))) {
             $authUser = Auth::user();
             if ($authUser instanceof User && $authUser->role === 'jury' && $authUser->must_change_password) {
                 $uid = $authUser->id;
@@ -98,7 +114,7 @@ class JuryPortalController extends Controller
         }
 
         return back()->withInput($request->only('username'))
-            ->withErrors(['username' => 'Username atau PIN juri tidak cocok. Silakan tanyakan ke panitia.']);
+            ->withErrors(['username' => 'Username atau PIN juri tidak cocok. Pastikan huruf/angka sesuai dengan kartu akun dari panitia.']);
     }
 
     /**

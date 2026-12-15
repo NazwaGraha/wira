@@ -15,18 +15,71 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
 
     <style>
+        *, *::before, *::after {
+            box-sizing: border-box;
+        }
         html {
             -webkit-text-size-adjust: 100%;
             text-size-adjust: 100%;
+            margin: 0;
+            padding: 0;
         }
         body {
-            font-family: 'Plus Jakarta Sans', sans-serif;
+            margin: 0;
+            padding: 0;
+            font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
             background-color: #0f172a;
-            color: #0f172a;
+            color: #f8fafc;
             min-height: 100vh;
             min-height: 100dvh;
             -webkit-tap-highlight-color: transparent;
             -webkit-font-smoothing: antialiased;
+        }
+        /* Fallback CSS murni untuk HP/browser jadul (Android 5-7, UC Browser, Opera Mini) jika Tailwind CDN gagal jalan */
+        .jury-shell {
+            width: 100%;
+            max-width: 480px;
+            margin: 0 auto;
+            min-height: 100vh;
+            background-color: #0f172a;
+            color: #f8fafc;
+            display: -webkit-box;
+            display: -ms-flexbox;
+            display: flex;
+            -webkit-box-orient: vertical;
+            -webkit-box-direction: normal;
+            -ms-flex-direction: column;
+            flex-direction: column;
+        }
+        .jury-fallback-card {
+            background-color: #1e293b;
+            border: 1px solid #334155;
+            border-radius: 20px;
+            padding: 20px;
+        }
+        .jury-fallback-input {
+            width: 100%;
+            display: block;
+            background-color: #020617;
+            color: #ffffff;
+            border: 1px solid #475569;
+            border-radius: 14px;
+            padding: 12px 14px;
+            font-size: 16px;
+            line-height: 1.4;
+        }
+        .jury-fallback-btn {
+            width: 100%;
+            display: block;
+            background-color: #dc2626;
+            color: #ffffff;
+            border: 0;
+            border-radius: 14px;
+            padding: 14px 16px;
+            font-size: 15px;
+            font-weight: 800;
+            text-align: center;
+            cursor: pointer;
         }
         button, a, input, select, textarea {
             touch-action: manipulation;
@@ -47,7 +100,7 @@
 <body class="bg-slate-900 flex justify-center min-h-screen">
 
     <!-- Container Terpusat Mobile-First (Maksimal Lebar Layar Smartphone 480px) -->
-    <div class="w-full max-w-[480px] bg-slate-50 min-h-screen flex flex-col shadow-2xl relative overflow-x-hidden">
+    <div class="jury-shell w-full max-w-[480px] bg-slate-950 min-h-screen flex flex-col shadow-2xl relative overflow-x-hidden">
         @yield('content')
     </div>
 

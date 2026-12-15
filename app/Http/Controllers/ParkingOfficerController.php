@@ -10,6 +10,7 @@ use App\Models\ParkingTicket;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\View\View;
@@ -19,13 +20,17 @@ class ParkingOfficerController extends Controller
     /**
      * Halaman Login Khusus Petugas Parkir Lapangan (/parkir/login)
      */
-    public function showLogin(): View|RedirectResponse
+    public function showLogin(): Response|RedirectResponse
     {
         if (Auth::guard('parking_officer')->check() || Auth::guard('web')->check()) {
             return redirect()->route('parking.index');
         }
 
-        return view('parking.login');
+        return response()
+            ->view('parking.login')
+            ->header('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0')
+            ->header('Pragma', 'no-cache')
+            ->header('Expires', '0');
     }
 
     /**
@@ -39,10 +44,18 @@ class ParkingOfficerController extends Controller
         ]);
 
         $remember = $request->boolean('remember');
+        $cleanUsername = strtolower(trim((string) $credentials['username']));
+        $rawPassword = (string) $credentials['password'];
+        $trimmedPassword = trim($rawPassword);
 
-        $officer = ParkingOfficer::where('username', $credentials['username'])->first();
+        $officer = ParkingOfficer::whereRaw('LOWER(TRIM(username)) = ?', [$cleanUsername])->first();
 
-        if (! $officer || ! Hash::check($credentials['password'], $officer->password)) {
+        $passwordMatched = $officer && (
+            Hash::check($rawPassword, $officer->password)
+            || ($trimmedPassword !== $rawPassword && Hash::check($trimmedPassword, $officer->password))
+        );
+
+        if (! $passwordMatched) {
             return back()->withInput($request->only('username', 'remember'))
                 ->withErrors(['username' => 'Username atau password petugas tidak sesuai.']);
         }
