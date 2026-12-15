@@ -29,7 +29,11 @@ class AuthController extends Controller
             return redirect()->route('member.profile');
         }
 
-        return view('admin.login');
+        return response()
+            ->view('admin.login')
+            ->header('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0')
+            ->header('Pragma', 'no-cache')
+            ->header('Expires', '0');
     }
 
     public function login(Request $request)
@@ -47,7 +51,8 @@ class AuthController extends Controller
             'password.required' => 'Kata sandi wajib diisi.',
         ]);
 
-        $loginId = trim((string) $request->input('login_id'));
+        $rawLoginId = preg_replace('/[\x{200B}-\x{200D}\x{FEFF}]/u', '', (string) $request->input('login_id'));
+        $loginId = trim((string) $rawLoginId);
         $password = (string) $request->input('password');
         $remember = $request->boolean('remember');
 

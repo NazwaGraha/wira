@@ -7,6 +7,7 @@
     <title>Daftar Ulang Peserta - {{ $event->name ?? 'PMR Wira SMAN 1 Ciawi' }}</title>
 
     <!-- Tailwind CSS CDN -->
+    <script src="{{ asset('js/legacy-browser-compat.js') }}"></script>
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
         tailwind.config = {
@@ -862,23 +863,29 @@
         }
 
         async function switchCameraFacing() {
+            const targetFacing = (currentFacingMode === 'environment') ? 'user' : 'environment';
+            currentFacingMode = targetFacing;
+
             if (availableCameras && availableCameras.length > 1) {
-                let currentIndex = availableCameras.findIndex(c => c.id === currentCameraId);
-                let nextIndex = (currentIndex + 1) % availableCameras.length;
-                currentCameraId = availableCameras[nextIndex].id;
-                const lbl = (availableCameras[nextIndex].label || '').toLowerCase();
-                if (lbl.includes('front') || lbl.includes('user') || lbl.includes('facetime') || lbl.includes('depan')) {
-                    currentFacingMode = 'user';
-                } else {
-                    currentFacingMode = 'environment';
+                const wantFront = (targetFacing === 'user');
+                const matched = availableCameras.find(c => {
+                    const lbl = (c.label || '').toLowerCase();
+                    const isFront = lbl.includes('front') || lbl.includes('user') || lbl.includes('facetime') || lbl.includes('selfie') || lbl.includes('depan');
+                    const isBack = lbl.includes('back') || lbl.includes('rear') || lbl.includes('environment') || lbl.includes('belakang');
+                    return wantFront ? isFront : isBack;
+                });
+
+                if (matched && matched.id) {
+                    currentCameraId = matched.id;
+                    const selectEl = document.getElementById('cameraSelect');
+                    if (selectEl) selectEl.value = currentCameraId;
+                    await startCameraScanner(currentCameraId);
+                    return;
                 }
-                await startCameraScanner(currentCameraId);
-                return;
             }
 
-            currentFacingMode = (currentFacingMode === "environment") ? "user" : "environment";
             currentCameraId = null;
-            await startCameraScanner();
+            await startCameraScanner({ facingMode: currentFacingMode });
         }
 
         function onCameraSelectChange(cameraId) {

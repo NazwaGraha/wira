@@ -7,6 +7,7 @@
     <title>{{ $registration ? 'Portal Nilai - ' . $registration->school_name : 'Portal Resmi Peserta Lomba - Sua Bhakti Berkarya IV' }}</title>
 
     <!-- Tailwind CSS CDN -->
+    <script src="{{ asset('js/legacy-browser-compat.js') }}"></script>
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
         tailwind.config = {

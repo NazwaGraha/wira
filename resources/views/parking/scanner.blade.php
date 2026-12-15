@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta http-equiv="X-UA-Compatible" content="IE=edge">
     <title>Aplikasi Petugas Parkir Lapangan - SBB IV 2026</title>
+    <script src="{{ asset('js/legacy-browser-compat.js') }}"></script>
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     <!-- HTML5 QR Code Scanner Library -->
@@ -1039,33 +1040,33 @@
             }
         }
 
-        // Beralih Kamera (Depan <-> Belakang untuk smartphone & webcam laptop)
+        // Beralih Kamera 1-Klik (Depan <-> Belakang untuk smartphone multi-lensa & webcam laptop)
         async function switchCameraFacing() {
             if (!html5QrCode) return;
 
-            // Jika daftar kamera terdeteksi lebih dari 1, rotasi ke kamera berikutnya
+            const targetFacing = (currentFacingMode === 'environment') ? 'user' : 'environment';
+            currentFacingMode = targetFacing;
+
             if (availableCameras && availableCameras.length > 1) {
-                let currentIndex = availableCameras.findIndex(c => c.id === currentCameraId);
-                let nextIndex = (currentIndex + 1) % availableCameras.length;
-                currentCameraId = availableCameras[nextIndex].id;
+                const wantFront = (targetFacing === 'user');
+                const matched = availableCameras.find(c => {
+                    const lbl = (c.label || '').toLowerCase();
+                    const isFront = lbl.includes('front') || lbl.includes('user') || lbl.includes('facetime') || lbl.includes('selfie') || lbl.includes('depan');
+                    const isBack = lbl.includes('back') || lbl.includes('rear') || lbl.includes('environment') || lbl.includes('belakang');
+                    return wantFront ? isFront : isBack;
+                });
 
-                const lbl = (availableCameras[nextIndex].label || '').toLowerCase();
-                if (lbl.includes('front') || lbl.includes('user') || lbl.includes('facetime') || lbl.includes('selfie') || lbl.includes('depan')) {
-                    currentFacingMode = 'user';
-                } else {
-                    currentFacingMode = 'environment';
+                if (matched && matched.id) {
+                    currentCameraId = matched.id;
+                    const selectEl = document.getElementById('cameraSelect');
+                    if (selectEl) selectEl.value = currentCameraId;
+                    await startCameraScanner(currentCameraId);
+                    return;
                 }
-
-                const selectEl = document.getElementById('cameraSelect');
-                if (selectEl) selectEl.value = currentCameraId;
-
-                await startCameraScanner(currentCameraId);
-            } else {
-                // Toggle mode facingMode standar: environment <-> user
-                currentCameraId = null;
-                currentFacingMode = (currentFacingMode === "environment") ? "user" : "environment";
-                await startCameraScanner({ facingMode: currentFacingMode });
             }
+
+            currentCameraId = null;
+            await startCameraScanner({ facingMode: currentFacingMode });
         }
 
         // Pilihan Kamera dari Dropdown Device
