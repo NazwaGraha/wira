@@ -122,6 +122,11 @@ class Advisor extends Authenticatable
         return (bool) $this->is_active;
     }
 
+    public function canManageCustomReceipts(): bool
+    {
+        return (bool) $this->is_active;
+    }
+
     public function hasPermission(string $permissionCode): bool
     {
         if ($this->hasCustomPermissions()) {

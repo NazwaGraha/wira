@@ -146,14 +146,14 @@ Route::prefix('admin')->name('admin.')->group(function () {
         ]);
 
         // Manajemen Kategori Artikel
-        Route::resource('kategori-artikel', CategoryController::class)->names([
-            'index' => 'categories.index',
-            'create' => 'categories.create',
-            'store' => 'categories.store',
-            'edit' => 'categories.edit',
-            'update' => 'categories.update',
-            'destroy' => 'categories.destroy',
-        ]);
+        Route::resource('kategori-artikel', CategoryController::class)
+            ->only(['index', 'store', 'update', 'destroy'])
+            ->names([
+                'index' => 'categories.index',
+                'store' => 'categories.store',
+                'update' => 'categories.update',
+                'destroy' => 'categories.destroy',
+            ]);
         Route::post('kategori-artikel/quick-store', [CategoryController::class, 'quickStore'])->name('categories.quick-store');
 
         // Pusat Kelola Gambar & Media Web Terpadu
@@ -270,15 +270,18 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::post('/user-permissions/{id}/reset', [UserPermissionController::class, 'reset'])->name('user-permissions.reset');
 
         // Donor Darah
-        Route::resource('blood-stocks', BloodStockController::class);
+        Route::resource('blood-stocks', BloodStockController::class)->only(['index', 'update']);
         Route::resource('blood-donation-events', BloodDonationEventController::class);
-        Route::resource('blood-donor-registrations', BloodDonorRegistrationController::class);
+        Route::resource('blood-donor-registrations', BloodDonorRegistrationController::class)->only(['index', 'show', 'update', 'destroy']);
 
         // Galeri & Kategori Galeri
         Route::post('gallery/categories/quick-store', [GalleryCategoryController::class, 'quickStore'])->name('gallery-categories.quick-store');
-        Route::resource('gallery/categories', GalleryCategoryController::class)->names('gallery-categories')->parameters([
-            'categories' => 'category',
-        ]);
+        Route::resource('gallery/categories', GalleryCategoryController::class)
+            ->only(['index', 'store', 'update', 'destroy'])
+            ->names('gallery-categories')
+            ->parameters([
+                'categories' => 'category',
+            ]);
         Route::resource('gallery', GalleryController::class);
 
         // Manajemen Lomba (SUA BHAKTI BERKARYA)
@@ -307,9 +310,11 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::delete('/competition-registrations/destroy-multiple', [CompetitionRegistrationController::class, 'destroyMultiple'])->name('competition-registrations.destroy-multiple');
         Route::post('/competition-registrations/verify-multiple', [CompetitionRegistrationController::class, 'verifyMultiple'])->name('competition-registrations.verify-multiple');
 
-        Route::resource('competition-registrations', CompetitionRegistrationController::class)->parameters([
-            'competition-registrations' => 'registration',
-        ]);
+        Route::resource('competition-registrations', CompetitionRegistrationController::class)
+            ->only(['index', 'show', 'update', 'destroy'])
+            ->parameters([
+                'competition-registrations' => 'registration',
+            ]);
         Route::get('/competition-registrations/{registration}/proof', [CompetitionRegistrationController::class, 'proof'])->name('competition-registrations.proof');
         Route::post('/competition-registrations/{registration}/verify', [CompetitionRegistrationController::class, 'verify'])->name('competition-registrations.verify');
         Route::post('/competition-registrations/{registration}/verify-followup', [CompetitionRegistrationController::class, 'verifyFollowup'])->name('competition-registrations.verify-followup');
@@ -394,6 +399,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
 
         // Manajemen Akun Juri & Pemetaan Lomba
         Route::resource('competition-juries', CompetitionJuryController::class)
+            ->only(['index', 'store', 'update', 'destroy'])
             ->parameters(['competition-juries' => 'jury'])
             ->names('competition-juries');
 
