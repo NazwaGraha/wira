@@ -195,7 +195,10 @@ class ParkingOfficerController extends Controller
             ], 404);
         }
 
-        $isMatchingLocation = empty($currentLocationId) || ($ticket->parking_location_id == $currentLocationId);
+        // Tiket yang belum di-plot ke kantong parkir spesifik (parking_location_id = null) bersifat bebas dan valid di kantong mana saja.
+        $isMatchingLocation = empty($currentLocationId)
+            || empty($ticket->parking_location_id)
+            || ((int) $ticket->parking_location_id === (int) $currentLocationId);
         $assignedLocationName = $ticket->location?->name ?? 'Belum Di-plot (Bebas)';
 
         return response()->json([

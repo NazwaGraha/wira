@@ -399,4 +399,61 @@ class ParkingOfficerTest extends TestCase
         $response->assertRedirect(route('parking.login'));
         $this->assertFalse(Auth::guard('parking_officer')->check());
     }
+
+    public function test_unplotted_ticket_is_treated_as_valid_matching_location_while_mismatched_plotted_ticket_warns(): void
+    {
+        $officer = ParkingOfficer::create([
+            'name' => 'Rudi Pos A',
+            'username' => 'rudi_pos_a',
+            'password' => Hash::make('pass123'),
+            'is_active' => true,
+        ]);
+        $officer->locations()->attach([$this->locationA->id]);
+
+        // 1. Tiket belum di-plot (parking_location_id = null) -> harus valid (is_matching_location = true)
+        $unplottedTicket = ParkingTicket::create([
+            'competition_registration_id' => $this->registration->id,
+            'parking_location_id' => null,
+            'vehicle_type' => 'r4_car',
+            'license_plate' => 'F 1111 AAA',
+            'status' => 'booked',
+            'is_public' => false,
+            'fee_amount' => 0,
+            'payment_status' => 'paid',
+        ]);
+
+        $this->actingAs($officer, 'parking_officer')
+            ->postJson(route('parking.verify'), [
+                'code' => $unplottedTicket->qr_code_token,
+                'location_id' => $this->locationA->id,
+            ])
+            ->assertOk()
+            ->assertJson([
+                'success' => true,
+                'is_matching_location' => true,
+            ]);
+
+        // 2. Tiket sudah di-plot ke Lokasi B tetapi discan di Lokasi A -> harus memberi peringatan (is_matching_location = false)
+        $plottedB = ParkingTicket::create([
+            'competition_registration_id' => $this->registration->id,
+            'parking_location_id' => $this->locationB->id,
+            'vehicle_type' => 'r4_car',
+            'license_plate' => 'F 2222 BBB',
+            'status' => 'booked',
+            'is_public' => false,
+            'fee_amount' => 0,
+            'payment_status' => 'paid',
+        ]);
+
+        $this->actingAs($officer, 'parking_officer')
+            ->postJson(route('parking.verify'), [
+                'code' => $plottedB->qr_code_token,
+                'location_id' => $this->locationA->id,
+            ])
+            ->assertOk()
+            ->assertJson([
+                'success' => true,
+                'is_matching_location' => false,
+            ]);
+    }
 }
