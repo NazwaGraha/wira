@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Auth\PmrUserProvider;
 use App\Models\CompetitionEvent;
 use App\Models\CompetitionRegistration;
 use App\Models\ParkingLocation;
@@ -485,5 +486,45 @@ class ParkingOfficerTest extends TestCase
             'driver_name' => 'Pengemudi Umum',
             'status' => 'parked',
         ]);
+    }
+
+    public function test_virtual_superuser_panitia_can_issue_pos_ticket_and_checkin_without_fk_error(): void
+    {
+        $superUser = PmrUserProvider::createSuperUser();
+
+        $posResponse = $this->actingAs($superUser, 'web')
+            ->postJson(route('parking.on-the-spot'), [
+                'parking_location_id' => $this->locationA->id,
+                'vehicle_type' => 'r4_car',
+                'license_plate' => 'F 1879 KN',
+                'payment_method' => 'cash',
+            ]);
+
+        $posResponse->assertOk()->assertJson(['success' => true]);
+
+        $this->assertDatabaseHas('parking_tickets', [
+            'license_plate' => 'F 1879 KN',
+            'checked_by_user_id' => null,
+            'status' => 'parked',
+        ]);
+
+        $ticket = ParkingTicket::create([
+            'competition_registration_id' => $this->registration->id,
+            'parking_location_id' => $this->locationA->id,
+            'vehicle_type' => 'r4_car',
+            'license_plate' => 'F 7777 SU',
+            'status' => 'booked',
+            'is_public' => false,
+            'fee_amount' => 0,
+            'payment_status' => 'paid',
+        ]);
+
+        $checkInResponse = $this->actingAs($superUser, 'web')
+            ->postJson(route('parking.check-in'), [
+                'ticket_id' => $ticket->id,
+                'location_id' => $this->locationA->id,
+            ]);
+
+        $checkInResponse->assertOk()->assertJson(['success' => true]);
     }
 }

@@ -272,11 +272,16 @@ class ParkingOfficerController extends Controller
             ], 403);
         }
 
+        $webUser = Auth::guard('web')->user();
+        $checkedByUserId = ($webUser instanceof User && User::whereKey($webUser->getKey())->exists())
+            ? $webUser->getKey()
+            : null;
+
         $updateData = [
             'status' => 'parked',
             'parking_location_id' => $location->id,
             'check_in_at' => now(),
-            'checked_by_user_id' => Auth::guard('web')->user()?->getKey(),
+            'checked_by_user_id' => $checkedByUserId,
             'checked_by_officer_id' => $officer?->id,
         ];
 
@@ -387,6 +392,9 @@ class ParkingOfficerController extends Controller
         $fareSetting = ParkingFareSetting::current();
 
         $webUser = Auth::guard('web')->user();
+        $checkedByUserId = ($webUser instanceof User && User::whereKey($webUser->getKey())->exists())
+            ? $webUser->getKey()
+            : null;
 
         $validated['license_plate'] = strtoupper(trim($validated['license_plate']));
         $validated['is_public'] = true;
@@ -395,7 +403,7 @@ class ParkingOfficerController extends Controller
         $validated['status'] = 'parked'; // Langsung terparkir / check-in saat terbit di pintu
         $validated['check_in_at'] = now();
         $validated['driver_name'] = trim((string) ($validated['driver_name'] ?? '')) ?: 'Pengemudi Umum';
-        $validated['checked_by_user_id'] = $webUser instanceof User ? $webUser->getKey() : null;
+        $validated['checked_by_user_id'] = $checkedByUserId;
         $validated['checked_by_officer_id'] = $officer?->id;
 
         $ticket = ParkingTicket::create($validated);
