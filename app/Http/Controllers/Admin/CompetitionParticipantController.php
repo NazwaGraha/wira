@@ -761,14 +761,21 @@ class CompetitionParticipantController extends Controller
         }
 
         $teamsByCategory = $query->with(['category', 'registration'])
-            ->orderBy('competition_registration_id')
-            ->orderBy('id')
             ->get()
+            ->sort(function (CompetitionParticipantTeam $a, CompetitionParticipantTeam $b): int {
+                $timeA = $a->registration?->created_at?->timestamp ?? $a->created_at?->timestamp ?? 0;
+                $timeB = $b->registration?->created_at?->timestamp ?? $b->created_at?->timestamp ?? 0;
+                if ($timeA !== $timeB) {
+                    return $timeA <=> $timeB;
+                }
+
+                return (int) $a->id <=> (int) $b->id;
+            })
             ->groupBy('competition_category_id');
 
         $totalAssigned = 0;
         foreach ($teamsByCategory as $catId => $teamsList) {
-            // Kelompokkan regu berdasarkan pendaftaran sekolah
+            // Kelompokkan regu berdasarkan pendaftaran sekolah (urutan waktu daftar tetap terjaga)
             $teamsByRegistration = $teamsList->groupBy(function ($t) {
                 return $t->competition_registration_id ? 'reg_'.$t->competition_registration_id : 'ots_'.$t->id;
             });
@@ -805,9 +812,58 @@ class CompetitionParticipantController extends Controller
             }
         }
 
-        $modeText = $shuffle ? 'Undian TM (Acak)' : 'Berurutan';
+        $modeText = $shuffle ? 'Undian TM (Acak)' : 'Sesuai Tanggal & Waktu Pendaftaran';
 
         return redirect()->back()->with('success', "No. Urut Peserta skema {$modeText} (Regu A: A-001.. Regu B: B-001..) berhasil di-generate secara otomatis untuk {$totalAssigned} regu peserta!");
+    }
+
+    /**
+     * Berikan nomor urut otomatis (berdasarkan urutan pendaftaran) pada regu yang belum memiliki order_number saat pendaftaran diverifikasi.
+     */
+    public static function assignOrderNumbersForRegistration(CompetitionRegistration $registration): void
+    {
+        $teams = $registration->teams()
+            ->where('is_active', true)
+            ->orderBy('competition_category_id')
+            ->orderBy('id')
+            ->get()
+            ->groupBy('competition_category_id');
+
+        foreach ($teams as $categoryId => $regCategoryTeams) {
+            foreach ($regCategoryTeams->values() as $idx => $team) {
+                if (! empty($team->order_number)) {
+                    continue;
+                }
+
+                $slotIdx = $idx;
+                if ($team->team_label && preg_match('/\b(?:regu\s+)?([B-Z])\b/i', $team->team_label, $m)) {
+                    $slotIdx = ord(strtoupper($m[1])) - 65;
+                }
+                $prefix = chr(65 + $slotIdx);
+
+                // Cari nomor terbesar yang sudah dipakai pada prefix & cabang lomba ini
+                $existingOrders = CompetitionParticipantTeam::where('competition_category_id', $categoryId)
+                    ->where('is_active', true)
+                    ->where('order_number', 'like', $prefix.'-%')
+                    ->pluck('order_number');
+
+                $maxNum = 0;
+                foreach ($existingOrders as $ord) {
+                    if (preg_match('/^'.preg_quote($prefix, '/').'-(\d+)$/i', trim((string) $ord), $mNum)) {
+                        $maxNum = max($maxNum, (int) $mNum[1]);
+                    }
+                }
+
+                $nextNum = $maxNum + 1;
+                $formattedNum = sprintf('%s-%03d', $prefix, $nextNum);
+                while (CompetitionParticipantTeam::where('competition_category_id', $categoryId)->where('order_number', $formattedNum)->exists()) {
+                    $nextNum++;
+                    $formattedNum = sprintf('%s-%03d', $prefix, $nextNum);
+                }
+
+                $team->update(['order_number' => $formattedNum]);
+            }
+        }
     }
 
     public function printSheet(Request $request)

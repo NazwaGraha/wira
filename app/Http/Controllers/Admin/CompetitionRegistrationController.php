@@ -209,6 +209,10 @@ class CompetitionRegistrationController extends Controller
             'verified_by' => auth()->user()->name ?? 'Admin',
         ]);
 
+        // Otomatis berikan No. Urut tampil sesuai urutan pendaftaran bagi regu yang belum memiliki nomor urut
+        CompetitionParticipantController::assignOrderNumbersForRegistration($registration);
+        $registration->load(['event', 'teams.category']);
+
         // Kirim otomatis email e-Kwitansi & Kartu Peserta ke email pendaftar
         $emailSent = false;
         if (! empty($registration->advisor_email) && filter_var($registration->advisor_email, FILTER_VALIDATE_EMAIL)) {
