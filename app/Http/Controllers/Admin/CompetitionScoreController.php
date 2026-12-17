@@ -1665,8 +1665,25 @@ class CompetitionScoreController extends Controller
         }
 
         $teams = $teamsQuery->orderBy('competition_category_id')
-            ->orderByRaw('CAST(order_number AS UNSIGNED) ASC, order_number ASC')
-            ->get();
+            ->get()
+            ->sort(function (CompetitionParticipantTeam $a, CompetitionParticipantTeam $b): int {
+                if ((int) $a->competition_category_id !== (int) $b->competition_category_id) {
+                    return (int) $a->competition_category_id <=> (int) $b->competition_category_id;
+                }
+                $ordA = trim((string) ($a->order_number ?? ''));
+                $ordB = trim((string) ($b->order_number ?? ''));
+                $emptyA = $ordA === '';
+                $emptyB = $ordB === '';
+                if ($emptyA !== $emptyB) {
+                    return $emptyA ? 1 : -1;
+                }
+                if ($ordA !== $ordB) {
+                    return strnatcasecmp($ordA, $ordB);
+                }
+
+                return (int) $a->id <=> (int) $b->id;
+            })
+            ->values();
 
         // Hitung statistik ringkasan
         $totalTeams = $teams->count();
@@ -1763,8 +1780,25 @@ class CompetitionScoreController extends Controller
         }
 
         $teams = $teamsQuery->orderBy('competition_category_id')
-            ->orderByRaw('CAST(order_number AS UNSIGNED) ASC, order_number ASC')
-            ->get();
+            ->get()
+            ->sort(function (CompetitionParticipantTeam $a, CompetitionParticipantTeam $b): int {
+                if ((int) $a->competition_category_id !== (int) $b->competition_category_id) {
+                    return (int) $a->competition_category_id <=> (int) $b->competition_category_id;
+                }
+                $ordA = trim((string) ($a->order_number ?? ''));
+                $ordB = trim((string) ($b->order_number ?? ''));
+                $emptyA = $ordA === '';
+                $emptyB = $ordB === '';
+                if ($emptyA !== $emptyB) {
+                    return $emptyA ? 1 : -1;
+                }
+                if ($ordA !== $ordB) {
+                    return strnatcasecmp($ordA, $ordB);
+                }
+
+                return (int) $a->id <=> (int) $b->id;
+            })
+            ->values();
 
         $filePath = $spreadsheetService->exportMasterScoreSheetXlsx($teams, $event);
 

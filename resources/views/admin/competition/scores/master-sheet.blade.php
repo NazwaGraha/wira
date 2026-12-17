@@ -234,9 +234,15 @@
                         <tr class="hover:bg-slate-50/90 transition {{ $score?->rank == 1 ? 'bg-yellow-50/70 font-bold' : ($score?->rank == 2 ? 'bg-blue-50/60 font-bold' : ($score?->rank == 3 ? 'bg-emerald-50/50 font-bold' : '')) }}">
                             <!-- No. Urut -->
                             <td class="py-3.5 px-4 font-mono text-center font-black text-slate-800 border-r border-slate-100">
-                                <span class="inline-flex items-center justify-center px-2 py-0.5 rounded-lg bg-slate-100 border border-slate-200 text-xs">
-                                    {{ $team->order_number ?: ($index + 1) }}
-                                </span>
+                                @if(!empty($team->order_number))
+                                    <span class="inline-flex items-center justify-center px-2 py-0.5 rounded-lg bg-slate-100 border border-slate-200 text-xs">
+                                        {{ $team->order_number }}
+                                    </span>
+                                @else
+                                    <span class="inline-flex items-center justify-center px-2 py-0.5 rounded-lg bg-amber-50 border border-amber-200 text-[10px] font-bold text-amber-700" title="Nomor urut tampil belum diatur pada Daftar Peserta">
+                                        Belum Diundi
+                                    </span>
+                                @endif
                             </td>
 
                             <!-- Tingkat -->
