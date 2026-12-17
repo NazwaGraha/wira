@@ -456,4 +456,34 @@ class ParkingOfficerTest extends TestCase
                 'is_matching_location' => false,
             ]);
     }
+
+    public function test_officer_can_issue_on_the_spot_ticket_without_driver_name(): void
+    {
+        $officer = ParkingOfficer::create([
+            'name' => 'Petugas Masjid',
+            'username' => 'petugas_masjid',
+            'password' => Hash::make('pass123'),
+            'is_active' => true,
+        ]);
+        $officer->locations()->attach([$this->locationA->id]);
+
+        $response = $this->actingAs($officer, 'parking_officer')
+            ->postJson(route('parking.on-the-spot'), [
+                'parking_location_id' => $this->locationA->id,
+                'vehicle_type' => 'r4_car',
+                'license_plate' => 'F 1876 KN',
+                'payment_method' => 'cash',
+            ]);
+
+        $response->assertOk()
+            ->assertJson([
+                'success' => true,
+            ]);
+
+        $this->assertDatabaseHas('parking_tickets', [
+            'license_plate' => 'F 1876 KN',
+            'driver_name' => 'Pengemudi Umum',
+            'status' => 'parked',
+        ]);
+    }
 }

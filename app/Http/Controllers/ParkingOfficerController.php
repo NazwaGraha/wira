@@ -7,6 +7,7 @@ use App\Models\ParkingFareSetting;
 use App\Models\ParkingLocation;
 use App\Models\ParkingOfficer;
 use App\Models\ParkingTicket;
+use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -367,14 +368,16 @@ class ParkingOfficerController extends Controller
 
         $fareSetting = ParkingFareSetting::current();
 
+        $webUser = Auth::guard('web')->user();
+
         $validated['license_plate'] = strtoupper(trim($validated['license_plate']));
         $validated['is_public'] = true;
         $validated['fee_amount'] = $fareSetting->getFareForVehicleType($validated['vehicle_type']);
         $validated['payment_status'] = 'paid';
         $validated['status'] = 'parked'; // Langsung terparkir / check-in saat terbit di pintu
         $validated['check_in_at'] = now();
-        $validated['driver_name'] = $validated['driver_name'] ?: 'Pengemudi Umum';
-        $validated['checked_by_user_id'] = Auth::guard('web')->user()?->getKey();
+        $validated['driver_name'] = trim((string) ($validated['driver_name'] ?? '')) ?: 'Pengemudi Umum';
+        $validated['checked_by_user_id'] = $webUser instanceof User ? $webUser->getKey() : null;
         $validated['checked_by_officer_id'] = $officer?->id;
 
         $ticket = ParkingTicket::create($validated);
