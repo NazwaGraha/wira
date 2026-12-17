@@ -347,6 +347,18 @@ class ParkingOfficerController extends Controller
             ], 401);
         }
 
+        // Jika parking_location_id belum terpilih di UI, coba gunakan kantong parkir aktif pertama sebagai fallback
+        if (! $request->filled('parking_location_id')) {
+            $fallbackLocationId = $officer
+                ? ($officer->locations()->where('status', '!=', 'closed')->orderBy('name')->value('parking_locations.id')
+                    ?? ParkingLocation::where('status', '!=', 'closed')->orderBy('name')->value('id'))
+                : ParkingLocation::where('status', '!=', 'closed')->orderBy('name')->value('id');
+
+            if ($fallbackLocationId) {
+                $request->merge(['parking_location_id' => $fallbackLocationId]);
+            }
+        }
+
         $validated = $request->validate([
             'parking_location_id' => 'required|exists:parking_locations,id',
             'vehicle_type' => 'required|in:r2_motor,r4_car,r4_elf,r4_bus',
@@ -355,6 +367,12 @@ class ParkingOfficerController extends Controller
             'driver_name' => 'nullable|string|max:100',
             'driver_phone' => 'nullable|string|max:30',
             'payment_method' => 'required|in:cash,qris',
+        ], [
+            'parking_location_id.required' => 'Belum ada Kantong Parkir aktif yang tersedia. Silakan tambahkan atau aktifkan Kantong Parkir terlebih dahulu di menu Admin → Pengelolaan Parkir.',
+            'parking_location_id.exists' => 'Kantong Parkir yang dipilih tidak ditemukan.',
+            'vehicle_type.required' => 'Kategori kendaraan wajib dipilih.',
+            'license_plate.required' => 'Nomor polisi (plat nomor) wajib diisi.',
+            'payment_method.required' => 'Metode pembayaran wajib dipilih.',
         ]);
 
         $location = ParkingLocation::findOrFail($validated['parking_location_id']);

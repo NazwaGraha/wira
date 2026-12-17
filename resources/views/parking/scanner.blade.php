@@ -1428,6 +1428,10 @@
 
         async function handleOnTheSpotSubmit(e) {
             e.preventDefault();
+            if (!activeLocationId) {
+                alert('Belum ada Kantong Parkir aktif yang tersedia. Silakan tambahkan atau aktifkan minimal 1 Kantong Parkir terlebih dahulu di menu Admin → Pengelolaan Parkir.');
+                return;
+            }
             const plate = document.getElementById('pos_license_plate').value.trim();
             if (!plate) {
                 alert('Silakan masukkan nomor polisi (plat nomor).');
@@ -1467,7 +1471,8 @@
                     document.getElementById('pos_license_plate').value = '';
                 } else {
                     playBeep('error');
-                    alert(data.message || 'Gagal menerbitkan karcis.');
+                    const firstErr = data.errors ? Object.values(data.errors).flat()[0] : null;
+                    alert(firstErr || data.message || 'Gagal menerbitkan karcis.');
                 }
             } catch (err) {
                 playBeep('error');
