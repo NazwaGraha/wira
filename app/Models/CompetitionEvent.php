@@ -50,6 +50,7 @@ class CompetitionEvent extends Model
         'is_btn_status_visible',
         'is_btn_scoreboard_visible',
         'is_btn_handbook_visible',
+        'is_jury_score_photo_visible',
         'is_countdown_mascot_visible',
         'countdown_mascot_left',
         'countdown_mascot_right',
@@ -200,6 +201,16 @@ class CompetitionEvent extends Model
         }
 
         return isset($this->attributes['is_btn_handbook_visible']) ? (bool) $this->is_btn_handbook_visible : true;
+    }
+
+    /**
+     * Cek apakah fasilitas 'Foto Lembar Nilai Juri' di Portal Peserta (/peserta) diaktifkan.
+     */
+    public function isJuryScorePhotoVisible(): bool
+    {
+        return isset($this->attributes['is_jury_score_photo_visible'])
+            ? (bool) $this->is_jury_score_photo_visible
+            : true;
     }
 
     /**

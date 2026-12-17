@@ -55,6 +55,45 @@
     @endif
 @endauth
 
+@if(isset($activeCompetitionEvent) && $activeCompetitionEvent)
+    @php
+        $juryPhotoVisible = $activeCompetitionEvent->isJuryScorePhotoVisible();
+    @endphp
+    <!-- MODUL PENGATURAN CEPAT: FOTO LEMBAR NILAI JURI DI PORTAL PESERTA (/peserta) -->
+    <div class="bg-white rounded-3xl p-4 sm:p-5 mb-6 border {{ $juryPhotoVisible ? 'border-emerald-200 bg-gradient-to-r from-white to-emerald-50/40' : 'border-slate-200 bg-gradient-to-r from-white to-slate-50/70' }} shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div class="flex items-start sm:items-center gap-3.5">
+            <div class="w-11 h-11 rounded-2xl {{ $juryPhotoVisible ? 'bg-emerald-100 text-emerald-700 border border-emerald-200' : 'bg-slate-100 text-slate-500 border border-slate-200' }} flex items-center justify-center text-lg shrink-0">
+                <i class="fa-solid {{ $juryPhotoVisible ? 'fa-camera' : 'fa-eye-slash' }}"></i>
+            </div>
+            <div>
+                <div class="flex flex-wrap items-center gap-2">
+                    <h3 class="text-sm font-black text-slate-900">Pengaturan Portal Peserta (/peserta): Foto Lembar Nilai Juri</h3>
+                    <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider {{ $juryPhotoVisible ? 'bg-emerald-100 text-emerald-800 border border-emerald-200' : 'bg-rose-100 text-rose-700 border border-rose-200' }}">
+                        {{ $juryPhotoVisible ? '● AKTIF (DITAMPILKAN)' : '● NONAKTIF (DISEMBUNYIKAN)' }}
+                    </span>
+                </div>
+                <p class="text-xs text-slate-500 mt-0.5">
+                    @if($juryPhotoVisible)
+                        Bagian <strong>Foto Lembar Nilai Juri</strong> beserta foto yang diunggah juri saat ini <strong>ditampilkan</strong> pada setiap kartu lomba di halaman <code class="font-mono text-[11px] text-slate-700">/peserta</code>.
+                    @else
+                        Tulisan <strong>Foto Lembar Nilai Juri</strong> beserta seluruh foto yang diunggah juri saat ini <strong>disembunyikan</strong> dari halaman <code class="font-mono text-[11px] text-slate-700">/peserta</code>.
+                    @endif
+                </p>
+            </div>
+        </div>
+
+        <form action="{{ route('admin.competition-event.toggle-button', $activeCompetitionEvent->id) }}" method="POST" class="shrink-0">
+            @csrf
+            <input type="hidden" name="button" value="jury_score_photo">
+            <input type="hidden" name="status" value="{{ $juryPhotoVisible ? '0' : '1' }}">
+            <button type="submit" class="w-full sm:w-auto px-4 py-2.5 rounded-xl font-black text-xs transition shadow-sm flex items-center justify-center gap-2 cursor-pointer active:scale-95 {{ $juryPhotoVisible ? 'bg-rose-600 hover:bg-rose-700 text-white' : 'bg-emerald-600 hover:bg-emerald-700 text-white' }}">
+                <i class="fa-solid {{ $juryPhotoVisible ? 'fa-eye-slash' : 'fa-eye' }}"></i>
+                <span>{{ $juryPhotoVisible ? 'Nonaktifkan / Sembunyikan Foto' : 'Aktifkan / Tampilkan Foto' }}</span>
+            </button>
+        </form>
+    </div>
+@endif
+
 <!-- 2. KARTU INFORMASI RESUME & METRIK UTAMA (4 KPI UTAMA) -->
 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5 mb-6 sm:mb-8">
     <!-- Card 1: Kas & Bank Tersedia -->

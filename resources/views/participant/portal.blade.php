@@ -359,6 +359,7 @@
                                 </div>
                             </div>
 
+                            @if($showJuryPhotos ?? true)
                             <!-- Grid Foto Nilai Juri / Bukti Fisik Lembar Penilaian -->
                             <div class="photo-section space-y-1.5 pt-2 border-t border-slate-800/80">
                                 <div class="flex items-center justify-between text-[10px] font-bold text-slate-400 uppercase">
@@ -394,6 +395,7 @@
                                     @endif
                                 </div>
                             </div>
+                            @endif
                         </div>
 
                         <!-- Card Bottom Action: Export Per Mata Lomba -->
@@ -592,7 +594,15 @@
                                     }
                                 }
 
-                                // Photo grid dynamic update
+                                // Photo grid dynamic update (hormati pengaturan tampil/sembunyi admin secara real-time)
+                                const photoSection = card.querySelector('.photo-section');
+                                if (result.show_jury_photos === false) {
+                                    if (photoSection) photoSection.remove();
+                                } else if (result.show_jury_photos === true && !photoSection) {
+                                    window.location.reload();
+                                    return;
+                                }
+
                                 const photoBadge = card.querySelector('.photo-count-badge');
                                 const photoWrapper = card.querySelector('.photo-grid-wrapper');
                                 if (photoBadge && team.photos) {

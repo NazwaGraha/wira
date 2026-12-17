@@ -80,6 +80,9 @@ class CompetitionEventController extends Controller
         $validated['is_btn_status_visible'] = $request->boolean('is_btn_status_visible');
         $validated['is_btn_scoreboard_visible'] = $request->boolean('is_btn_scoreboard_visible');
         $validated['is_btn_handbook_visible'] = $request->boolean('is_btn_handbook_visible');
+        $validated['is_jury_score_photo_visible'] = $request->has('is_jury_score_photo_visible')
+            ? $request->boolean('is_jury_score_photo_visible')
+            : true;
         $validated['is_waves_enabled'] = $request->boolean('is_waves_enabled');
         $validated['display_mode'] = $request->input('display_mode', 'auto');
 
@@ -193,6 +196,7 @@ class CompetitionEventController extends Controller
         $validated['is_btn_status_visible'] = $request->boolean('is_btn_status_visible');
         $validated['is_btn_scoreboard_visible'] = $request->boolean('is_btn_scoreboard_visible');
         $validated['is_btn_handbook_visible'] = $request->boolean('is_btn_handbook_visible');
+        $validated['is_jury_score_photo_visible'] = $request->boolean('is_jury_score_photo_visible');
         $validated['is_countdown_mascot_visible'] = $request->boolean('is_countdown_mascot_visible');
         $validated['is_waves_enabled'] = $request->boolean('is_waves_enabled');
         $validated['display_mode'] = $request->input('display_mode', 'auto');
@@ -268,6 +272,7 @@ class CompetitionEventController extends Controller
             'status' => 'is_btn_status_visible',
             'scoreboard' => 'is_btn_scoreboard_visible',
             'handbook' => 'is_btn_handbook_visible',
+            'jury_score_photo' => 'is_jury_score_photo_visible',
             'countdown_mascot' => 'is_countdown_mascot_visible',
         ];
 
@@ -290,6 +295,7 @@ class CompetitionEventController extends Controller
             'status' => 'Cek Status Pendaftaran',
             'scoreboard' => 'Live Klasemen Juara',
             'handbook' => 'Unduh Juklak Juknis',
+            'jury_score_photo' => 'Foto Lembar Nilai Juri (Portal Peserta)',
             'countdown_mascot' => 'Maskot Hitung Mundur',
         ];
         $btnLabel = $labels[$button] ?? 'Tombol';

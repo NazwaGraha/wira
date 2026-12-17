@@ -50,11 +50,13 @@ class ParticipantPortalController extends Controller
             ]);
         }
 
-        $teamsData = $this->formatTeamsData($registration);
+        $showJuryPhotos = (bool) ($registration->event?->isJuryScorePhotoVisible() ?? true);
+        $teamsData = $this->formatTeamsData($registration, null, $showJuryPhotos);
 
         return view('participant.portal', [
             'registration' => $registration,
             'teamsData' => $teamsData,
+            'showJuryPhotos' => $showJuryPhotos,
         ]);
     }
 
@@ -140,6 +142,7 @@ class ParticipantPortalController extends Controller
         }
 
         $registration = CompetitionRegistration::with([
+            'event',
             'teams' => function ($q) {
                 $q->where('is_active', true)->orderBy('order_number')->orderBy('id');
             },
@@ -158,13 +161,15 @@ class ParticipantPortalController extends Controller
             ], 403);
         }
 
-        $teamsData = $this->formatTeamsData($registration);
+        $showJuryPhotos = (bool) ($registration->event?->isJuryScorePhotoVisible() ?? true);
+        $teamsData = $this->formatTeamsData($registration, null, $showJuryPhotos);
 
         return response()->json([
             'success' => true,
             'school_name' => $registration->school_name,
             'registration_code' => $registration->registration_code,
             'server_time' => now()->format('H:i:s'),
+            'show_jury_photos' => $showJuryPhotos,
             'teams' => $teamsData,
         ]);
     }
@@ -199,7 +204,8 @@ class ParticipantPortalController extends Controller
             $filteredCategory = CompetitionCategory::find($categoryId);
         }
 
-        $teamsData = $this->formatTeamsData($registration, $categoryId);
+        $showJuryPhotos = (bool) ($registration->event?->isJuryScorePhotoVisible() ?? true);
+        $teamsData = $this->formatTeamsData($registration, $categoryId, $showJuryPhotos);
 
         $fileName = 'Rekap_Nilai_'.$registration->registration_code.'_'.($filteredCategory ? str_replace(' ', '_', $filteredCategory->name) : 'Semua_Lomba').'_'.date('Ymd_His').'.pdf';
 
@@ -238,7 +244,8 @@ class ParticipantPortalController extends Controller
 
         $categoryId = $request->query('category_id');
         $filteredCategory = $categoryId ? CompetitionCategory::find($categoryId) : null;
-        $teamsData = $this->formatTeamsData($registration, $categoryId);
+        $showJuryPhotos = (bool) ($registration->event?->isJuryScorePhotoVisible() ?? true);
+        $teamsData = $this->formatTeamsData($registration, $categoryId, $showJuryPhotos);
 
         $fileName = 'Rekap_Nilai_'.$registration->registration_code.'_'.($filteredCategory ? str_replace(' ', '_', $filteredCategory->name) : 'Semua_Lomba').'_'.date('Ymd_His').'.csv';
 
@@ -303,13 +310,13 @@ class ParticipantPortalController extends Controller
     /**
      * Format Data Regu & Nilai (Aman & Tidak Membocorkan Data Sekolah Lain)
      */
-    protected function formatTeamsData(CompetitionRegistration $registration, ?int $categoryId = null)
+    protected function formatTeamsData(CompetitionRegistration $registration, ?int $categoryId = null, bool $includePhotos = true)
     {
         return $registration->teams
             ->when($categoryId, function ($collection) use ($categoryId) {
                 return $collection->where('competition_category_id', $categoryId);
             })
-            ->map(function ($team) {
+            ->map(function ($team) use ($includePhotos) {
                 $latestScore = $team->scores->first();
 
                 // Format daftar anggota regu
@@ -356,17 +363,20 @@ class ParticipantPortalController extends Controller
                     $statusLabel = 'Selesai Dinilai';
                 }
 
-                // Format foto bukti lembar nilai yang difoto juri/panitia
-                $teamPhotos = $team->photos ?? collect();
-                $scorePhotos = $team->scores->flatMap->photos ?? collect();
-                $allPhotos = $teamPhotos->merge($scorePhotos)->unique('id')->values()->map(function ($p) {
-                    return [
-                        'id' => $p->id,
-                        'url' => $p->photo_url,
-                        'caption' => $p->caption ?: 'Lembar Nilai Juri',
-                        'created_at' => $p->created_at ? $p->created_at->format('d/m/Y H:i') : null,
-                    ];
-                })->toArray();
+                // Format foto bukti lembar nilai yang difoto juri/panitia (hanya jika fitur diaktifkan admin)
+                $allPhotos = [];
+                if ($includePhotos) {
+                    $teamPhotos = $team->photos ?? collect();
+                    $scorePhotos = $team->scores->flatMap->photos ?? collect();
+                    $allPhotos = $teamPhotos->merge($scorePhotos)->unique('id')->values()->map(function ($p) {
+                        return [
+                            'id' => $p->id,
+                            'url' => $p->photo_url,
+                            'caption' => $p->caption ?: 'Lembar Nilai Juri',
+                            'created_at' => $p->created_at ? $p->created_at->format('d/m/Y H:i') : null,
+                        ];
+                    })->toArray();
+                }
 
                 return [
                     'team_id' => $team->id,

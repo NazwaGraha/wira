@@ -534,6 +534,25 @@
                             </label>
                         </div>
                     </div>
+
+                    <!-- 5. Fasilitas Foto Lembar Nilai Juri di Portal Peserta (/peserta) -->
+                    <div class="p-3.5 rounded-xl border {{ $event->isJuryScorePhotoVisible() ? 'bg-rose-50/70 border-rose-200' : 'bg-slate-50 border-slate-200' }}">
+                        <div class="flex items-center justify-between">
+                            <div class="flex items-center gap-2.5">
+                                <span class="w-7 h-7 rounded-lg bg-rose-600 text-white flex items-center justify-center text-xs shadow-xs">
+                                    <i class="fa-solid fa-camera"></i>
+                                </span>
+                                <div>
+                                    <div class="text-xs font-bold text-slate-900">Foto Lembar Nilai Juri (/peserta)</div>
+                                    <div class="text-[10px] text-slate-500">Tampilkan atau sembunyikan foto lembar nilai juri di portal peserta</div>
+                                </div>
+                            </div>
+                            <label class="relative inline-flex items-center cursor-pointer">
+                                <input type="checkbox" name="is_jury_score_photo_visible" value="1" class="sr-only peer" {{ old('is_jury_score_photo_visible', $event->isJuryScorePhotoVisible()) ? 'checked' : '' }}>
+                                <div class="w-11 h-6 bg-slate-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-rose-600"></div>
+                            </label>
+                        </div>
+                    </div>
                 </div>
                 </div>
 
