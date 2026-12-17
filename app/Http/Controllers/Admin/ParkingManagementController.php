@@ -19,7 +19,14 @@ class ParkingManagementController extends Controller
 {
     public function index(Request $request): View
     {
-        $locations = ParkingLocation::withCount([
+        $locations = ParkingLocation::with([
+            'officers' => function ($q) {
+                $q->orderByDesc('is_active')->orderBy('name');
+            },
+            'tickets' => function ($q) {
+                $q->where('is_public', true)->latest('id');
+            },
+        ])->withCount([
             'tickets as booked_r4_count' => function ($q) {
                 $q->whereIn('vehicle_type', ['r4_car', 'r4_elf', 'r4_bus'])
                     ->whereIn('status', ['booked', 'parked']);
@@ -31,7 +38,14 @@ class ParkingManagementController extends Controller
             'tickets as parked_count' => function ($q) {
                 $q->where('status', 'parked');
             },
-        ])->get();
+            'tickets as public_tickets_count' => function ($q) {
+                $q->where('is_public', true);
+            },
+        ])->withSum([
+            'tickets as public_revenue_sum' => function ($q) {
+                $q->where('is_public', true)->where('payment_status', 'paid');
+            },
+        ], 'fee_amount')->get();
 
         // Calculate overall stats
         $totalCapacityR4 = $locations->sum('capacity_r4');

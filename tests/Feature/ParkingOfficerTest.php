@@ -527,4 +527,46 @@ class ParkingOfficerTest extends TestCase
 
         $checkInResponse->assertOk()->assertJson(['success' => true]);
     }
+
+    public function test_admin_parking_card_displays_assigned_officer_and_on_the_spot_tickets(): void
+    {
+        $masjid = ParkingLocation::create([
+            'name' => 'Masjid',
+            'code' => 'MAS',
+            'address' => 'Area Masjid SMAN 1 Ciawi',
+            'capacity_r4' => 30,
+            'capacity_r2' => 50,
+            'status' => 'available',
+        ]);
+
+        $duke = ParkingOfficer::create([
+            'name' => 'Duke',
+            'username' => 'duke_masjid',
+            'phone' => '081234567890',
+            'password' => Hash::make('pass123'),
+            'is_active' => true,
+        ]);
+        $duke->locations()->attach([$masjid->id]);
+
+        // Duke menerbitkan karcis dadakan di Masjid
+        $this->actingAs($duke, 'parking_officer')
+            ->postJson(route('parking.on-the-spot'), [
+                'parking_location_id' => $masjid->id,
+                'vehicle_type' => 'r4_car',
+                'license_plate' => 'F 1879 KN',
+                'payment_method' => 'cash',
+            ])
+            ->assertOk();
+
+        // Admin membuka /admin/parking -> nama Duke & rincian karcis dadakan muncul di kartu Masjid
+        $this->actingAs($this->admin)
+            ->get(route('admin.parking.index'))
+            ->assertOk()
+            ->assertSee('Petugas Jaga Terdaftar:')
+            ->assertSee('Duke')
+            ->assertSee('Karcis Dadakan (1)')
+            ->assertSee('F 1879 KN')
+            ->assertSee('Mobil (R4)')
+            ->assertSee('Rp 10.000');
+    }
 }

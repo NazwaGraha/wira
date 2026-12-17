@@ -320,16 +320,96 @@
                             </div>
                         </div>
 
-                        <!-- Petugas Jaga -->
-                        <div class="text-xs text-slate-600 bg-slate-100/60 p-2.5 rounded-xl border border-slate-200/60 flex items-center justify-between">
-                            <div class="truncate mr-2">
-                                <span class="text-[10px] text-slate-400 uppercase font-bold block">Petugas Jaga:</span>
-                                <span class="font-bold text-slate-800">{{ $loc->officer_name ?: 'Belum ditentukan' }}</span>
+                        <!-- Petugas Jaga Terdaftar (Otomatis dari Penugasan Akun Petugas Parkir) -->
+                        <div class="text-xs text-slate-600 bg-emerald-50/50 p-3 rounded-xl border border-emerald-200/70 mb-3">
+                            <div class="flex items-center justify-between mb-1.5">
+                                <span class="text-[10px] text-emerald-700 uppercase font-black tracking-wider flex items-center gap-1.5">
+                                    <i class="fa-solid fa-user-shield"></i> Petugas Jaga Terdaftar:
+                                </span>
+                                @if($loc->officers->isNotEmpty())
+                                    <span class="text-[10px] font-bold text-emerald-700 bg-white px-2 py-0.5 rounded-full border border-emerald-200">
+                                        {{ $loc->officers->count() }} Petugas
+                                    </span>
+                                @endif
                             </div>
-                            @if($loc->officer_phone)
-                                <a href="https://wa.me/{{ preg_replace('/[^0-9]/', '', $loc->officer_phone) }}" target="_blank" class="w-7 h-7 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white flex items-center justify-center text-xs shrink-0 shadow-xs" title="Hubungi Petugas via WhatsApp">
-                                    <i class="fa-brands fa-whatsapp"></i>
-                                </a>
+
+                            @if($loc->officers->isNotEmpty())
+                                <div class="flex flex-wrap gap-1.5">
+                                    @foreach($loc->officers as $assignedOfficer)
+                                        <div class="inline-flex items-center gap-1.5 bg-white px-2.5 py-1 rounded-lg border {{ $assignedOfficer->is_active ? 'border-emerald-200 text-slate-800' : 'border-slate-200 text-slate-400' }} shadow-2xs">
+                                            <span class="w-1.5 h-1.5 rounded-full {{ $assignedOfficer->is_active ? 'bg-emerald-500' : 'bg-slate-400' }}"></span>
+                                            <span class="font-bold text-[11px]">{{ $assignedOfficer->name }}</span>
+                                            @if($assignedOfficer->phone)
+                                                <a href="https://wa.me/{{ preg_replace('/[^0-9]/', '', $assignedOfficer->phone) }}" target="_blank" class="w-5 h-5 rounded-md bg-emerald-500 hover:bg-emerald-600 text-white flex items-center justify-center text-[10px] transition" title="Hubungi {{ $assignedOfficer->name }} via WhatsApp">
+                                                    <i class="fa-brands fa-whatsapp"></i>
+                                                </a>
+                                            @endif
+                                        </div>
+                                    @endforeach
+                                </div>
+                            @elseif($loc->officer_name)
+                                <div class="flex items-center justify-between gap-2">
+                                    <span class="font-bold text-slate-800">{{ $loc->officer_name }}</span>
+                                    @if($loc->officer_phone)
+                                        <a href="https://wa.me/{{ preg_replace('/[^0-9]/', '', $loc->officer_phone) }}" target="_blank" class="w-6 h-6 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white flex items-center justify-center text-xs shrink-0 shadow-xs" title="Hubungi Petugas via WhatsApp">
+                                            <i class="fa-brands fa-whatsapp"></i>
+                                        </a>
+                                    @endif
+                                </div>
+                            @else
+                                <span class="text-[11px] text-slate-400 italic">Belum ada petugas ditugaskan</span>
+                            @endif
+                        </div>
+
+                        <!-- Karcis Dadakan (On-The-Spot): No. Polisi, Jenis Kendaraan, & Tarif -->
+                        @php
+                            $publicTickets = $loc->tickets ?? collect();
+                            $publicCount = (int) ($loc->public_tickets_count ?? $publicTickets->count());
+                            $publicRevenue = (int) ($loc->public_revenue_sum ?? $publicTickets->where('payment_status', 'paid')->sum('fee_amount'));
+                            $locEditPayload = $loc->only([
+                                'id', 'name', 'code', 'address', 'gmaps_url',
+                                'capacity_r4', 'capacity_r2', 'is_priority', 'priority_order',
+                                'officer_name', 'officer_phone', 'status', 'notes',
+                            ]);
+                        @endphp
+                        <div class="bg-amber-50/40 rounded-xl border border-amber-200/70 p-3">
+                            <div class="flex items-center justify-between gap-2 mb-2">
+                                <span class="text-[10px] font-black uppercase tracking-wider text-amber-900 flex items-center gap-1.5">
+                                    <i class="fa-solid fa-ticket text-amber-600"></i> Karcis Dadakan ({{ $publicCount }})
+                                </span>
+                                <span class="text-[10px] font-mono font-black px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 border border-emerald-200">
+                                    Total: Rp {{ number_format($publicRevenue, 0, ',', '.') }}
+                                </span>
+                            </div>
+
+                            @if($publicTickets->isNotEmpty())
+                                <div class="space-y-1.5 max-h-40 overflow-y-auto pr-0.5">
+                                    @foreach($publicTickets->take(8) as $pt)
+                                        @php
+                                            $vShort = match ($pt->vehicle_type) {
+                                                'r2_motor' => ['Motor (R2)', 'bg-purple-100 text-purple-800 border-purple-200'],
+                                                'r4_car' => ['Mobil (R4)', 'bg-blue-100 text-blue-800 border-blue-200'],
+                                                'r4_elf' => ['Minibus/Elf', 'bg-indigo-100 text-indigo-800 border-indigo-200'],
+                                                'r4_bus' => ['Bus Wisata', 'bg-rose-100 text-rose-800 border-rose-200'],
+                                                default => ['Kendaraan', 'bg-slate-100 text-slate-700 border-slate-200'],
+                                            };
+                                        @endphp
+                                        <div class="flex items-center justify-between gap-2 bg-white px-2.5 py-1.5 rounded-lg border border-slate-200/80 text-[11px]">
+                                            <span class="font-mono font-black text-slate-900 tracking-wide truncate">{{ $pt->license_plate }}</span>
+                                            <span class="px-1.5 py-0.5 rounded text-[9.5px] font-bold border shrink-0 {{ $vShort[1] }}">{{ $vShort[0] }}</span>
+                                            <span class="font-mono font-extrabold text-emerald-700 shrink-0">Rp {{ number_format((int) $pt->fee_amount, 0, ',', '.') }}</span>
+                                        </div>
+                                    @endforeach
+                                </div>
+                                <div class="mt-2 text-right">
+                                    <a href="{{ route('admin.parking.index', ['location_id' => $loc->id]) }}" class="text-[10.5px] font-bold text-amber-800 hover:text-amber-950 hover:underline">
+                                        Lihat semua tiket kantong ini &rarr;
+                                    </a>
+                                </div>
+                            @else
+                                <div class="text-[11px] text-slate-400 italic text-center py-2 bg-white/70 rounded-lg border border-dashed border-amber-200/80">
+                                    Belum ada karcis dadakan diterbitkan
+                                </div>
                             @endif
                         </div>
                     </div>
@@ -345,7 +425,7 @@
                         @endif
 
                         <div class="flex items-center gap-1">
-                            <button type="button" onclick="editLocation({{ json_encode($loc) }})" class="p-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs transition" title="Edit Kantong Parkir">
+                            <button type="button" onclick="editLocation({{ json_encode($locEditPayload) }})" class="p-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs transition" title="Edit Kantong Parkir">
                                 <i class="fa-solid fa-pen-to-square"></i>
                             </button>
                             <form action="{{ route('admin.parking.locations.destroy', $loc->id) }}" method="POST" onsubmit="return confirm('Apakah Anda yakin ingin menghapus kantong parkir ini? Tiket yang sudah dialokasikan akan di-unplot.')">
