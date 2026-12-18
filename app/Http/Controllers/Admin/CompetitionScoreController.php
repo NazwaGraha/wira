@@ -435,172 +435,174 @@ class CompetitionScoreController extends Controller
 
         $isTandu = str_contains(strtolower($category->name), 'tandu') || str_starts_with($category->code ?? '', 'LKTR');
 
-        foreach ($scoresData as $teamId => $data) {
-            $isDisqualified = isset($data['is_disqualified']) && $data['is_disqualified'] == '1';
-            $finalScore = 0;
-            $timeRecorded = $data['time_recorded'] ?? ($data['practical_time'] ?? ($data['written_time'] ?? null));
+        DB::transaction(function () use ($category, $round, $scoresData, $isTandu): void {
+            foreach ($scoresData as $teamId => $data) {
+                $isDisqualified = isset($data['is_disqualified']) && $data['is_disqualified'] == '1';
+                $finalScore = 0;
+                $timeRecorded = $data['time_recorded'] ?? ($data['practical_time'] ?? ($data['written_time'] ?? null));
 
-            // Auto-calculation logic based on category scoring type
-            switch ($category->scoring_type) {
-                case 'practical_time':
-                    $practicalScore = floatval($data['practical_score'] ?? ($data['score'] ?? 0));
-                    $practicalTime = $data['practical_time'] ?? ($data['time_recorded'] ?? null);
-                    $data['practical_score'] = $practicalScore;
-                    $data['practical_time'] = $practicalTime;
-                    $timeRecorded = $practicalTime;
-                    $data['time_seconds'] = self::parseTimeToSeconds($practicalTime);
-
-                    if (isset($data['manual_final_score']) && $data['manual_final_score'] !== '') {
-                        $finalScore = floatval($data['manual_final_score']);
-                    } else {
-                        $finalScore = $practicalScore;
-                    }
-                    break;
-
-                case 'written_time':
-                    $writtenScore = floatval($data['written_score'] ?? ($data['score'] ?? 0));
-                    $writtenTime = $data['written_time'] ?? ($data['time_recorded'] ?? null);
-                    $data['written_score'] = $writtenScore;
-                    $data['written_time'] = $writtenTime;
-                    $timeRecorded = $writtenTime;
-                    $data['time_seconds'] = self::parseTimeToSeconds($writtenTime);
-
-                    if (isset($data['manual_final_score']) && $data['manual_final_score'] !== '') {
-                        $finalScore = floatval($data['manual_final_score']);
-                    } else {
-                        $finalScore = $writtenScore;
-                    }
-                    break;
-
-                case 'written_practical_time':
-                    // If Pertolongan Pertama or Olimpiade, honor new rules even under old type
-                    $isPP = str_contains(strtolower($category->name), 'pertolongan pertama') || str_starts_with($category->code ?? '', 'LPP');
-                    $isOlim = str_contains(strtolower($category->name), 'olimpiade') || str_starts_with($category->code ?? '', 'OLIM');
-
-                    if ($isPP) {
+                // Auto-calculation logic based on category scoring type
+                switch ($category->scoring_type) {
+                    case 'practical_time':
                         $practicalScore = floatval($data['practical_score'] ?? ($data['score'] ?? 0));
                         $practicalTime = $data['practical_time'] ?? ($data['time_recorded'] ?? null);
                         $data['practical_score'] = $practicalScore;
                         $data['practical_time'] = $practicalTime;
                         $timeRecorded = $practicalTime;
                         $data['time_seconds'] = self::parseTimeToSeconds($practicalTime);
-                        $finalScore = (isset($data['manual_final_score']) && $data['manual_final_score'] !== '') ? floatval($data['manual_final_score']) : $practicalScore;
-                        break;
-                    }
 
-                    if ($isOlim) {
+                        if (isset($data['manual_final_score']) && $data['manual_final_score'] !== '') {
+                            $finalScore = floatval($data['manual_final_score']);
+                        } else {
+                            $finalScore = $practicalScore;
+                        }
+                        break;
+
+                    case 'written_time':
                         $writtenScore = floatval($data['written_score'] ?? ($data['score'] ?? 0));
                         $writtenTime = $data['written_time'] ?? ($data['time_recorded'] ?? null);
                         $data['written_score'] = $writtenScore;
                         $data['written_time'] = $writtenTime;
                         $timeRecorded = $writtenTime;
                         $data['time_seconds'] = self::parseTimeToSeconds($writtenTime);
-                        $finalScore = (isset($data['manual_final_score']) && $data['manual_final_score'] !== '') ? floatval($data['manual_final_score']) : $writtenScore;
+
+                        if (isset($data['manual_final_score']) && $data['manual_final_score'] !== '') {
+                            $finalScore = floatval($data['manual_final_score']);
+                        } else {
+                            $finalScore = $writtenScore;
+                        }
                         break;
-                    }
 
-                    // Legacy combined Tertulis + Praktik
-                    $writtenScore = floatval($data['written_score'] ?? 0);
-                    $practicalScore = floatval($data['practical_score'] ?? 0);
-                    if (isset($data['manual_final_score']) && $data['manual_final_score'] !== '') {
-                        $finalScore = floatval($data['manual_final_score']);
-                    } else {
-                        // Formula: Tertulis (0-100) * 0.3 + (Praktik / 1000 * 100) * 0.7
-                        $finalScore = round(($writtenScore * 0.3) + (($practicalScore / 10) * 0.7), 2);
-                    }
-                    break;
+                    case 'written_practical_time':
+                        // If Pertolongan Pertama or Olimpiade, honor new rules even under old type
+                        $isPP = str_contains(strtolower($category->name), 'pertolongan pertama') || str_starts_with($category->code ?? '', 'LPP');
+                        $isOlim = str_contains(strtolower($category->name), 'olimpiade') || str_starts_with($category->code ?? '', 'OLIM');
 
-                case 'multi_criteria':
-                    // e.g. Mading Kreasi, Mewarnai
-                    $val1 = floatval($data['criteria_1'] ?? 0);
-                    $val2 = floatval($data['criteria_2'] ?? 0);
-                    $val3 = floatval($data['criteria_3'] ?? 0);
-                    if (isset($data['manual_final_score']) && $data['manual_final_score'] !== '') {
-                        $finalScore = floatval($data['manual_final_score']);
-                    } else {
-                        $finalScore = round($val1 + $val2 + $val3, 2);
-                    }
-                    break;
+                        if ($isPP) {
+                            $practicalScore = floatval($data['practical_score'] ?? ($data['score'] ?? 0));
+                            $practicalTime = $data['practical_time'] ?? ($data['time_recorded'] ?? null);
+                            $data['practical_score'] = $practicalScore;
+                            $data['practical_time'] = $practicalTime;
+                            $timeRecorded = $practicalTime;
+                            $data['time_seconds'] = self::parseTimeToSeconds($practicalTime);
+                            $finalScore = (isset($data['manual_final_score']) && $data['manual_final_score'] !== '') ? floatval($data['manual_final_score']) : $practicalScore;
+                            break;
+                        }
 
-                case 'social_engagement':
-                    // PMR Favorite: likes (1 poin) & stickers (2 poin)
-                    $likes = intval($data['likes'] ?? 0);
-                    $stickers = intval($data['stickers'] ?? 0);
-                    if (isset($data['manual_final_score']) && $data['manual_final_score'] !== '') {
-                        $finalScore = floatval($data['manual_final_score']);
-                    } else {
-                        $finalScore = floatval(($likes * 1) + ($stickers * 2));
-                    }
-                    break;
+                        if ($isOlim) {
+                            $writtenScore = floatval($data['written_score'] ?? ($data['score'] ?? 0));
+                            $writtenTime = $data['written_time'] ?? ($data['time_recorded'] ?? null);
+                            $data['written_score'] = $writtenScore;
+                            $data['written_time'] = $writtenTime;
+                            $timeRecorded = $writtenTime;
+                            $data['time_seconds'] = self::parseTimeToSeconds($writtenTime);
+                            $finalScore = (isset($data['manual_final_score']) && $data['manual_final_score'] !== '') ? floatval($data['manual_final_score']) : $writtenScore;
+                            break;
+                        }
 
-                case 'standard_time':
-                case 'tandu_standard_time':
-                default:
-                    if ($isTandu || $category->scoring_type === 'tandu_standard_time' || (! empty($timeRecorded) && ! empty($data['technical_score'] ?? $data['score'] ?? null))) {
-                        // Ketangkasan Tandu Reguler Formula (Excel Exact):
-                        // Total = Nilai Teknis + [300 - IF(Waktu <= 06:55; 0; ROUNDUP((Waktu - 06:55) / 15s; 0) * 10)]
-                        $technicalScore = floatval($data['technical_score'] ?? ($data['score'] ?? 0));
-                        $tanduCalc = self::calculateTanduScore($technicalScore, $timeRecorded);
-
-                        $data['technical_score'] = $technicalScore;
-                        $data['time_seconds'] = $tanduCalc['time_seconds'];
-                        $data['time_penalty'] = $tanduCalc['time_penalty'];
-                        $data['time_score'] = $tanduCalc['time_score'];
-
+                        // Legacy combined Tertulis + Praktik
+                        $writtenScore = floatval($data['written_score'] ?? 0);
+                        $practicalScore = floatval($data['practical_score'] ?? 0);
                         if (isset($data['manual_final_score']) && $data['manual_final_score'] !== '') {
                             $finalScore = floatval($data['manual_final_score']);
                         } else {
-                            $finalScore = $tanduCalc['final_score'];
+                            // Formula: Tertulis (0-100) * 0.3 + (Praktik / 1000 * 100) * 0.7
+                            $finalScore = round(($writtenScore * 0.3) + (($practicalScore / 10) * 0.7), 2);
                         }
-                    } else {
-                        $scoreVal = floatval($data['score'] ?? ($data['technical_score'] ?? 0));
+                        break;
+
+                    case 'multi_criteria':
+                        // e.g. Mading Kreasi, Mewarnai
+                        $val1 = floatval($data['criteria_1'] ?? 0);
+                        $val2 = floatval($data['criteria_2'] ?? 0);
+                        $val3 = floatval($data['criteria_3'] ?? 0);
                         if (isset($data['manual_final_score']) && $data['manual_final_score'] !== '') {
                             $finalScore = floatval($data['manual_final_score']);
                         } else {
-                            $finalScore = $scoreVal;
+                            $finalScore = round($val1 + $val2 + $val3, 2);
                         }
-                    }
-                    break;
-            }
+                        break;
 
-            $existingScore = CompetitionScore::where([
-                'competition_category_id' => $category->id,
-                'competition_participant_team_id' => $teamId,
-                'round_name' => $round,
-            ])->first();
+                    case 'social_engagement':
+                        // PMR Favorite: likes (1 poin) & stickers (2 poin)
+                        $likes = intval($data['likes'] ?? 0);
+                        $stickers = intval($data['stickers'] ?? 0);
+                        if (isset($data['manual_final_score']) && $data['manual_final_score'] !== '') {
+                            $finalScore = floatval($data['manual_final_score']);
+                        } else {
+                            $finalScore = floatval(($likes * 1) + ($stickers * 2));
+                        }
+                        break;
 
-            $juryUserId = $existingScore?->jury_user_id;
-            if (! $juryUserId && $category->assignedJuries->isNotEmpty()) {
-                $teamModel = CompetitionParticipantTeam::find($teamId);
-                $orderNo = strtoupper((string) ($teamModel?->order_number ?? ''));
-                if (str_starts_with($orderNo, 'B') && isset($category->assignedJuries[1])) {
-                    $juryUserId = $category->assignedJuries[1]->id;
-                } else {
-                    $juryUserId = $category->assignedJuries[0]->id;
+                    case 'standard_time':
+                    case 'tandu_standard_time':
+                    default:
+                        if ($isTandu || $category->scoring_type === 'tandu_standard_time' || (! empty($timeRecorded) && ! empty($data['technical_score'] ?? $data['score'] ?? null))) {
+                            // Ketangkasan Tandu Reguler Formula (Excel Exact):
+                            // Total = Nilai Teknis + [300 - IF(Waktu <= 06:55; 0; ROUNDUP((Waktu - 06:55) / 15s; 0) * 10)]
+                            $technicalScore = floatval($data['technical_score'] ?? ($data['score'] ?? 0));
+                            $tanduCalc = self::calculateTanduScore($technicalScore, $timeRecorded);
+
+                            $data['technical_score'] = $technicalScore;
+                            $data['time_seconds'] = $tanduCalc['time_seconds'];
+                            $data['time_penalty'] = $tanduCalc['time_penalty'];
+                            $data['time_score'] = $tanduCalc['time_score'];
+
+                            if (isset($data['manual_final_score']) && $data['manual_final_score'] !== '') {
+                                $finalScore = floatval($data['manual_final_score']);
+                            } else {
+                                $finalScore = $tanduCalc['final_score'];
+                            }
+                        } else {
+                            $scoreVal = floatval($data['score'] ?? ($data['technical_score'] ?? 0));
+                            if (isset($data['manual_final_score']) && $data['manual_final_score'] !== '') {
+                                $finalScore = floatval($data['manual_final_score']);
+                            } else {
+                                $finalScore = $scoreVal;
+                            }
+                        }
+                        break;
                 }
-            }
 
-            $mergedDetails = array_merge($existingScore?->score_details ?? [], $data);
-
-            CompetitionScore::updateOrCreate(
-                [
+                $existingScore = CompetitionScore::where([
                     'competition_category_id' => $category->id,
                     'competition_participant_team_id' => $teamId,
                     'round_name' => $round,
-                ],
-                [
-                    'jury_user_id' => $juryUserId,
-                    'score_details' => $mergedDetails,
-                    'final_score' => $isDisqualified ? 0 : $finalScore,
-                    'time_recorded' => $timeRecorded,
-                    'is_disqualified' => $isDisqualified,
-                    'notes' => $data['notes'] ?? null,
-                ]
-            );
-        }
+                ])->first();
 
-        // Auto-recalculate ranks for this category and round!
-        $this->autoRecalculateRanks($category->id, $round);
+                $juryUserId = $existingScore?->jury_user_id;
+                if (! $juryUserId && $category->assignedJuries->isNotEmpty()) {
+                    $teamModel = CompetitionParticipantTeam::find($teamId);
+                    $orderNo = strtoupper((string) ($teamModel?->order_number ?? ''));
+                    if (str_starts_with($orderNo, 'B') && isset($category->assignedJuries[1])) {
+                        $juryUserId = $category->assignedJuries[1]->id;
+                    } else {
+                        $juryUserId = $category->assignedJuries[0]->id;
+                    }
+                }
+
+                $mergedDetails = array_merge($existingScore?->score_details ?? [], $data);
+
+                CompetitionScore::updateOrCreate(
+                    [
+                        'competition_category_id' => $category->id,
+                        'competition_participant_team_id' => $teamId,
+                        'round_name' => $round,
+                    ],
+                    [
+                        'jury_user_id' => $juryUserId,
+                        'score_details' => $mergedDetails,
+                        'final_score' => $isDisqualified ? 0 : $finalScore,
+                        'time_recorded' => $timeRecorded,
+                        'is_disqualified' => $isDisqualified,
+                        'notes' => $data['notes'] ?? null,
+                    ]
+                );
+            }
+
+            // Auto-recalculate ranks for this category and round!
+            $this->autoRecalculateRanks($category->id, $round);
+        });
 
         if ($request->input('redirect_to') === 'input') {
             return redirect()->route('admin.competition-scores.input', $category->id)->with('success', "Nilai untuk mata lomba '{$category->display_name}' ({$round}) berhasil disimpan dan peringkat telah diperbarui secara otomatis!");

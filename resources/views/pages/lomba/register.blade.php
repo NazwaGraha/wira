@@ -1083,9 +1083,11 @@
 
         fetch('{{ route("lomba.parse-excel-peserta") }}', {
             method: 'POST',
+            credentials: 'same-origin',
             body: formData,
             headers: {
                 'Accept': 'application/json',
+                'X-CSRF-TOKEN': '{{ csrf_token() }}',
                 'X-Requested-With': 'XMLHttpRequest',
             }
         })
@@ -1251,9 +1253,11 @@
 
         fetch('{{ route("lomba.parse-mass-excel") }}', {
             method: 'POST',
+            credentials: 'same-origin',
             body: formData,
             headers: {
                 'Accept': 'application/json',
+                'X-CSRF-TOKEN': '{{ csrf_token() }}',
                 'X-Requested-With': 'XMLHttpRequest',
             }
         })

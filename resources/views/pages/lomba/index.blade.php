@@ -34,12 +34,12 @@
             <div class="max-w-5xl mx-auto relative px-2 sm:px-4">
                 <!-- Mascot Kiri (Putri / Siswi PMR) - Desktop -->
                 <div class="hidden lg:block absolute -left-12 xl:-left-16 bottom-0 z-20 pointer-events-none select-none transition-transform hover:scale-105 duration-300">
-                    <img src="{{ $mascotLeft }}" alt="Maskot PMR Putri" class="h-64 xl:h-76 w-auto drop-shadow-[0_15px_30px_rgba(0,0,0,0.7)] object-contain">
+                    <img src="{{ $mascotLeft }}" alt="Maskot PMR Putri" fetchpriority="high" decoding="sync" class="h-64 xl:h-76 w-auto drop-shadow-[0_15px_30px_rgba(0,0,0,0.7)] object-contain">
                 </div>
 
                 <!-- Mascot Kanan (Putra / Siswa PMR) - Desktop -->
                 <div class="hidden lg:block absolute -right-12 xl:-right-16 bottom-0 z-20 pointer-events-none select-none transition-transform hover:scale-105 duration-300">
-                    <img src="{{ $mascotRight }}" alt="Maskot PMR Putra" class="h-64 xl:h-76 w-auto drop-shadow-[0_15px_30px_rgba(0,0,0,0.7)] object-contain">
+                    <img src="{{ $mascotRight }}" alt="Maskot PMR Putra" fetchpriority="high" decoding="sync" class="h-64 xl:h-76 w-auto drop-shadow-[0_15px_30px_rgba(0,0,0,0.7)] object-contain">
                 </div>
 
                 <!-- Mascots Mobile & Tablet (Tampil di Kiri & Kanan Atas Kartu) -->
@@ -388,7 +388,7 @@
                             <div class="bg-white rounded-3xl border border-slate-200 shadow-md overflow-hidden flex flex-col justify-between group hover:border-red-400 transition">
                                 <div>
                                     <div class="relative h-44 sm:h-48 bg-slate-900 overflow-hidden">
-                                        <img src="{{ $imgUrl }}" alt="{{ $cat->name }}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
+                                        <img src="{{ $imgUrl }}" alt="{{ $cat->name }}" loading="lazy" decoding="async" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
                                         <div class="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-slate-950/30 to-transparent"></div>
                                         <div class="absolute top-3 left-3 flex items-center gap-1.5 flex-wrap">
                                             <span class="bg-red-600 text-white text-[10px] font-black uppercase px-2.5 py-1 rounded-lg shadow">
@@ -610,7 +610,7 @@
                             <div class="bg-white rounded-3xl border border-slate-200 shadow-md overflow-hidden flex flex-col justify-between group hover:border-blue-400 transition">
                                 <div>
                                     <div class="relative h-44 sm:h-48 bg-slate-900 overflow-hidden">
-                                        <img src="{{ $imgUrl }}" alt="{{ $cat->name }}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
+                                        <img src="{{ $imgUrl }}" alt="{{ $cat->name }}" loading="lazy" decoding="async" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
                                         <div class="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-slate-950/30 to-transparent"></div>
                                         <div class="absolute top-3 left-3 flex items-center gap-1.5 flex-wrap">
                                             <span class="bg-blue-600 text-white text-[10px] font-black uppercase px-2.5 py-1 rounded-lg shadow">
@@ -828,7 +828,7 @@
                             <div class="bg-white rounded-3xl border border-slate-200 shadow-md overflow-hidden flex flex-col justify-between group hover:border-emerald-400 transition">
                                 <div>
                                     <div class="relative h-44 sm:h-48 bg-slate-900 overflow-hidden">
-                                        <img src="{{ $imgUrl }}" alt="{{ $cat->name }}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
+                                        <img src="{{ $imgUrl }}" alt="{{ $cat->name }}" loading="lazy" decoding="async" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
                                         <div class="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-slate-950/30 to-transparent"></div>
                                         <div class="absolute top-3 left-3 flex items-center gap-1.5 flex-wrap">
                                             <span class="bg-emerald-600 text-white text-[10px] font-black uppercase px-2.5 py-1 rounded-lg shadow">
@@ -966,7 +966,7 @@
                         @foreach($eventGalleries as $gal)
                             <div class="bg-white rounded-2xl overflow-hidden border border-slate-200 shadow-sm hover:shadow-md transition group cursor-pointer" onclick="openPhotoLightbox('{{ $gal->image_url }}', '{{ addslashes($gal->caption) }}', '{{ addslashes($gal->tag) }}')">
                                 <div class="relative h-52 bg-slate-900 overflow-hidden">
-                                    <img src="{{ $gal->image_url }}" alt="{{ $gal->caption }}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
+                                    <img src="{{ $gal->image_url }}" alt="{{ $gal->caption }}" loading="lazy" decoding="async" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
                                     <div class="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-transparent to-transparent"></div>
                                     @if($gal->tag)
                                         <span class="absolute top-3 left-3 bg-slate-900/80 backdrop-blur-xs text-white text-[10px] font-bold px-2.5 py-1 rounded-md border border-slate-700 shadow-xs">
@@ -990,7 +990,7 @@
                     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
                         <div class="bg-white rounded-2xl overflow-hidden border border-slate-200 shadow-sm hover:shadow-md transition group cursor-pointer" onclick="openPhotoLightbox('{{ asset('mockups/03_kegiatan.jpg') }}', 'Simulasi Penanganan Pasien Lapangan', 'Pertolongan Pertama')">
                             <div class="relative h-52 bg-slate-900 overflow-hidden">
-                                <img src="{{ asset('mockups/03_kegiatan.jpg') }}" alt="Simulasi Medis Darurat" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
+                                <img src="{{ asset('mockups/03_kegiatan.jpg') }}" alt="Simulasi Medis Darurat" loading="lazy" decoding="async" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
                                 <div class="absolute inset-0 bg-gradient-to-t from-slate-950/70 via-transparent to-transparent"></div>
                                 <span class="absolute top-3 left-3 bg-red-600/90 text-white text-[10px] font-bold px-2 py-0.5 rounded-md">Pertolongan Pertama</span>
                                 <span class="absolute bottom-3 left-3 right-3 text-white font-bold text-xs truncate">Simulasi Penanganan Pasien Lapangan</span>
@@ -999,7 +999,7 @@
 
                         <div class="bg-white rounded-2xl overflow-hidden border border-slate-200 shadow-sm hover:shadow-md transition group cursor-pointer" onclick="openPhotoLightbox('{{ asset('mockups/04_galeri.jpg') }}', 'Ketangkasan & Kekompakan Pasang Tandu', 'Tandu Darurat')">
                             <div class="relative h-52 bg-slate-900 overflow-hidden">
-                                <img src="{{ asset('mockups/04_galeri.jpg') }}" alt="Aksi Pasang Tandu Bambu" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
+                                <img src="{{ asset('mockups/04_galeri.jpg') }}" alt="Aksi Pasang Tandu Bambu" loading="lazy" decoding="async" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
                                 <div class="absolute inset-0 bg-gradient-to-t from-slate-950/70 via-transparent to-transparent"></div>
                                 <span class="absolute top-3 left-3 bg-amber-600/90 text-white text-[10px] font-bold px-2 py-0.5 rounded-md">Tandu Darurat</span>
                                 <span class="absolute bottom-3 left-3 right-3 text-white font-bold text-xs truncate">Ketangkasan & Kekompakan Pasang Tandu</span>
@@ -1008,7 +1008,7 @@
 
                         <div class="bg-white rounded-2xl overflow-hidden border border-slate-200 shadow-sm hover:shadow-md transition group cursor-pointer" onclick="openPhotoLightbox('{{ asset('mockups/07_artikel.jpg') }}', 'Edukasi & Uji Wawasan Remaja Sebaya', 'LCT & Wawasan')">
                             <div class="relative h-52 bg-slate-900 overflow-hidden">
-                                <img src="{{ asset('mockups/07_artikel.jpg') }}" alt="Edukasi Kemanusiaan" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
+                                <img src="{{ asset('mockups/07_artikel.jpg') }}" alt="Edukasi Kemanusiaan" loading="lazy" decoding="async" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
                                 <div class="absolute inset-0 bg-gradient-to-t from-slate-950/70 via-transparent to-transparent"></div>
                                 <span class="absolute top-3 left-3 bg-purple-600/90 text-white text-[10px] font-bold px-2 py-0.5 rounded-md">LCT & Wawasan</span>
                                 <span class="absolute bottom-3 left-3 right-3 text-white font-bold text-xs truncate">Edukasi & Uji Wawasan Remaja Sebaya</span>

@@ -111,7 +111,7 @@
                                 </span>
 
                                 <span class="px-2.5 py-0.5 rounded-md font-bold text-xs {{ ($registration->registration_wave ?? 1) == 2 ? 'bg-emerald-100 text-emerald-800 border border-emerald-200' : 'bg-amber-100 text-amber-800 border border-amber-200' }}">
-                                    {{ ($registration->registration_wave ?? 1) == 2 ? ($registration->event->wave2_name ?: 'Gelombang 2') : ($registration->event->wave1_name ?: 'Gelombang 1 - Early Bird') }}
+                                    {{ ($registration->registration_wave ?? 1) == 2 ? ($registration->event?->wave2_name ?: 'Gelombang 2') : ($registration->event?->wave1_name ?: 'Gelombang 1 - Early Bird') }}
                                 </span>
                             </div>
 
@@ -652,10 +652,10 @@
                                                 <div class="space-y-1">
                                                     <div class="flex items-center gap-2 flex-wrap">
                                                         <span class="font-black text-slate-900 text-sm sm:text-base">
-                                                            {{ $tIdx + 1 }}. {{ $team->category->name }}
+                                                            {{ $tIdx + 1 }}. {{ $team->category?->name ?? '-' }}
                                                         </span>
-                                                        <span class="px-2 py-0.5 rounded text-[10px] font-extrabold uppercase {{ $team->category->gender_category === 'Putra' ? 'bg-blue-100 text-blue-800 border border-blue-200' : ($team->category->gender_category === 'Putri' ? 'bg-rose-100 text-rose-800 border border-rose-200' : 'bg-slate-200 text-slate-700 border border-slate-300') }}">
-                                                            {{ $team->category->gender_category }}
+                                                        <span class="px-2 py-0.5 rounded text-[10px] font-extrabold uppercase {{ $team->category?->gender_category === 'Putra' ? 'bg-blue-100 text-blue-800 border border-blue-200' : ($team->category?->gender_category === 'Putri' ? 'bg-rose-100 text-rose-800 border border-rose-200' : 'bg-slate-200 text-slate-700 border border-slate-300') }}">
+                                                            {{ $team->category?->gender_category ?? 'Umum' }}
                                                         </span>
                                                         <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-800 border border-slate-200">
                                                             {{ $team->team_label ?: $team->team_name }}
@@ -717,8 +717,8 @@
                                                             }
                                                         }
                                                         if (empty($mGender) && $team->category?->gender_category) {
-                                                            if ($team->category->gender_category === 'Putra') $mGender = 'L';
-                                                            elseif ($team->category->gender_category === 'Putri') $mGender = 'P';
+                                                            if ($team->category?->gender_category === 'Putra') $mGender = 'L';
+                                                            elseif ($team->category?->gender_category === 'Putri') $mGender = 'P';
                                                         }
                                                     @endphp
 
@@ -939,10 +939,10 @@
                                             <div>
                                                 <div class="flex items-center gap-2 flex-wrap">
                                                     <span class="font-black text-slate-900 text-sm">
-                                                        {{ $team->category->name }}
+                                                        {{ $team->category?->name ?? '-' }}
                                                     </span>
-                                                    <span class="px-2 py-0.5 rounded text-[10px] font-extrabold uppercase {{ $team->category->gender_category === 'Putra' ? 'bg-blue-100 text-blue-800' : ($team->category->gender_category === 'Putri' ? 'bg-rose-100 text-rose-800' : 'bg-slate-200 text-slate-700') }}">
-                                                        {{ $team->category->gender_category }}
+                                                    <span class="px-2 py-0.5 rounded text-[10px] font-extrabold uppercase {{ $team->category?->gender_category === 'Putra' ? 'bg-blue-100 text-blue-800' : ($team->category?->gender_category === 'Putri' ? 'bg-rose-100 text-rose-800' : 'bg-slate-200 text-slate-700') }}">
+                                                        {{ $team->category?->gender_category ?? 'Umum' }}
                                                     </span>
                                                     @if($hasFollowup)
                                                         @php
@@ -1020,7 +1020,7 @@
                                                 : null;
                                             $oldWaveForTeam = (int) ($registration->registration_wave ?: 1);
                                             $teamCurrentFee = $team->category
-                                                ? (float) $team->category->getFeeForWave($oldWaveForTeam)
+                                                ? (float) ($team->category?->getFeeForWave($oldWaveForTeam) ?? 0)
                                                 : (float) ($registration->event?->registration_fee ?: 0);
                                         @endphp
 
@@ -1050,7 +1050,7 @@
                                             <span>
                                                 Format Uji:
                                                 <strong class="text-slate-700">
-                                                    {{ $team->category->scoring_type == 'standard_time' ? 'Ketangkasan / Waktu' : 'Penilaian Rubrik' }}
+                                                    {{ $team->category?->scoring_type == 'standard_time' ? 'Ketangkasan / Waktu' : 'Penilaian Rubrik' }}
                                                 </strong>
                                             </span>
 
@@ -1071,8 +1071,8 @@
                                                                     'team_id' => $team->id,
                                                                     'team_name' => $team->team_name,
                                                                     'from_category_id' => $team->competition_category_id,
-                                                                    'from_category_name' => $team->category->name . ($team->category->gender_category && $team->category->gender_category !== 'Umum' ? ' (' . $team->category->gender_category . ')' : ''),
-                                                                    'from_required_members' => $team->category->getRequiredTeamMembers(),
+                                                                    'from_category_name' => ($team->category?->name ?? '-') . ($team->category?->gender_category && $team->category?->gender_category !== 'Umum' ? ' (' . $team->category?->gender_category . ')' : ''),
+                                                                    'from_required_members' => $team->category?->getRequiredTeamMembers() ?? 2,
                                                                     'old_fee' => $teamCurrentFee,
                                                                     'old_wave' => $oldWaveForTeam,
                                                                     'default_type' => 'switch',
@@ -1085,8 +1085,8 @@
                                                                     'team_id' => $team->id,
                                                                     'team_name' => $team->team_name,
                                                                     'from_category_id' => $team->competition_category_id,
-                                                                    'from_category_name' => $team->category->name . ($team->category->gender_category && $team->category->gender_category !== 'Umum' ? ' (' . $team->category->gender_category . ')' : ''),
-                                                                    'from_required_members' => $team->category->getRequiredTeamMembers(),
+                                                                    'from_category_name' => ($team->category?->name ?? '-') . ($team->category?->gender_category && $team->category?->gender_category !== 'Umum' ? ' (' . $team->category?->gender_category . ')' : ''),
+                                                                    'from_required_members' => $team->category?->getRequiredTeamMembers() ?? 2,
                                                                     'old_fee' => $teamCurrentFee,
                                                                     'old_wave' => $oldWaveForTeam,
                                                                     'default_type' => 'cancel',
@@ -2023,9 +2023,11 @@
 
         fetch('{{ route("lomba.parse-mass-excel") }}', {
             method: 'POST',
+            credentials: 'same-origin',
             body: formData,
             headers: {
                 'Accept': 'application/json',
+                'X-CSRF-TOKEN': '{{ csrf_token() }}',
                 'X-Requested-With': 'XMLHttpRequest',
             }
         })

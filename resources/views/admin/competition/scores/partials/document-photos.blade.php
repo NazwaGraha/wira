@@ -71,7 +71,7 @@
             <select id="admin-doc-team-selector" onchange="switchAdminPhotoTeam(this.value, this.options[this.selectedIndex].text)" class="bg-white border border-slate-300 rounded-xl px-3 py-1.5 text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500 max-w-md">
                 @foreach($teams as $t)
                     @php
-                        $tLabel = $t->registration->school_name ?? $t->team_name;
+                        $tLabel = $t->registration?->school_name ?? $t->team_name;
                         $tOrder = $t->order_number ? sprintf('%02d. ', $t->order_number) : '';
                     @endphp
                     <option value="{{ $t->id }}" {{ ($teamId == $t->id) ? 'selected' : '' }}>

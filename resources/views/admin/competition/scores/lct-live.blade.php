@@ -80,7 +80,7 @@
                             LIVE PANGGUNG
                         </span>
                         <span class="text-xs text-slate-400 font-medium tracking-wide">
-                            {{ $category->event->name ?? 'SUA BHAKTI BERKARYA' }}
+                            {{ $category->event?->title ?? $category->event?->name ?? 'SUA BHAKTI BERKARYA' }}
                         </span>
                     </div>
                     <h1 class="text-xl md:text-2xl font-black tracking-tight text-white flex items-center gap-2">
@@ -200,7 +200,7 @@
                         {{-- Nama Sekolah & Regu --}}
                         <div class="text-center py-2 flex-1 flex flex-col justify-center">
                             <div class="text-xs uppercase tracking-widest text-slate-400 font-bold mb-1">
-                                {{ $team->registration->school_name ?? '-' }}
+                                {{ $team->registration?->school_name ?? $team->team_name ?? '-' }}
                             </div>
                             <h3 class="text-2xl lg:text-3xl font-black text-white leading-tight line-clamp-2">
                                 {{ $team->name ?? 'Regu Tanpa Nama' }}
@@ -294,7 +294,7 @@
                         {{-- Nama Sekolah & Regu --}}
                         <div class="text-center py-4 flex-1 flex flex-col justify-center">
                             <div class="text-xs uppercase tracking-widest text-slate-400 font-bold mb-1">
-                                {{ $team->registration->school_name ?? '-' }}
+                                {{ $team->registration?->school_name ?? $team->team_name ?? '-' }}
                             </div>
                             <h3 class="text-2xl lg:text-4xl font-black text-white leading-tight">
                                 {{ $team->name ?? 'Regu Finalis' }}

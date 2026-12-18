@@ -1564,8 +1564,8 @@ class CompetitionController extends Controller
 
                     $gender = strtoupper(trim($m['gender'] ?? ''));
                     if (empty($gender) && $team->category?->gender_category) {
-                        $gender = in_array($team->category->gender_category, ['Putra', 'Putri'])
-                            ? ($team->category->gender_category === 'Putra' ? 'L' : 'P')
+                        $gender = in_array($team->category?->gender_category, ['Putra', 'Putri'], true)
+                            ? ($team->category?->gender_category === 'Putra' ? 'L' : 'P')
                             : '';
                     }
 

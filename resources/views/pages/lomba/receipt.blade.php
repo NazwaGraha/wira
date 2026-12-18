@@ -659,13 +659,13 @@
                     <div class="info-sep">:</div>
                     <div class="info-val">
                         <span class="gelombang-badge">
-                            {{ ($registration->registration_wave ?? 1) == 2 ? ($registration->event->wave2_name ?: 'Gelombang 2') : ($registration->event->wave1_name ?: 'Gelombang 1') }}
+                            {{ ($registration->registration_wave ?? 1) == 2 ? ($registration->event?->wave2_name ?: 'Gelombang 2') : ($registration->event?->wave1_name ?: 'Gelombang 1') }}
                         </span>
                     </div>
 
                     <div class="info-label">UNTUK PEMBAYARAN</div>
                     <div class="info-sep">:</div>
-                    <div class="info-val">Registrasi Peserta Lomba {{ $registration->event->title ?? 'SUA BHAKTI BERKARYA IV TAHUN 2026' }}</div>
+                    <div class="info-val">Registrasi Peserta Lomba {{ $registration->event?->title ?? 'SUA BHAKTI BERKARYA IV TAHUN 2026' }}</div>
                 </div>
             </div>
 
@@ -702,7 +702,7 @@
                                 $teamCount = $teamsGroup->count();
                                 $feePerTeam = $category 
                                     ? $category->getFeeForWave($registration->registration_wave ?: 1) 
-                                    : floatval($registration->event->registration_fee ?: 150000);
+                                    : floatval($registration->event?->registration_fee ?: 150000);
                                 $subtotal = $teamCount * $feePerTeam;
                                 $calculatedTotalPayment += $subtotal;
                             @endphp
@@ -735,7 +735,7 @@
             <div class="sig-block">
                 <div class="loc-date">Bogor, {{ $registration->verified_at ? $registration->verified_at->translatedFormat('d F Y') : ($registration->created_at ? $registration->created_at->translatedFormat('d F Y') : date('d F Y')) }}</div>
                 <div class="role">Bendahara Panitia Pelaksana,</div>
-                <div class="inst-title">PANITIA {{ strtoupper($registration->event->title ?? 'SUA BHAKTI BERKARYA IV') }}<br>TAHUN 2026</div>
+                <div class="inst-title">PANITIA {{ strtoupper($registration->event?->title ?? 'SUA BHAKTI BERKARYA IV') }}<br>TAHUN 2026</div>
                 <div class="inst-sub">PMR Wira SMAN 1 Ciawi</div>
             </div>
 

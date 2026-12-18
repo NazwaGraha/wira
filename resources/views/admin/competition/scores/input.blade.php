@@ -729,7 +729,7 @@
                                                     <div class="text-[11px] text-slate-500 mt-0.5 flex items-center gap-2">
                                                         <span>{{ $team->registration?->school_name }}</span>
                                                         @if($team->registration?->registration_code)
-                                                            <span class="font-mono text-[10px] text-slate-400">({{ $team->registration->registration_code }})</span>
+                                                            <span class="font-mono text-[10px] text-slate-400">({{ $team->registration?->registration_code ?? '-' }})</span>
                                                         @endif
                                                     </div>
                                                 </td>
@@ -1003,7 +1003,7 @@
                                     <div class="text-[10px] text-slate-500 mt-0.5 flex items-center gap-1.5 flex-wrap">
                                         <span>{{ $team->registration?->school_name ?? $team->registration?->advisor_name }}</span>
                                         @if($team->registration?->registration_code)
-                                            <span class="font-mono font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 px-1.5 py-0.5 rounded text-[10px]">{{ $team->registration->registration_code }}</span>
+                                            <span class="font-mono font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 px-1.5 py-0.5 rounded text-[10px]">{{ $team->registration?->registration_code ?? '-' }}</span>
                                         @endif
                                         @if($score?->jury)
                                             <span class="inline-flex items-center gap-1 font-bold text-[10px] text-amber-800 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded">

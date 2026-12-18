@@ -19,7 +19,7 @@
             @endforeach
         @else
             <div class="hero-slide-item absolute inset-0 opacity-100">
-                <img src="/mockups/01_home.jpg" alt="PMR SMAN 1 Ciawi Hero" class="w-full h-full object-cover object-center">
+                <img src="/mockups/01_home.jpg" alt="PMR SMAN 1 Ciawi Hero" fetchpriority="high" decoding="sync" class="w-full h-full object-cover object-center">
             </div>
         @endif
 
@@ -153,7 +153,7 @@
         </div>
         <div class="relative">
             <div class="rounded-3xl overflow-hidden shadow-2xl border-4 border-white bg-slate-200">
-                <img src="{{ $homeProfileImage?->image_url ?? asset('mockups/02_tentang_kami.jpg') }}" alt="{{ $homeProfileImage?->title ?? 'PMR SMAN 1 Ciawi Team' }}" class="w-full h-auto object-cover">
+                <img src="{{ $homeProfileImage?->image_url ?? asset('mockups/02_tentang_kami.jpg') }}" alt="{{ $homeProfileImage?->title ?? 'PMR SMAN 1 Ciawi Team' }}" loading="lazy" decoding="async" class="w-full h-auto object-cover">
             </div>
             <div class="absolute -bottom-4 sm:-bottom-6 -left-4 sm:-left-6 bg-white p-4 sm:p-6 rounded-2xl shadow-xl border border-slate-100 flex items-center gap-3 sm:gap-4">
                 <div class="w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-pmr-primary text-white flex items-center justify-center text-lg sm:text-xl">
@@ -254,7 +254,7 @@
                 <!-- Left Poster / Banner Panel -->
                 <div class="lg:col-span-5 relative gradient-pmr text-white p-6 sm:p-7 flex flex-col justify-between min-h-[320px] sm:min-h-[420px] overflow-hidden">
                     @if($compBannerUrl)
-                        <img src="{{ $compBannerUrl }}" alt="{{ $compEvent->title }}" class="absolute inset-0 w-full h-full object-cover object-center">
+                        <img src="{{ $compBannerUrl }}" alt="{{ $compEvent->title }}" loading="lazy" decoding="async" class="absolute inset-0 w-full h-full object-cover object-center">
                         <div class="absolute inset-0 bg-gradient-to-t from-stone-950/90 via-red-950/45 to-stone-950/55"></div>
                     @else
                         <div class="absolute -top-12 -right-12 w-56 h-56 rounded-full bg-amber-400/20 blur-2xl pointer-events-none"></div>
@@ -289,8 +289,8 @@
                     @if(! $compBannerUrl)
                         <div class="relative z-10 text-center py-4 px-2">
                             <div class="flex items-end justify-center gap-2 sm:gap-3 mb-3">
-                                <img src="{{ $compEvent->getCountdownMascotLeftUrl() }}" alt="Maskot Kiri {{ $compEvent->title }}" class="h-28 sm:h-36 w-auto object-contain drop-shadow-[0_10px_18px_rgba(0,0,0,0.45)] transition-transform duration-300 hover:scale-105">
-                                <img src="{{ $compEvent->getCountdownMascotRightUrl() }}" alt="Maskot Kanan {{ $compEvent->title }}" class="h-28 sm:h-36 w-auto object-contain drop-shadow-[0_10px_18px_rgba(0,0,0,0.45)] transition-transform duration-300 hover:scale-105">
+                                <img src="{{ $compEvent->getCountdownMascotLeftUrl() }}" alt="Maskot Kiri {{ $compEvent->title }}" loading="lazy" decoding="async" class="h-28 sm:h-36 w-auto object-contain drop-shadow-[0_10px_18px_rgba(0,0,0,0.45)] transition-transform duration-300 hover:scale-105">
+                                <img src="{{ $compEvent->getCountdownMascotRightUrl() }}" alt="Maskot Kanan {{ $compEvent->title }}" loading="lazy" decoding="async" class="h-28 sm:h-36 w-auto object-contain drop-shadow-[0_10px_18px_rgba(0,0,0,0.45)] transition-transform duration-300 hover:scale-105">
                             </div>
                             <div class="text-[10px] sm:text-[11px] font-bold tracking-[0.2em] uppercase text-red-200 mb-1.5">
                                 PMR Wira SMAN 1 Ciawi
@@ -550,7 +550,7 @@
                 <div class="group bg-stone-900/80 rounded-3xl overflow-hidden border border-amber-500/20 hover:border-amber-400/50 shadow-xl hover:shadow-2xl hover:shadow-amber-500/10 transition-all duration-300 flex flex-col">
                     <!-- Image Wrapper -->
                     <div class="relative h-56 sm:h-64 bg-stone-950 overflow-hidden">
-                        <img src="{{ $ach->trophy_image_url }}" alt="{{ $ach->title }}" class="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-500">
+                        <img src="{{ $ach->trophy_image_url }}" alt="{{ $ach->title }}" loading="lazy" decoding="async" class="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-500">
                         <div class="absolute inset-0 bg-gradient-to-t from-stone-950 via-stone-950/40 to-transparent"></div>
                         
                         <!-- Badges -->
@@ -622,7 +622,7 @@
         @forelse ($latestArticles as $art)
             <article class="bg-white rounded-3xl overflow-hidden shadow-sm hover:shadow-xl border border-slate-100 transition duration-300 flex flex-col">
                 <div class="relative h-44 sm:h-48 overflow-hidden bg-slate-100">
-                    <img src="{{ $art->thumbnail ?: '/mockups/07_artikel.jpg' }}" alt="{{ $art->title }}" class="w-full h-full object-cover transform hover:scale-105 transition duration-300">
+                    <img src="{{ $art->thumbnail ?: '/mockups/07_artikel.jpg' }}" alt="{{ $art->title }}" loading="lazy" decoding="async" class="w-full h-full object-cover transform hover:scale-105 transition duration-300">
                     <div class="absolute top-3.5 left-3.5 bg-pmr-primary text-white text-[10px] sm:text-[11px] font-bold px-3 py-1 rounded-full shadow">
                         {{ $art->category->name ?? 'Edukasi' }}
                     </div>

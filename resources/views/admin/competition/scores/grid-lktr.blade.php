@@ -222,7 +222,7 @@
                             @endphp
                             <option value="{{ route('admin.competition-scores.grid', ['category' => $category->id, 'team_id' => $t->id, 'round' => $round]) }}"
                                     {{ ($currentTeam && $currentTeam->id == $t->id) ? 'selected' : '' }}>
-                                {{ $t->order_number ?? ($idx + 1) }}. {{ $t->registration->school_name ?? $t->team_name }} ({{ $hasScore ? '✓ ' . number_format($tScore->final_score, 0) . ' pt' : 'Belum Dinilai' }})
+                                {{ $t->order_number ?? ($idx + 1) }}. {{ $t->registration?->school_name ?? $t->team_name }} ({{ $hasScore ? '✓ ' . number_format($tScore->final_score, 0) . ' pt' : 'Belum Dinilai' }})
                             </option>
                         @empty
                             <option disabled selected>-- Belum ada regu peserta terdaftar --</option>
