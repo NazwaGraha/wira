@@ -467,6 +467,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
             Route::get('/', [ParkingManagementController::class, 'index'])->name('index');
             Route::post('/locations', [ParkingManagementController::class, 'storeLocation'])->name('locations.store');
             Route::put('/locations/{location}', [ParkingManagementController::class, 'updateLocation'])->name('locations.update');
+            Route::delete('/locations/{location}/clear-data', [ParkingManagementController::class, 'clearLocationData'])->name('locations.clear-data');
             Route::delete('/locations/{location}', [ParkingManagementController::class, 'destroyLocation'])->name('locations.destroy');
 
             Route::post('/tickets', [ParkingManagementController::class, 'storeTicket'])->name('tickets.store');
@@ -488,6 +489,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
 
             // Tim Petugas Parkir Lapangan & Penugasan Pos
             Route::post('/officers', [ParkingManagementController::class, 'storeOfficer'])->name('officers.store');
+            Route::delete('/officers/destroy-multiple', [ParkingManagementController::class, 'destroyMultipleOfficers'])->name('officers.destroy-multiple');
             Route::put('/officers/{id}', [ParkingManagementController::class, 'updateOfficer'])->name('officers.update');
             Route::delete('/officers/{id}', [ParkingManagementController::class, 'destroyOfficer'])->name('officers.destroy');
             Route::post('/officers/{id}/toggle-status', [ParkingManagementController::class, 'toggleOfficerStatus'])->name('officers.toggle-status');

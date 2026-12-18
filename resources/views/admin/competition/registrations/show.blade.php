@@ -421,20 +421,39 @@
                 </div>
             @else
                 <div class="space-y-2">
-                    <a href="{{ url('/lomba/kwitansi/' . ($registration->registration_code ?: $registration->id)) }}" target="_blank" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 rounded-xl shadow transition flex items-center justify-center gap-2 text-xs">
-                        <i class="fa-solid fa-receipt"></i> Cetak Kwitansi (PDF)
-                    </a>
-                    <a href="{{ url('/lomba/kartu-peserta/' . ($registration->registration_code ?: $registration->id)) }}" target="_blank" class="w-full bg-slate-900 hover:bg-slate-800 text-white font-bold py-2.5 rounded-xl shadow transition flex items-center justify-center gap-2 text-xs">
-                        <i class="fa-solid fa-id-card"></i> Cetak Kartu Peserta
-                    </a>
+                    @php
+                        $isFullWithdrawnSidebar = $registration->teams->isNotEmpty()
+                            && $registration->teams->where('is_active', true)->isEmpty()
+                            && $registration->teams->where('withdrawal_status', 'withdrawn')->isNotEmpty();
+                    @endphp
 
-                    @if($registration->advisor_email)
-                        <form action="{{ route('admin.competition-registrations.resend-email', $registration->id) }}" method="POST" onsubmit="return confirm('Kirimkan ulang e-Kwitansi & Kartu Peserta ke email {{ $registration->advisor_email }}?');">
-                            @csrf
-                            <button type="submit" class="w-full bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 font-bold py-2.5 rounded-xl transition flex items-center justify-center gap-2 text-xs">
-                                <i class="fa-solid fa-paper-plane"></i> Kirim Ulang Email ke Pembina
-                            </button>
-                        </form>
+                    @if($isFullWithdrawnSidebar)
+                        <div class="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-[11px] font-bold flex items-start gap-2">
+                            <i class="fa-solid fa-ban text-rose-600 mt-0.5 shrink-0"></i>
+                            <span>Kontingen telah mengundurkan diri total (H-1). Tombol cetak e-Kwitansi &amp; Kartu Peserta dinonaktifkan.</span>
+                        </div>
+                        <button type="button" disabled class="w-full bg-slate-200 text-slate-500 border border-slate-300 font-bold py-2.5 rounded-xl flex items-center justify-center gap-2 text-xs opacity-70 cursor-not-allowed" title="Nonaktif — Kontingen mengundurkan diri total">
+                            <i class="fa-solid fa-receipt"></i> Cetak Kwitansi (Nonaktif)
+                        </button>
+                        <button type="button" disabled class="w-full bg-slate-200 text-slate-500 border border-slate-300 font-bold py-2.5 rounded-xl flex items-center justify-center gap-2 text-xs opacity-70 cursor-not-allowed" title="Nonaktif — Kontingen mengundurkan diri total">
+                            <i class="fa-solid fa-id-card"></i> Cetak Kartu Peserta (Nonaktif)
+                        </button>
+                    @else
+                        <a href="{{ url('/lomba/kwitansi/' . ($registration->registration_code ?: $registration->id)) }}" target="_blank" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 rounded-xl shadow transition flex items-center justify-center gap-2 text-xs">
+                            <i class="fa-solid fa-receipt"></i> Cetak Kwitansi (PDF)
+                        </a>
+                        <a href="{{ url('/lomba/kartu-peserta/' . ($registration->registration_code ?: $registration->id)) }}" target="_blank" class="w-full bg-slate-900 hover:bg-slate-800 text-white font-bold py-2.5 rounded-xl shadow transition flex items-center justify-center gap-2 text-xs">
+                            <i class="fa-solid fa-id-card"></i> Cetak Kartu Peserta
+                        </a>
+
+                        @if($registration->advisor_email)
+                            <form action="{{ route('admin.competition-registrations.resend-email', $registration->id) }}" method="POST" onsubmit="return confirm('Kirimkan ulang e-Kwitansi & Kartu Peserta ke email {{ $registration->advisor_email }}?');">
+                                @csrf
+                                <button type="submit" class="w-full bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 font-bold py-2.5 rounded-xl transition flex items-center justify-center gap-2 text-xs">
+                                    <i class="fa-solid fa-paper-plane"></i> Kirim Ulang Email ke Pembina
+                                </button>
+                            </form>
+                        @endif
                     @endif
                 </div>
             @endif

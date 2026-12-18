@@ -425,6 +425,15 @@
                         @endif
 
                         <div class="flex items-center gap-1">
+                            <form action="{{ route('admin.parking.locations.clear-data', $loc->id) }}" method="POST"
+                                onsubmit="return confirm('CLEAR DATA KANTONG PARKIR:\nApakah Anda yakin ingin menghapus SELURUH data tiket kendaraan di kantong parkir {{ $loc->name }}? Slot kapasitas akan kembali kosong (0).')">
+                                @csrf
+                                @method('DELETE')
+                                <button type="submit" class="px-2.5 py-2 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 text-[11px] font-bold transition flex items-center gap-1 cursor-pointer" title="Bersihkan seluruh tiket di kantong parkir ini">
+                                    <i class="fa-solid fa-broom"></i>
+                                    <span>Clear Data</span>
+                                </button>
+                            </form>
                             <button type="button" onclick="editLocation({{ json_encode($locEditPayload) }})" class="p-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs transition" title="Edit Kantong Parkir">
                                 <i class="fa-solid fa-pen-to-square"></i>
                             </button>
@@ -475,11 +484,35 @@
             </div>
         </div>
 
+        <!-- Bulk Action Bar Petugas Parkir -->
+        <div id="officer-bulk-bar" class="hidden mb-3 bg-rose-50 border border-rose-200 rounded-2xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div class="flex items-center gap-2 font-bold text-rose-800">
+                <i class="fa-solid fa-check-double text-rose-600"></i>
+                <span><strong id="officer-selected-count" class="font-black">0</strong> petugas parkir dipilih</span>
+            </div>
+            <div class="flex items-center gap-2">
+                <button type="button" onclick="clearOfficerSelection()" class="px-3 py-1.5 rounded-xl bg-white hover:bg-slate-50 text-slate-600 border border-slate-200 font-bold transition cursor-pointer">
+                    Batal Pilih
+                </button>
+                <form id="formBulkDeleteOfficers" action="{{ route('admin.parking.officers.destroy-multiple') }}" method="POST" class="inline" onsubmit="return submitBulkDeleteOfficers()">
+                    @csrf
+                    @method('DELETE')
+                    <div id="officer-bulk-delete-inputs"></div>
+                    <button type="submit" class="px-3.5 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-extrabold transition flex items-center gap-1.5 shadow-xs cursor-pointer">
+                        <i class="fa-solid fa-trash-can"></i> Hapus Terpilih
+                    </button>
+                </form>
+            </div>
+        </div>
+
         <!-- Tabel Petugas Parkir -->
         <div class="overflow-x-auto border border-slate-200 rounded-2xl">
             <table class="w-full text-left text-xs text-slate-600">
                 <thead class="bg-slate-50/80 text-slate-700 uppercase font-bold text-[10px] tracking-wider border-b border-slate-200">
                     <tr>
+                        <th class="py-3 px-3 text-center w-10">
+                            <input type="checkbox" id="checkAllOfficers" onclick="toggleCheckAllOfficers(this)" class="rounded border-slate-300 text-rose-600 focus:ring-rose-500 cursor-pointer" title="Pilih semua petugas">
+                        </th>
                         <th class="py-3 px-4">Petugas Lapangan</th>
                         <th class="py-3 px-4">Kredensial Login</th>
                         <th class="py-3 px-4">Wilayah Pos Bertugas</th>
@@ -491,6 +524,9 @@
                 <tbody class="divide-y divide-slate-100 bg-white">
                     @forelse($officers as $officer)
                         <tr class="hover:bg-slate-50/70 transition">
+                            <td class="py-3 px-3 text-center">
+                                <input type="checkbox" value="{{ $officer->id }}" class="officer-checkbox rounded border-slate-300 text-rose-600 focus:ring-rose-500 cursor-pointer" onchange="updateOfficerSelectedCount()">
+                            </td>
                             <!-- Petugas Lapangan -->
                             <td class="py-3 px-4">
                                 <div class="flex items-center gap-3">
@@ -593,7 +629,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="6" class="py-8 text-center text-slate-400">
+                            <td colspan="7" class="py-8 text-center text-slate-400">
                                 <i class="fa-solid fa-user-xmark text-3xl text-slate-300 mb-2"></i>
                                 <p class="font-bold text-slate-600">Belum Ada Petugas Parkir Terdaftar</p>
                                 <p class="text-xs text-slate-400 mt-0.5">Daftarkan petugas parkir agar mereka dapat login ke <code>/parkir</code> untuk scan karcis dan validasi lokasi.</p>
@@ -661,9 +697,12 @@
         <form id="formBulkAssign" action="{{ route('admin.parking.tickets.assign-location') }}" method="POST">
             @csrf
             <div class="mb-3 flex items-center justify-between gap-3 bg-slate-50 p-3 rounded-2xl border border-slate-200 text-xs">
-                <div class="flex items-center gap-2">
+                <div class="flex items-center gap-2 flex-wrap">
                     <span class="font-bold text-slate-700"><i class="fa-solid fa-list-check text-rose-600"></i> Aksi Plotting Masal:</span>
                     <span id="selectedCountBadge" class="bg-rose-100 text-rose-800 px-2 py-0.5 rounded-md font-bold">0 dipilih</span>
+                    <button type="button" onclick="selectAllTicketsBtn()" class="px-2.5 py-1 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 font-bold text-[11px] transition cursor-pointer">
+                        Pilih Semua
+                    </button>
                 </div>
                 <div class="flex items-center gap-2">
                     <select name="parking_location_id" id="bulkLocationSelect" required class="text-xs bg-white border border-slate-300 rounded-xl px-3 py-1.5 text-slate-800 font-bold focus:outline-none">
@@ -1542,9 +1581,81 @@
         updateSelectedCount();
     }
 
+    function selectAllTicketsBtn() {
+        const master = document.getElementById('checkAll');
+        const checkboxes = document.querySelectorAll('.ticket-checkbox');
+        const allChecked = checkboxes.length > 0 && document.querySelectorAll('.ticket-checkbox:checked').length === checkboxes.length;
+        checkboxes.forEach(cb => cb.checked = !allChecked);
+        if (master) {
+            master.checked = !allChecked;
+            master.indeterminate = false;
+        }
+        updateSelectedCount();
+    }
+
     function updateSelectedCount() {
-        const count = document.querySelectorAll('.ticket-checkbox:checked').length;
+        const all = document.querySelectorAll('.ticket-checkbox');
+        const checked = document.querySelectorAll('.ticket-checkbox:checked');
+        const count = checked.length;
         document.getElementById('selectedCountBadge').innerText = `${count} dipilih`;
+        const master = document.getElementById('checkAll');
+        if (master) {
+            master.checked = all.length > 0 && count === all.length;
+            master.indeterminate = count > 0 && count < all.length;
+        }
+    }
+
+    function toggleCheckAllOfficers(source) {
+        const checkboxes = document.querySelectorAll('.officer-checkbox');
+        checkboxes.forEach(cb => cb.checked = source.checked);
+        updateOfficerSelectedCount();
+    }
+
+    function clearOfficerSelection() {
+        const checkboxes = document.querySelectorAll('.officer-checkbox');
+        checkboxes.forEach(cb => cb.checked = false);
+        updateOfficerSelectedCount();
+    }
+
+    function updateOfficerSelectedCount() {
+        const all = document.querySelectorAll('.officer-checkbox');
+        const checked = document.querySelectorAll('.officer-checkbox:checked');
+        const count = checked.length;
+        const bar = document.getElementById('officer-bulk-bar');
+        const countEl = document.getElementById('officer-selected-count');
+        const master = document.getElementById('checkAllOfficers');
+
+        if (countEl) {
+            countEl.innerText = String(count);
+        }
+        if (bar) {
+            bar.classList.toggle('hidden', count === 0);
+        }
+        if (master) {
+            master.checked = all.length > 0 && count === all.length;
+            master.indeterminate = count > 0 && count < all.length;
+        }
+    }
+
+    function submitBulkDeleteOfficers() {
+        const checked = document.querySelectorAll('.officer-checkbox:checked');
+        if (checked.length === 0) {
+            alert('Silakan pilih minimal 1 petugas parkir untuk dihapus.');
+            return false;
+        }
+        if (!confirm(`Apakah Anda yakin ingin menghapus ${checked.length} akun petugas parkir yang dipilih secara permanen?`)) {
+            return false;
+        }
+        const container = document.getElementById('officer-bulk-delete-inputs');
+        container.innerHTML = '';
+        checked.forEach(cb => {
+            const input = document.createElement('input');
+            input.type = 'hidden';
+            input.name = 'officer_ids[]';
+            input.value = cb.value;
+            container.appendChild(input);
+        });
+        return true;
     }
 
     function submitBulkAssign() {

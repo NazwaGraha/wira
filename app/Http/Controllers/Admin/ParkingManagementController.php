@@ -12,6 +12,7 @@ use App\Models\ParkingQuotaSetting;
 use App\Models\ParkingTicket;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -801,5 +802,43 @@ class ParkingManagementController extends Controller
         $statusLabel = $officer->is_active ? 'diaktifkan' : 'dinonaktifkan';
 
         return redirect()->route('admin.parking.index')->with('success', "Status akun petugas {$officer->name} berhasil {$statusLabel}.");
+    }
+
+    /**
+     * Bersihkan seluruh data tiket kendaraan pada satu kantong parkir tertentu (Clear Data).
+     */
+    public function clearLocationData(ParkingLocation $location): RedirectResponse
+    {
+        $deletedCount = DB::transaction(function () use ($location): int {
+            return ParkingTicket::where('parking_location_id', $location->id)->delete();
+        });
+
+        return redirect()->back()->with('success', "Berhasil membersihkan (Clear Data) {$deletedCount} tiket kendaraan pada kantong parkir '{$location->name}'.");
+    }
+
+    /**
+     * Hapus beberapa akun petugas parkir sekaligus (bulk delete).
+     */
+    public function destroyMultipleOfficers(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'officer_ids' => 'required|array|min:1',
+            'officer_ids.*' => 'integer|exists:parking_officers,id',
+        ], [
+            'officer_ids.required' => 'Pilih setidaknya satu petugas parkir yang ingin dihapus.',
+            'officer_ids.min' => 'Pilih setidaknya satu petugas parkir yang ingin dihapus.',
+        ]);
+
+        $deletedCount = DB::transaction(function () use ($validated): int {
+            $officers = ParkingOfficer::whereIn('id', $validated['officer_ids'])->get();
+            foreach ($officers as $officer) {
+                $officer->locations()->detach();
+                $officer->delete();
+            }
+
+            return $officers->count();
+        });
+
+        return redirect()->back()->with('success', "Sebanyak {$deletedCount} akun petugas parkir terpilih berhasil dihapus.");
     }
 }

@@ -250,5 +250,12 @@ class CompetitionWithdrawalAndRefundTest extends TestCase
         $this->assertSame(30000, $team2->fresh()->refund_amount);
         $this->assertSame(1, AccountingTransaction::count());
         $this->assertSame(30000, AccountingTransaction::first()->amount);
+
+        // Semua regu (team1 & team2) sudah mundur -> tombol Cetak Kwitansi & Kartu Peserta harus nonaktif
+        $this->actingAs($admin)
+            ->get(route('admin.competition-registrations.show', $reg->id))
+            ->assertOk()
+            ->assertSee('Cetak Kwitansi (Nonaktif)')
+            ->assertSee('Cetak Kartu Peserta (Nonaktif)');
     }
 }

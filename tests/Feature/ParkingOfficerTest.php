@@ -617,4 +617,72 @@ class ParkingOfficerTest extends TestCase
 
         $this->assertFalse(Auth::guard('parking_officer')->check());
     }
+
+    public function test_admin_can_clear_location_data_and_bulk_delete_officers(): void
+    {
+        // Buat tiket di lokasi A dan lokasi B
+        $ticketA = ParkingTicket::create([
+            'parking_location_id' => $this->locationA->id,
+            'vehicle_type' => 'r4_car',
+            'license_plate' => 'F 1111 AA',
+            'driver_name' => 'Sopir A',
+            'status' => 'parked',
+            'is_public' => true,
+            'fee_amount' => 10000,
+            'payment_method' => 'cash',
+            'payment_status' => 'paid',
+        ]);
+        $ticketB = ParkingTicket::create([
+            'parking_location_id' => $this->locationB->id,
+            'vehicle_type' => 'r2_motor',
+            'license_plate' => 'F 2222 BB',
+            'driver_name' => 'Sopir B',
+            'status' => 'parked',
+            'is_public' => true,
+            'fee_amount' => 3000,
+            'payment_method' => 'cash',
+            'payment_status' => 'paid',
+        ]);
+
+        // Clear Data khusus lokasi A -> tiket A terhapus, tiket B tetap aman
+        $this->actingAs($this->admin)
+            ->delete(route('admin.parking.locations.clear-data', $this->locationA->id))
+            ->assertRedirect()
+            ->assertSessionHas('success');
+
+        $this->assertDatabaseMissing('parking_tickets', ['id' => $ticketA->id]);
+        $this->assertDatabaseHas('parking_tickets', ['id' => $ticketB->id]);
+
+        // Bulk delete petugas parkir
+        $off1 = ParkingOfficer::create([
+            'name' => 'Petugas Hapus 1',
+            'username' => 'hapus_1',
+            'password' => Hash::make('pass123'),
+            'is_active' => true,
+        ]);
+        $off2 = ParkingOfficer::create([
+            'name' => 'Petugas Hapus 2',
+            'username' => 'hapus_2',
+            'password' => Hash::make('pass123'),
+            'is_active' => true,
+        ]);
+        $offKeep = ParkingOfficer::create([
+            'name' => 'Petugas Tetap',
+            'username' => 'tetap_1',
+            'password' => Hash::make('pass123'),
+            'is_active' => true,
+        ]);
+        $off1->locations()->attach([$this->locationA->id]);
+
+        $this->actingAs($this->admin)
+            ->delete(route('admin.parking.officers.destroy-multiple'), [
+                'officer_ids' => [$off1->id, $off2->id],
+            ])
+            ->assertRedirect()
+            ->assertSessionHas('success');
+
+        $this->assertDatabaseMissing('parking_officers', ['id' => $off1->id]);
+        $this->assertDatabaseMissing('parking_officers', ['id' => $off2->id]);
+        $this->assertDatabaseHas('parking_officers', ['id' => $offKeep->id]);
+    }
 }
