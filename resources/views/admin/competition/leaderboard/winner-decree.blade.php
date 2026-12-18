@@ -38,10 +38,24 @@
             size: A4 portrait;
             margin: 0 0 12mm 0;
         }
-        html, body {
+        html,
+        body,
+        body > div,
+        body > div > div,
+        main,
+        main > div,
+        #sk-print-area {
             background: #ffffff !important;
             margin: 0 !important;
             padding: 0 !important;
+            width: 100% !important;
+            max-width: none !important;
+            height: auto !important;
+            min-height: 0 !important;
+            max-height: none !important;
+            overflow: visible !important;
+            display: block !important;
+            position: static !important;
         }
         aside,
         header,
@@ -50,21 +64,13 @@
         .no-print {
             display: none !important;
         }
-        main,
-        main > div,
-        #sk-print-area {
-            margin: 0 !important;
-            padding: 0 !important;
-            width: 100% !important;
-            max-width: none !important;
-            display: block !important;
-        }
         .sk-paper {
             box-shadow: none !important;
             border: none !important;
             margin: 0 !important;
             width: 100% !important;
             max-width: none !important;
+            height: auto !important;
             overflow: visible !important;
             break-after: page;
             page-break-after: always;
