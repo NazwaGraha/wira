@@ -406,6 +406,11 @@ class CompetitionWinnerDecreeService
         }
 
         $signers = $config['signers'];
+        $attachmentPages = $this->paginateAttachmentBlocks(
+            $attachmentSections,
+            $config['show_pmr_favorite'] ? $pmrFavoriteRows : [],
+            $config['show_juara_umum'] ? $juaraUmumRows : []
+        );
 
         return [
             'event' => $event,
@@ -421,9 +426,83 @@ class CompetitionWinnerDecreeService
                 'chair_nis' => $signers[1]['id_number'] ?? '',
             ],
             'sections' => $attachmentSections,
+            'attachment_pages' => $attachmentPages,
             'pmr_favorite' => $pmrFavoriteRows,
             'juara_umum' => $juaraUmumRows,
         ];
+    }
+
+    /**
+     * Bagi blok-blok tabel lampiran menjadi halaman-halaman A4 terpisah agar tidak menyambung panjang
+     * dan tidak ada tabel yang terpotong di tengah halaman.
+     *
+     * @param  array<int, array<string, mixed>>  $sections
+     * @param  array<int, array<string, mixed>>  $pmrFavoriteRows
+     * @param  array<int, array<string, mixed>>  $juaraUmumRows
+     * @return array<int, array<int, array<string, mixed>>>
+     */
+    protected function paginateAttachmentBlocks(array $sections, array $pmrFavoriteRows, array $juaraUmumRows): array
+    {
+        $blocks = [];
+
+        foreach ($sections as $section) {
+            foreach ($section['tables'] as $subIndex => $sub) {
+                $rowUnits = 4; // header judul + header tabel
+                foreach ($sub['rows'] as $row) {
+                    $memberCount = is_array($row['members'] ?? null) ? count($row['members']) : 0;
+                    $rowUnits += max(1.3, $memberCount * 0.95);
+                }
+
+                $blocks[] = [
+                    'type' => 'category',
+                    'section_title' => $subIndex === 0 ? ($section['number'].'. '.$section['title']) : null,
+                    'level' => $sub['level'],
+                    'rows' => $sub['rows'],
+                    'units' => $rowUnits,
+                ];
+            }
+        }
+
+        if (! empty($pmrFavoriteRows)) {
+            $blocks[] = [
+                'type' => 'summary',
+                'title' => 'PMR FAVORIT',
+                'rows' => $pmrFavoriteRows,
+                'units' => 6,
+            ];
+        }
+
+        if (! empty($juaraUmumRows)) {
+            $blocks[] = [
+                'type' => 'summary',
+                'title' => 'JUARA UMUM',
+                'rows' => $juaraUmumRows,
+                'units' => 7,
+            ];
+        }
+
+        $pages = [];
+        $currentPage = [];
+        $currentUnits = 0.0;
+        $firstPageLimit = 26.0; // Halaman Lampiran pertama punya judul "LAMPIRAN SURAT KEPUTUSAN"
+        $nextPageLimit = 29.0;
+
+        foreach ($blocks as $block) {
+            $limit = empty($pages) ? $firstPageLimit : $nextPageLimit;
+            if (! empty($currentPage) && ($currentUnits + $block['units']) > $limit) {
+                $pages[] = $currentPage;
+                $currentPage = [];
+                $currentUnits = 0.0;
+            }
+            $currentPage[] = $block;
+            $currentUnits += $block['units'];
+        }
+
+        if (! empty($currentPage)) {
+            $pages[] = $currentPage;
+        }
+
+        return $pages;
     }
 
     /**

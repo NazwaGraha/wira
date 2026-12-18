@@ -261,196 +261,220 @@
         </div>
     </form>
 
-    <!-- ================= LIVE PREVIEW A4 RESMI (FORMAT IDENTIK DOCX PMI) ================= -->
+    <!-- ================= LIVE PREVIEW A4 RESMI (FORMAT IDENTIK DOCX PMI, PER LEMBAR A4) ================= -->
+    @php
+        $attachmentPages = $decree['attachment_pages'] ?? [];
+        $totalPages = 1 + count($attachmentPages);
+    @endphp
     <div class="space-y-8 pt-2">
         <!-- HALAMAN 1: LEMBAR SURAT KEPUTUSAN -->
-        <div class="bg-white max-w-[210mm] mx-auto shadow-lg border border-slate-200 overflow-hidden text-slate-900">
-            <div class="w-full border-b border-slate-200">
-                <img src="{{ $headerInfo['url'] }}" alt="Kop Surat Resmi Palang Merah Indonesia" class="w-full h-auto block">
-            </div>
-
-            <div class="px-8 sm:px-14 py-8 space-y-5 text-[13px] leading-relaxed">
-                <div class="text-center space-y-1">
-                    <h1 class="text-lg font-black tracking-wide underline">SURAT KEPUTUSAN</h1>
-                    <div class="font-bold text-xs">No: {{ $config['sk_number'] }}</div>
-                    <div class="pt-3 font-extrabold text-sm leading-snug">
-                        TENTANG<br>
-                        @foreach($config['title_lines'] as $tLine)
-                            {{ $tLine }}@if(!$loop->last)<br>@endif
-                        @endforeach
-                    </div>
+        <div class="bg-white max-w-[210mm] min-h-[297mm] mx-auto shadow-lg border border-slate-200 overflow-hidden text-slate-900 flex flex-col justify-between">
+            <div>
+                <div class="w-full border-b border-slate-200">
+                    <img src="{{ $headerInfo['url'] }}" alt="Kop Surat Resmi Palang Merah Indonesia" class="w-full h-auto block">
                 </div>
 
-                <div class="space-y-3 pt-2">
-                    <div class="grid grid-cols-12 gap-2">
-                        <div class="col-span-3 font-bold">MENIMBANG</div>
-                        <div class="col-span-9 space-y-1 text-justify">
-                            @foreach($config['menimbang'] as $idx => $line)
-                                <p>{{ $idx + 1 }}. {{ $line }}</p>
+                <div class="px-10 sm:px-14 py-7 space-y-4 text-[13px] leading-relaxed">
+                    <div class="text-center space-y-0.5">
+                        <h1 class="text-lg font-black tracking-wide underline">SURAT KEPUTUSAN</h1>
+                        <div class="font-bold text-xs">No: {{ $config['sk_number'] }}</div>
+                        <div class="pt-3 font-extrabold text-sm leading-snug">
+                            TENTANG<br>
+                            @foreach($config['title_lines'] as $tLine)
+                                {{ $tLine }}@if(!$loop->last)<br>@endif
                             @endforeach
                         </div>
                     </div>
 
-                    <div class="grid grid-cols-12 gap-2">
-                        <div class="col-span-3 font-bold">MENGINGAT</div>
-                        <div class="col-span-9 space-y-1">
-                            @foreach($config['mengingat'] as $idx => $line)
-                                <p>{{ $idx + 1 }}. {{ $line }}</p>
-                            @endforeach
-                        </div>
-                    </div>
-
-                    <div class="grid grid-cols-12 gap-2">
-                        <div class="col-span-3 font-bold">MEMPERHATIKAN</div>
-                        <div class="col-span-9 space-y-1 text-justify">
-                            @foreach($config['memperhatikan'] as $line)
-                                <p>{{ $line }}</p>
-                            @endforeach
-                        </div>
-                    </div>
-                </div>
-
-                <div class="text-center font-black tracking-wider pt-2">MEMUTUSKAN</div>
-
-                <div class="space-y-2">
-                    <div class="font-bold">MENETAPKAN:</div>
-                    @foreach($config['menetapkan'] as $item)
-                        <div class="grid grid-cols-12 gap-2">
-                            <div class="col-span-2 font-bold">{{ $item['label'] ?? '' }}</div>
-                            <div class="col-span-10 text-justify">{{ !empty($item['label']) ? ': ' : '' }}{{ $item['text'] ?? '' }}</div>
-                        </div>
-                    @endforeach
-                </div>
-
-                <div class="pt-4 flex justify-end">
-                    <div class="text-left text-xs space-y-0.5 min-w-[200px]">
-                        <div>Ditetapkan di : <strong>{{ $config['city'] }}</strong></div>
-                        <div>Tanggal : <strong>{{ $config['decree_date'] }}</strong></div>
-                    </div>
-                </div>
-
-                <div class="pt-2">
-                    <div class="text-center font-bold text-xs mb-4">Menyetujui,</div>
-                    <div class="grid {{ count($signers) >= 3 ? 'grid-cols-3' : 'grid-cols-2' }} gap-6 text-center text-xs">
-                        @foreach($signers as $signer)
-                            <div>
-                                <div>{{ $signer['role'] ?? '' }}</div>
-                                <div class="h-16"></div>
-                                <div class="font-black underline">{{ $signer['name'] ?? '' }}</div>
-                                <div class="text-[11px]">{{ $signer['id_number'] ?? '' }}</div>
-                            </div>
-                        @endforeach
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- HALAMAN 2 DST: PREVIEW LAMPIRAN -->
-        <div class="bg-white max-w-[210mm] mx-auto shadow-lg border border-slate-200 overflow-hidden text-slate-900">
-            <div class="w-full border-b border-slate-200">
-                <img src="{{ $headerInfo['url'] }}" alt="Kop Surat Resmi Palang Merah Indonesia" class="w-full h-auto block">
-            </div>
-
-            <div class="px-8 sm:px-12 py-8 space-y-6 text-xs">
-                <div class="text-center border-b border-slate-300 pb-3">
-                    <h2 class="text-base font-black tracking-wide">LAMPIRAN SURAT KEPUTUSAN</h2>
-                    <div class="text-xs font-bold text-slate-600 mt-0.5">Nomor: {{ $config['sk_number'] }}</div>
-                </div>
-
-                @foreach($decree['sections'] as $section)
-                    <div class="space-y-3">
-                        <h3 class="font-black text-sm text-slate-900 uppercase">{{ $section['number'] }}. {{ $section['title'] }}</h3>
-                        @foreach($section['tables'] as $sub)
-                            <div class="space-y-1.5">
-                                <div class="font-extrabold text-xs text-red-700 uppercase tracking-wider">{{ $sub['level'] }}</div>
-                                <table class="w-full border-collapse border border-slate-400 text-xs">
-                                    <thead>
-                                        <tr class="bg-slate-100 text-slate-900 font-black">
-                                            <th class="border border-slate-400 px-2.5 py-1.5 w-10 text-center">No</th>
-                                            <th class="border border-slate-400 px-2.5 py-1.5 w-28 text-center">Peringkat</th>
-                                            <th class="border border-slate-400 px-3 py-1.5 text-left">Nama Sekolah</th>
-                                            @if($config['show_members'])
-                                                <th class="border border-slate-400 px-3 py-1.5 text-left">Nama Peserta</th>
-                                            @endif
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        @foreach($sub['rows'] as $row)
+                    <!-- Konsiderans dengan Hanging Indent & Titik Dua Lurus Vertikal -->
+                    <table class="w-full border-collapse text-[13px] leading-relaxed mt-3">
+                        <tbody>
+                            <tr>
+                                <td class="align-top font-bold py-1.5 pr-2 whitespace-nowrap w-[135px]">MENIMBANG</td>
+                                <td class="align-top font-bold py-1.5 px-1.5 w-[14px]">:</td>
+                                <td class="align-top py-1.5">
+                                    <table class="w-full border-collapse">
+                                        @foreach($config['menimbang'] as $idx => $line)
                                             <tr>
-                                                <td class="border border-slate-400 px-2.5 py-1.5 text-center align-top">{{ $row['no'] }}.</td>
-                                                <td class="border border-slate-400 px-2.5 py-1.5 text-center font-bold align-top">{{ $row['rank_label'] }}</td>
-                                                <td class="border border-slate-400 px-3 py-1.5 font-bold align-top">{{ $row['school_name'] }}</td>
-                                                @if($config['show_members'])
-                                                    <td class="border border-slate-400 px-3 py-1.5 align-top">
-                                                        @if(!empty($row['members']))
-                                                            <ol class="list-decimal list-inside space-y-0.5">
-                                                                @foreach($row['members'] as $memberName)
-                                                                    <li>{{ $memberName }}</li>
-                                                                @endforeach
-                                                            </ol>
-                                                        @else
-                                                            <span class="text-slate-400">-</span>
-                                                        @endif
-                                                    </td>
-                                                @endif
+                                                <td class="align-top pr-1.5 pb-1 w-[20px] whitespace-nowrap">{{ $idx + 1 }}.</td>
+                                                <td class="align-top pb-1 text-justify">{{ $line }}</td>
                                             </tr>
                                         @endforeach
-                                    </tbody>
-                                </table>
-                            </div>
-                        @endforeach
-                    </div>
-                @endforeach
+                                    </table>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td class="align-top font-bold py-1.5 pr-2 whitespace-nowrap">MENGINGAT</td>
+                                <td class="align-top font-bold py-1.5 px-1.5">:</td>
+                                <td class="align-top py-1.5">
+                                    <table class="w-full border-collapse">
+                                        @foreach($config['mengingat'] as $idx => $line)
+                                            <tr>
+                                                <td class="align-top pr-1.5 pb-0.5 w-[20px] whitespace-nowrap">{{ $idx + 1 }}.</td>
+                                                <td class="align-top pb-0.5">{{ $line }}</td>
+                                            </tr>
+                                        @endforeach
+                                    </table>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td class="align-top font-bold py-1.5 pr-2 whitespace-nowrap">MEMPERHATIKAN</td>
+                                <td class="align-top font-bold py-1.5 px-1.5">:</td>
+                                <td class="align-top py-1.5 text-justify">
+                                    @foreach($config['memperhatikan'] as $line)
+                                        <p class="mb-1 last:mb-0">{{ $line }}</p>
+                                    @endforeach
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
 
-                @if($config['show_pmr_favorite'])
-                    <div class="space-y-2 pt-2">
-                        <h3 class="font-black text-sm text-slate-900 uppercase">PMR FAVORIT</h3>
-                        <table class="w-full border-collapse border border-slate-400 text-xs">
-                            <thead>
-                                <tr class="bg-slate-100 text-slate-900 font-black">
-                                    <th class="border border-slate-400 px-2.5 py-1.5 w-12 text-center">No</th>
-                                    <th class="border border-slate-400 px-3 py-1.5 w-36 text-center">Tingkatan</th>
-                                    <th class="border border-slate-400 px-3 py-1.5 text-left">Nama Sekolah</th>
+                    <div class="text-center font-black tracking-wider pt-2">MEMUTUSKAN</div>
+
+                    <table class="w-full border-collapse text-[13px] leading-relaxed">
+                        <tbody>
+                            <tr>
+                                <td colspan="3" class="font-bold pb-1.5">MENETAPKAN:</td>
+                            </tr>
+                            @foreach($config['menetapkan'] as $item)
+                                <tr>
+                                    <td class="align-top font-bold py-1 pr-2 whitespace-nowrap w-[135px]">{{ $item['label'] ?? '' }}</td>
+                                    <td class="align-top font-bold py-1 px-1.5 w-[14px]">{{ !empty($item['label']) ? ':' : '' }}</td>
+                                    <td class="align-top py-1 text-justify">{{ $item['text'] ?? '' }}</td>
                                 </tr>
-                            </thead>
-                            <tbody>
-                                @foreach($decree['pmr_favorite'] as $fav)
-                                    <tr>
-                                        <td class="border border-slate-400 px-2.5 py-1.5 text-center">{{ $fav['no'] }}.</td>
-                                        <td class="border border-slate-400 px-3 py-1.5 text-center font-bold">{{ $fav['level'] }}</td>
-                                        <td class="border border-slate-400 px-3 py-1.5 font-bold">{{ $fav['school_name'] }}</td>
-                                    </tr>
-                                @endforeach
-                            </tbody>
+                            @endforeach
+                        </tbody>
+                    </table>
+
+                    <div class="pt-4 flex justify-end">
+                        <table class="text-xs border-collapse min-w-[210px]">
+                            <tr>
+                                <td class="pr-2 py-0.5">Ditetapkan di</td>
+                                <td class="pr-2 py-0.5">:</td>
+                                <td class="font-bold py-0.5">{{ $config['city'] }}</td>
+                            </tr>
+                            <tr>
+                                <td class="pr-2 py-0.5">Tanggal</td>
+                                <td class="pr-2 py-0.5">:</td>
+                                <td class="font-bold py-0.5">{{ $config['decree_date'] }}</td>
+                            </tr>
                         </table>
                     </div>
-                @endif
 
-                @if($config['show_juara_umum'])
-                    <div class="space-y-2 pt-2">
-                        <h3 class="font-black text-sm text-slate-900 uppercase">JUARA UMUM</h3>
-                        <table class="w-full border-collapse border border-slate-400 text-xs">
-                            <thead>
-                                <tr class="bg-slate-100 text-slate-900 font-black">
-                                    <th class="border border-slate-400 px-2.5 py-1.5 w-12 text-center">No</th>
-                                    <th class="border border-slate-400 px-3 py-1.5 w-36 text-center">Tingkatan</th>
-                                    <th class="border border-slate-400 px-3 py-1.5 text-left">Nama Sekolah</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @foreach($decree['juara_umum'] as $ju)
-                                    <tr>
-                                        <td class="border border-slate-400 px-2.5 py-1.5 text-center">{{ $ju['no'] }}.</td>
-                                        <td class="border border-slate-400 px-3 py-1.5 text-center font-bold">{{ $ju['level'] }}</td>
-                                        <td class="border border-slate-400 px-3 py-1.5 font-bold">{{ $ju['school_name'] }}</td>
-                                    </tr>
-                                @endforeach
-                            </tbody>
-                        </table>
+                    <div class="pt-2">
+                        <div class="text-center font-bold text-xs mb-4">Menyetujui,</div>
+                        <div class="grid {{ count($signers) >= 3 ? 'grid-cols-3' : 'grid-cols-2' }} gap-6 text-center text-xs">
+                            @foreach($signers as $signer)
+                                <div>
+                                    <div>{{ $signer['role'] ?? '' }}</div>
+                                    <div class="h-16"></div>
+                                    <div class="font-black underline">{{ $signer['name'] ?? '' }}</div>
+                                    <div class="text-[11px]">{{ $signer['id_number'] ?? '' }}</div>
+                                </div>
+                            @endforeach
+                        </div>
                     </div>
-                @endif
+                </div>
+            </div>
+
+            <div class="px-10 py-3 text-right text-[10px] text-slate-400 border-t border-slate-100">
+                Halaman 1 dari {{ $totalPages }}
             </div>
         </div>
+
+        <!-- HALAMAN 2 DST: TIAP LEMBAR A4 LAMPIRAN TERPISAH RAPI -->
+        @foreach($attachmentPages as $pageIndex => $pageBlocks)
+            <div class="bg-white max-w-[210mm] min-h-[297mm] mx-auto shadow-lg border border-slate-200 overflow-hidden text-slate-900 flex flex-col justify-between">
+                <div>
+                    <div class="w-full border-b border-slate-200">
+                        <img src="{{ $headerInfo['url'] }}" alt="Kop Surat Resmi Palang Merah Indonesia" class="w-full h-auto block">
+                    </div>
+
+                    <div class="px-8 sm:px-12 py-6 space-y-5 text-xs">
+                        @if($pageIndex === 0)
+                            <div class="text-center border-b border-slate-300 pb-2.5">
+                                <h2 class="text-base font-black tracking-wide">LAMPIRAN SURAT KEPUTUSAN</h2>
+                                <div class="text-xs font-bold text-slate-600 mt-0.5">Nomor: {{ $config['sk_number'] }}</div>
+                            </div>
+                        @endif
+
+                        @foreach($pageBlocks as $block)
+                            @if($block['type'] === 'category')
+                                <div class="space-y-1.5">
+                                    @if(!empty($block['section_title']))
+                                        <h3 class="font-black text-sm text-slate-900 uppercase pt-1">{{ $block['section_title'] }}</h3>
+                                    @endif
+                                    <div class="font-extrabold text-xs text-red-700 uppercase tracking-wider">{{ $block['level'] }}</div>
+                                    <table class="w-full border-collapse border border-slate-400 text-xs">
+                                        <thead>
+                                            <tr class="bg-slate-100 text-slate-900 font-black">
+                                                <th class="border border-slate-400 px-2.5 py-1.5 w-10 text-center">No</th>
+                                                <th class="border border-slate-400 px-2.5 py-1.5 w-28 text-center">Peringkat</th>
+                                                <th class="border border-slate-400 px-3 py-1.5 text-left">Nama Sekolah</th>
+                                                @if($config['show_members'])
+                                                    <th class="border border-slate-400 px-3 py-1.5 text-left">Nama Peserta</th>
+                                                @endif
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            @foreach($block['rows'] as $row)
+                                                <tr>
+                                                    <td class="border border-slate-400 px-2.5 py-1.5 text-center align-top">{{ $row['no'] }}.</td>
+                                                    <td class="border border-slate-400 px-2.5 py-1.5 text-center font-bold align-top">{{ $row['rank_label'] }}</td>
+                                                    <td class="border border-slate-400 px-3 py-1.5 font-bold align-top">{{ $row['school_name'] }}</td>
+                                                    @if($config['show_members'])
+                                                        <td class="border border-slate-400 px-3 py-1.5 align-top">
+                                                            @if(!empty($row['members']))
+                                                                <table class="w-full border-collapse">
+                                                                    @foreach($row['members'] as $mIdx => $memberName)
+                                                                        <tr>
+                                                                            <td class="align-top pr-1 w-[18px]">{{ $mIdx + 1 }}.</td>
+                                                                            <td class="align-top">{{ $memberName }}</td>
+                                                                        </tr>
+                                                                    @endforeach
+                                                                </table>
+                                                            @else
+                                                                <span class="text-slate-400">-</span>
+                                                            @endif
+                                                        </td>
+                                                    @endif
+                                                </tr>
+                                            @endforeach
+                                        </tbody>
+                                    </table>
+                                </div>
+                            @else
+                                <div class="space-y-1.5 pt-1">
+                                    <h3 class="font-black text-sm text-slate-900 uppercase">{{ $block['title'] }}</h3>
+                                    <table class="w-full border-collapse border border-slate-400 text-xs">
+                                        <thead>
+                                            <tr class="bg-slate-100 text-slate-900 font-black">
+                                                <th class="border border-slate-400 px-2.5 py-1.5 w-12 text-center">No</th>
+                                                <th class="border border-slate-400 px-3 py-1.5 w-36 text-center">Tingkatan</th>
+                                                <th class="border border-slate-400 px-3 py-1.5 text-left">Nama Sekolah</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            @foreach($block['rows'] as $sumRow)
+                                                <tr>
+                                                    <td class="border border-slate-400 px-2.5 py-1.5 text-center">{{ $sumRow['no'] }}.</td>
+                                                    <td class="border border-slate-400 px-3 py-1.5 text-center font-bold">{{ $sumRow['level'] }}</td>
+                                                    <td class="border border-slate-400 px-3 py-1.5 font-bold">{{ $sumRow['school_name'] }}</td>
+                                                </tr>
+                                            @endforeach
+                                        </tbody>
+                                    </table>
+                                </div>
+                            @endif
+                        @endforeach
+                    </div>
+                </div>
+
+                <div class="px-10 py-3 text-right text-[10px] text-slate-400 border-t border-slate-100">
+                    Halaman {{ $pageIndex + 2 }} dari {{ $totalPages }}
+                </div>
+            </div>
+        @endforeach
     </div>
 </div>
 @endsection

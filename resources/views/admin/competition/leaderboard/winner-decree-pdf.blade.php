@@ -55,25 +55,35 @@
     <table class="meta-table" style="margin-top: 14px;">
         <tr>
             <td style="width: 24%;" class="bold">MENIMBANG</td>
-            <td style="width: 3%;">:</td>
-            <td class="justify">
-                @foreach($config['menimbang'] as $idx => $line)
-                    {{ $idx + 1 }}. {{ $line }}@if(!$loop->last)<br>@endif
-                @endforeach
+            <td style="width: 3%;" class="bold">:</td>
+            <td>
+                <table style="width: 100%; border-collapse: collapse;">
+                    @foreach($config['menimbang'] as $idx => $line)
+                        <tr>
+                            <td style="width: 18px; vertical-align: top; padding: 1px 0;">{{ $idx + 1 }}.</td>
+                            <td style="vertical-align: top; padding: 1px 0;" class="justify">{{ $line }}</td>
+                        </tr>
+                    @endforeach
+                </table>
             </td>
         </tr>
         <tr>
             <td class="bold">MENGINGAT</td>
-            <td>:</td>
+            <td class="bold">:</td>
             <td>
-                @foreach($config['mengingat'] as $idx => $line)
-                    {{ $idx + 1 }}. {{ $line }}@if(!$loop->last)<br>@endif
-                @endforeach
+                <table style="width: 100%; border-collapse: collapse;">
+                    @foreach($config['mengingat'] as $idx => $line)
+                        <tr>
+                            <td style="width: 18px; vertical-align: top; padding: 1px 0;">{{ $idx + 1 }}.</td>
+                            <td style="vertical-align: top; padding: 1px 0;">{{ $line }}</td>
+                        </tr>
+                    @endforeach
+                </table>
             </td>
         </tr>
         <tr>
             <td class="bold">MEMPERHATIKAN</td>
-            <td>:</td>
+            <td class="bold">:</td>
             <td class="justify">
                 @foreach($config['memperhatikan'] as $line)
                     {{ $line }}@if(!$loop->last)<br>@endif
@@ -88,8 +98,8 @@
         <tr><td colspan="3" class="bold">MENETAPKAN:</td></tr>
         @foreach($config['menetapkan'] as $item)
             <tr>
-                <td style="width: 18%;" class="bold">{{ $item['label'] ?? '' }}</td>
-                <td style="width: 3%;">{{ !empty($item['label']) ? ':' : '' }}</td>
+                <td style="width: 24%;" class="bold">{{ $item['label'] ?? '' }}</td>
+                <td style="width: 3%;" class="bold">{{ !empty($item['label']) ? ':' : '' }}</td>
                 <td class="justify">{{ $item['text'] ?? '' }}</td>
             </tr>
         @endforeach
