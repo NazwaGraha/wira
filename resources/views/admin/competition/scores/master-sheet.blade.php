@@ -21,6 +21,20 @@
 @section('content')
 <div class="space-y-6">
 
+    @if(session('success'))
+        <div class="bg-emerald-50 border border-emerald-200 text-emerald-800 px-5 py-4 rounded-2xl flex items-center gap-3 shadow-xs">
+            <i class="fa-solid fa-circle-check text-emerald-500 text-xl shrink-0"></i>
+            <div class="text-sm font-semibold">{{ session('success') }}</div>
+        </div>
+    @endif
+
+    @if($errors->any())
+        <div class="bg-rose-50 border border-rose-200 text-rose-800 px-5 py-4 rounded-2xl flex items-center gap-3 shadow-xs">
+            <i class="fa-solid fa-circle-exclamation text-rose-500 text-xl shrink-0"></i>
+            <div class="text-sm font-semibold">{{ $errors->first() }}</div>
+        </div>
+    @endif
+
     <!-- Event Selector -->
     @include('admin.competition.partials.event-selector')
 
@@ -54,6 +68,10 @@
             <input type="hidden" name="level" value="{{ $level }}">
             @if(request('event_id'))
                 <input type="hidden" name="event_id" value="{{ request('event_id') }}">
+            @endif
+            @if(($sortBy ?? 'default') !== 'default')
+                <input type="hidden" name="sort_by" value="{{ $sortBy }}">
+                <input type="hidden" name="sort_dir" value="{{ $sortDir ?? 'asc' }}">
             @endif
 
             <!-- Pilih Sekolah / Pangkalan -->
@@ -182,14 +200,82 @@
             </div>
         </div>
 
+        <!-- Bulk Action Bar (Muncul saat ada regu dicentang) -->
+        <div id="master-bulk-action-bar" class="hidden bg-rose-50 border-b border-rose-200 px-5 py-3 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-2 text-xs font-bold text-rose-800">
+                <i class="fa-solid fa-check-double text-rose-600"></i>
+                <span><strong id="master-bulk-selected-count" class="font-black">0</strong> regu peserta dipilih</span>
+            </div>
+            <div class="flex items-center gap-2">
+                <button type="button" id="master-bulk-clear-btn" class="px-3 py-1.5 rounded-xl bg-white hover:bg-slate-50 text-slate-600 border border-slate-200 text-xs font-bold transition cursor-pointer">
+                    Batal Pilih
+                </button>
+                <form id="master-bulk-delete-form" action="{{ route('admin.competition-scores.master-sheet.destroy-multiple') }}" method="POST" class="inline">
+                    @csrf
+                    @method('DELETE')
+                    <div id="master-bulk-delete-inputs"></div>
+                    <button type="submit" class="px-3.5 py-1.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-extrabold shadow-xs transition flex items-center gap-1.5 cursor-pointer">
+                        <i class="fa-solid fa-trash-can"></i>
+                        <span>Hapus Terpilih</span>
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        @php
+            $currentSortBy = $sortBy ?? 'default';
+            $currentSortDir = $sortDir ?? 'asc';
+            $makeSortUrl = function (string $column) use ($currentSortBy, $currentSortDir): string {
+                $nextDir = ($currentSortBy === $column && $currentSortDir === 'asc') ? 'desc' : 'asc';
+
+                return route('admin.competition-scores.master-sheet', array_merge(request()->query(), [
+                    'sort_by' => $column,
+                    'sort_dir' => $nextDir,
+                ]));
+            };
+            $sortIcon = function (string $column) use ($currentSortBy, $currentSortDir): string {
+                if ($currentSortBy !== $column) {
+                    return 'fa-sort text-slate-500';
+                }
+
+                return $currentSortDir === 'asc'
+                    ? 'fa-sort-up text-amber-400'
+                    : 'fa-sort-down text-amber-400';
+            };
+        @endphp
+
         <div class="overflow-x-auto">
             <table class="w-full text-left text-xs border-collapse">
                 <thead>
                     <tr class="bg-slate-900 text-white uppercase text-[11px] tracking-wider font-black">
-                        <th class="py-3.5 px-4 w-14 text-center border-r border-slate-800">NO. URUT</th>
-                        <th class="py-3.5 px-3 w-20 text-center border-r border-slate-800">TINGKAT</th>
-                        <th class="py-3.5 px-4 border-r border-slate-800">ASAL SEKOLAH / PANGKALAN</th>
-                        <th class="py-3.5 px-4 border-r border-slate-800">CABANG MATA LOMBA</th>
+                        <th class="py-3.5 px-3 w-10 text-center border-r border-slate-800">
+                            <input type="checkbox" id="select-all-master-teams" title="Pilih semua regu yang tampil"
+                                class="w-4 h-4 rounded border-slate-500 text-red-600 focus:ring-red-500 cursor-pointer align-middle">
+                        </th>
+                        <th class="py-3.5 px-4 w-20 text-center border-r border-slate-800">
+                            <a href="{{ $makeSortUrl('order_number') }}" class="inline-flex items-center justify-center gap-1.5 hover:text-amber-300 transition {{ $currentSortBy === 'order_number' ? 'text-amber-300' : '' }}" title="Urutkan berdasarkan No. Urut">
+                                <span>NO. URUT</span>
+                                <i class="fa-solid {{ $sortIcon('order_number') }}"></i>
+                            </a>
+                        </th>
+                        <th class="py-3.5 px-3 w-24 text-center border-r border-slate-800">
+                            <a href="{{ $makeSortUrl('level') }}" class="inline-flex items-center justify-center gap-1.5 hover:text-amber-300 transition {{ $currentSortBy === 'level' ? 'text-amber-300' : '' }}" title="Urutkan berdasarkan Tingkat">
+                                <span>TINGKAT</span>
+                                <i class="fa-solid {{ $sortIcon('level') }}"></i>
+                            </a>
+                        </th>
+                        <th class="py-3.5 px-4 border-r border-slate-800">
+                            <a href="{{ $makeSortUrl('school_name') }}" class="inline-flex items-center gap-1.5 hover:text-amber-300 transition {{ $currentSortBy === 'school_name' ? 'text-amber-300' : '' }}" title="Urutkan berdasarkan Asal Sekolah">
+                                <span>ASAL SEKOLAH / PANGKALAN</span>
+                                <i class="fa-solid {{ $sortIcon('school_name') }}"></i>
+                            </a>
+                        </th>
+                        <th class="py-3.5 px-4 border-r border-slate-800">
+                            <a href="{{ $makeSortUrl('category') }}" class="inline-flex items-center gap-1.5 hover:text-amber-300 transition {{ $currentSortBy === 'category' ? 'text-amber-300' : '' }}" title="Urutkan berdasarkan Cabang Mata Lomba">
+                                <span>CABANG MATA LOMBA</span>
+                                <i class="fa-solid {{ $sortIcon('category') }}"></i>
+                            </a>
+                        </th>
                         <th class="py-3.5 px-4 border-r border-slate-800">NAMA REGU</th>
                         <th class="py-3.5 px-4 border-r border-slate-800 text-center">JURI PENILAI</th>
                         <th class="py-3.5 px-3 text-center border-r border-slate-800 w-28">NILAI PRAKTIK</th>
@@ -232,6 +318,11 @@
                             };
                         @endphp
                         <tr class="hover:bg-slate-50/90 transition {{ $score?->rank == 1 ? 'bg-yellow-50/70 font-bold' : ($score?->rank == 2 ? 'bg-blue-50/60 font-bold' : ($score?->rank == 3 ? 'bg-emerald-50/50 font-bold' : '')) }}">
+                            <!-- Checkbox Pilih -->
+                            <td class="py-3.5 px-3 text-center border-r border-slate-100">
+                                <input type="checkbox" value="{{ $team->id }}" class="master-team-checkbox w-4 h-4 rounded border-slate-300 text-red-600 focus:ring-red-500 cursor-pointer align-middle">
+                            </td>
+
                             <!-- No. Urut -->
                             <td class="py-3.5 px-4 font-mono text-center font-black text-slate-800 border-r border-slate-100">
                                 @if(!empty($team->order_number))
@@ -388,7 +479,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="11" class="text-center py-12 text-slate-400">
+                            <td colspan="12" class="text-center py-12 text-slate-400">
                                 <div class="max-w-sm mx-auto space-y-3">
                                     <div class="text-slate-300 text-4xl">
                                         <i class="fa-solid fa-folder-open"></i>
@@ -413,4 +504,103 @@
     </div>
 
 </div>
+
+<script>
+(function () {
+    var selectAll = document.getElementById('select-all-master-teams');
+    var bulkBar = document.getElementById('master-bulk-action-bar');
+    var countEl = document.getElementById('master-bulk-selected-count');
+    var clearBtn = document.getElementById('master-bulk-clear-btn');
+    var deleteForm = document.getElementById('master-bulk-delete-form');
+    var inputsContainer = document.getElementById('master-bulk-delete-inputs');
+
+    function getCheckboxes() {
+        return document.querySelectorAll('.master-team-checkbox');
+    }
+
+    function updateBulkUi() {
+        var boxes = getCheckboxes();
+        var selected = [];
+        for (var i = 0; i < boxes.length; i++) {
+            if (boxes[i].checked) {
+                selected.push(boxes[i].value);
+            }
+        }
+
+        if (countEl) {
+            countEl.textContent = String(selected.length);
+        }
+
+        if (bulkBar) {
+            if (selected.length > 0) {
+                bulkBar.classList.remove('hidden');
+            } else {
+                bulkBar.classList.add('hidden');
+            }
+        }
+
+        if (selectAll) {
+            selectAll.checked = boxes.length > 0 && selected.length === boxes.length;
+            selectAll.indeterminate = selected.length > 0 && selected.length < boxes.length;
+        }
+    }
+
+    if (selectAll) {
+        selectAll.addEventListener('change', function () {
+            var boxes = getCheckboxes();
+            for (var i = 0; i < boxes.length; i++) {
+                boxes[i].checked = selectAll.checked;
+            }
+            updateBulkUi();
+        });
+    }
+
+    var boxes = getCheckboxes();
+    for (var j = 0; j < boxes.length; j++) {
+        boxes[j].addEventListener('change', updateBulkUi);
+    }
+
+    if (clearBtn) {
+        clearBtn.addEventListener('click', function () {
+            var all = getCheckboxes();
+            for (var i = 0; i < all.length; i++) {
+                all[i].checked = false;
+            }
+            updateBulkUi();
+        });
+    }
+
+    if (deleteForm && inputsContainer) {
+        deleteForm.addEventListener('submit', function (e) {
+            var all = getCheckboxes();
+            var selected = [];
+            for (var i = 0; i < all.length; i++) {
+                if (all[i].checked) {
+                    selected.push(all[i].value);
+                }
+            }
+
+            if (selected.length === 0) {
+                e.preventDefault();
+                alert('Pilih setidaknya satu regu peserta terlebih dahulu.');
+                return;
+            }
+
+            if (!confirm('PERINGATAN: Hapus ' + selected.length + ' regu peserta terpilih beserta seluruh nilai terkaitnya secara permanen?')) {
+                e.preventDefault();
+                return;
+            }
+
+            inputsContainer.innerHTML = '';
+            for (var k = 0; k < selected.length; k++) {
+                var input = document.createElement('input');
+                input.type = 'hidden';
+                input.name = 'team_ids[]';
+                input.value = selected[k];
+                inputsContainer.appendChild(input);
+            }
+        });
+    }
+})();
+</script>
 @endsection

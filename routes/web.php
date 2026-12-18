@@ -356,6 +356,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::get('/competition-scores', [CompetitionScoreController::class, 'index'])->name('competition-scores.index');
         Route::get('/competition-scores-master', [CompetitionScoreController::class, 'masterSheet'])->name('competition-scores.master-sheet');
         Route::get('/competition-scores-master/export-excel', [CompetitionScoreController::class, 'exportMasterSheetExcel'])->name('competition-scores.master-sheet.export-excel');
+        Route::delete('/competition-scores-master/destroy-multiple', [CompetitionScoreController::class, 'destroyMultipleMasterTeams'])->name('competition-scores.master-sheet.destroy-multiple');
         Route::get('/competition-scores/{category}/input', [CompetitionScoreController::class, 'input'])->name('competition-scores.input');
         Route::get('/competition-scores/{category}/grid', [CompetitionScoreController::class, 'gridScore'])->name('competition-scores.grid');
         Route::post('/competition-scores/{category}/grid-save', [CompetitionScoreController::class, 'saveGridScore'])->name('competition-scores.grid-save');

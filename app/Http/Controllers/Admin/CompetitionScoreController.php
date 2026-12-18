@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\CompetitionCategory;
 use App\Models\CompetitionEvent;
+use App\Models\CompetitionJuryScore;
 use App\Models\CompetitionParticipantTeam;
 use App\Models\CompetitionRegistration;
 use App\Models\CompetitionScore;
@@ -12,6 +13,7 @@ use App\Models\CompetitionScorePhoto;
 use App\Models\User;
 use App\Services\CompetitionSpreadsheetService;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
@@ -1597,6 +1599,12 @@ class CompetitionScoreController extends Controller
         $schoolName = $request->query('school_name', 'all');
         $categoryId = $request->query('category_id', 'all');
         $search = trim((string) $request->query('search', ''));
+        $sortBy = (string) $request->query('sort_by', 'default');
+        if (! in_array($sortBy, ['default', 'order_number', 'level', 'school_name', 'category'], true)) {
+            $sortBy = 'default';
+        }
+        $sortDir = strtolower((string) $request->query('sort_dir', 'asc')) === 'desc' ? 'desc' : 'asc';
+        $dirMultiplier = $sortDir === 'desc' ? -1 : 1;
 
         // Ambil daftar sekolah terdaftar untuk dropdown filter
         $schools = CompetitionRegistration::where('status', 'verified')
@@ -1666,24 +1674,84 @@ class CompetitionScoreController extends Controller
             });
         }
 
+        $levelRankMap = ['Mula' => 1, 'Madya' => 2, 'Wira' => 3];
+
+        $compareOrder = function (CompetitionParticipantTeam $a, CompetitionParticipantTeam $b, int $mult = 1): int {
+            $ordA = trim((string) ($a->order_number ?? ''));
+            $ordB = trim((string) ($b->order_number ?? ''));
+            $emptyA = $ordA === '';
+            $emptyB = $ordB === '';
+            if ($emptyA !== $emptyB) {
+                return $emptyA ? 1 : -1;
+            }
+            if ($ordA !== $ordB) {
+                return strnatcasecmp($ordA, $ordB) * $mult;
+            }
+
+            return 0;
+        };
+
         $teams = $teamsQuery->orderBy('competition_category_id')
             ->get()
-            ->sort(function (CompetitionParticipantTeam $a, CompetitionParticipantTeam $b): int {
+            ->sort(function (CompetitionParticipantTeam $a, CompetitionParticipantTeam $b) use ($sortBy, $dirMultiplier, $levelRankMap, $compareOrder): int {
+                if ($sortBy === 'order_number') {
+                    $cmp = $compareOrder($a, $b, $dirMultiplier);
+                    if ($cmp !== 0) {
+                        return $cmp;
+                    }
+                    if ((int) $a->competition_category_id !== (int) $b->competition_category_id) {
+                        return (int) $a->competition_category_id <=> (int) $b->competition_category_id;
+                    }
+
+                    return (int) $a->id <=> (int) $b->id;
+                }
+
+                if ($sortBy === 'level') {
+                    $lvlA = $levelRankMap[$a->category?->level ?? $a->registration?->level ?? ''] ?? 99;
+                    $lvlB = $levelRankMap[$b->category?->level ?? $b->registration?->level ?? ''] ?? 99;
+                    if ($lvlA !== $lvlB) {
+                        return ($lvlA <=> $lvlB) * $dirMultiplier;
+                    }
+                    $cmp = $compareOrder($a, $b, 1);
+                    if ($cmp !== 0) {
+                        return $cmp;
+                    }
+
+                    return (int) $a->id <=> (int) $b->id;
+                }
+
+                if ($sortBy === 'school_name') {
+                    $schA = trim((string) ($a->registration?->school_name ?: $a->team_name));
+                    $schB = trim((string) ($b->registration?->school_name ?: $b->team_name));
+                    $cmp = strcasecmp($schA, $schB) * $dirMultiplier;
+                    if ($cmp !== 0) {
+                        return $cmp;
+                    }
+                    $catCmp = strcasecmp((string) ($a->category?->name ?? ''), (string) ($b->category?->name ?? ''));
+                    if ($catCmp !== 0) {
+                        return $catCmp;
+                    }
+
+                    return $compareOrder($a, $b, 1) ?: ((int) $a->id <=> (int) $b->id);
+                }
+
+                if ($sortBy === 'category') {
+                    $catA = trim((string) ($a->category?->name ?? '').' '.(string) ($a->category?->gender_category ?? ''));
+                    $catB = trim((string) ($b->category?->name ?? '').' '.(string) ($b->category?->gender_category ?? ''));
+                    $cmp = strcasecmp($catA, $catB) * $dirMultiplier;
+                    if ($cmp !== 0) {
+                        return $cmp;
+                    }
+
+                    return $compareOrder($a, $b, 1) ?: ((int) $a->id <=> (int) $b->id);
+                }
+
+                // Default: kelompokkan per cabang lalu urutkan nomor urut secara natural
                 if ((int) $a->competition_category_id !== (int) $b->competition_category_id) {
                     return (int) $a->competition_category_id <=> (int) $b->competition_category_id;
                 }
-                $ordA = trim((string) ($a->order_number ?? ''));
-                $ordB = trim((string) ($b->order_number ?? ''));
-                $emptyA = $ordA === '';
-                $emptyB = $ordB === '';
-                if ($emptyA !== $emptyB) {
-                    return $emptyA ? 1 : -1;
-                }
-                if ($ordA !== $ordB) {
-                    return strnatcasecmp($ordA, $ordB);
-                }
 
-                return (int) $a->id <=> (int) $b->id;
+                return $compareOrder($a, $b, 1) ?: ((int) $a->id <=> (int) $b->id);
             })
             ->values();
 
@@ -1703,11 +1771,40 @@ class CompetitionScoreController extends Controller
             'categoryId',
             'categories',
             'search',
+            'sortBy',
+            'sortDir',
             'teams',
             'totalTeams',
             'scoredTeams',
             'unscoredTeams'
         ));
+    }
+
+    /**
+     * Hapus beberapa regu peserta sekaligus dari Lembar Skor Utama (bulk delete).
+     */
+    public function destroyMultipleMasterTeams(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'team_ids' => 'required|array|min:1',
+            'team_ids.*' => 'integer|exists:competition_participant_teams,id',
+        ], [
+            'team_ids.required' => 'Pilih setidaknya satu regu peserta yang ingin dihapus.',
+            'team_ids.min' => 'Pilih setidaknya satu regu peserta yang ingin dihapus.',
+        ]);
+
+        $deletedCount = DB::transaction(function () use ($validated): int {
+            $ids = $validated['team_ids'];
+
+            CompetitionScore::whereIn('competition_participant_team_id', $ids)->delete();
+            if (class_exists(CompetitionJuryScore::class)) {
+                CompetitionJuryScore::whereIn('competition_participant_team_id', $ids)->delete();
+            }
+
+            return CompetitionParticipantTeam::whereIn('id', $ids)->delete();
+        });
+
+        return redirect()->back()->with('success', "Sebanyak {$deletedCount} regu peserta terpilih beserta nilai terkait berhasil dihapus dari Lembar Skor Utama.");
     }
 
     /**
