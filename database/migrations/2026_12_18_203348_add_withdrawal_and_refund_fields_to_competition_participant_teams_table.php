@@ -13,7 +13,7 @@ return new class extends Migration
     {
         Schema::table('competition_participant_teams', function (Blueprint $table) {
             if (! Schema::hasColumn('competition_participant_teams', 'withdrawal_status')) {
-                $table->string('withdrawal_status', 30)->nullable()->after('is_active')->index();
+                $table->string('withdrawal_status', 30)->nullable()->after('is_active')->index('cpt_withdrawal_status_idx');
             }
             if (! Schema::hasColumn('competition_participant_teams', 'withdrawn_at')) {
                 $table->timestamp('withdrawn_at')->nullable()->after('withdrawal_status');
@@ -28,13 +28,13 @@ return new class extends Migration
                 $table->unsignedBigInteger('refund_amount')->default(0)->after('refund_policy');
             }
             if (! Schema::hasColumn('competition_participant_teams', 'refund_status')) {
-                $table->string('refund_status', 30)->nullable()->after('refund_amount')->index();
+                $table->string('refund_status', 30)->nullable()->after('refund_amount')->index('cpt_refund_status_idx');
             }
             if (! Schema::hasColumn('competition_participant_teams', 'refunded_at')) {
                 $table->timestamp('refunded_at')->nullable()->after('refund_status');
             }
             if (! Schema::hasColumn('competition_participant_teams', 'refund_accounting_transaction_id')) {
-                $table->unsignedBigInteger('refund_accounting_transaction_id')->nullable()->after('refunded_at')->index();
+                $table->unsignedBigInteger('refund_accounting_transaction_id')->nullable()->after('refunded_at')->index('cpt_refund_acc_tx_id_idx');
             }
         });
     }
