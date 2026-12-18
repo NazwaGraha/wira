@@ -1895,4 +1895,146 @@ class CompetitionController extends Controller
             return $item;
         });
     }
+
+    /**
+     * Halaman Pengumuman Pemenang & Rekap Juara Resmi (Opsi C — High-Contrast Command Center).
+     */
+    public function winnersAnnouncement(Request $request)
+    {
+        $event = CompetitionEvent::where('is_active', true)->first() ?: CompetitionEvent::latest('id')->first();
+
+        $requestedLevel = ucfirst(strtolower((string) $request->query('level', 'Madya')));
+        $level = in_array($requestedLevel, ['Mula', 'Madya', 'Wira'], true) ? $requestedLevel : 'Madya';
+
+        $categories = $event
+            ? CompetitionCategory::where('competition_event_id', $event->id)
+                ->where('level', $level)
+                ->where('is_active', true)
+                ->orderBy('order_position')
+                ->get()
+            : collect();
+
+        $categoryResults = [];
+        $schoolPoints = [];
+        $completedCategoriesCount = 0;
+
+        foreach ($categories as $cat) {
+            $topScores = $cat->getWinners()->take(5)->values();
+
+            if ($topScores->isNotEmpty()) {
+                $completedCategoriesCount++;
+            }
+
+            $rows = [];
+            foreach ($topScores as $score) {
+                $effectiveRank = (int) ($score->official_rank ?? $score->rank ?? 0);
+                if ($effectiveRank < 1 || $effectiveRank > 5) {
+                    continue;
+                }
+
+                $schoolNameRaw = $score->team?->registration?->school_name ?? $score->team?->team_name ?? '-';
+                $schoolNameClean = trim((string) preg_replace('/\s*\([A-Za-z0-9\s]+\)$/', '', $schoolNameRaw));
+                $teamName = $score->team?->team_name ?? $schoolNameClean;
+                $orderNumber = $score->team?->order_number ?: '-';
+                $points = $cat->getPointsForRank($effectiveRank);
+
+                $rows[] = [
+                    'rank' => $effectiveRank,
+                    'award_label' => match ($effectiveRank) {
+                        1 => 'Juara 1',
+                        2 => 'Juara 2',
+                        3 => 'Juara 3',
+                        4 => 'Harapan 1',
+                        5 => 'Harapan 2',
+                        default => "Peringkat {$effectiveRank}",
+                    },
+                    'school_name' => $schoolNameClean,
+                    'team_name' => $teamName,
+                    'order_number' => $orderNumber,
+                    'final_score' => $score->final_score,
+                    'points' => $points,
+                    'round_name' => $score->round_name,
+                ];
+
+                if (! isset($schoolPoints[$schoolNameClean])) {
+                    $schoolPoints[$schoolNameClean] = [
+                        'school_name' => $schoolNameClean,
+                        'total_points' => 0,
+                        'gold' => 0,
+                        'silver' => 0,
+                        'bronze' => 0,
+                        'harapan' => 0,
+                        'trophies' => [],
+                    ];
+                }
+
+                $schoolPoints[$schoolNameClean]['total_points'] += $points;
+                if ($effectiveRank === 1) {
+                    $schoolPoints[$schoolNameClean]['gold']++;
+                } elseif ($effectiveRank === 2) {
+                    $schoolPoints[$schoolNameClean]['silver']++;
+                } elseif ($effectiveRank === 3) {
+                    $schoolPoints[$schoolNameClean]['bronze']++;
+                } else {
+                    $schoolPoints[$schoolNameClean]['harapan']++;
+                }
+
+                $catDisplay = $cat->name.($cat->gender_category && $cat->gender_category !== 'Umum' ? " ({$cat->gender_category})" : '');
+                $schoolPoints[$schoolNameClean]['trophies'][] = [
+                    'category' => $catDisplay,
+                    'rank' => $effectiveRank,
+                    'points' => $points,
+                ];
+            }
+
+            $categoryResults[] = [
+                'id' => $cat->id,
+                'name' => $cat->name,
+                'code' => $cat->code,
+                'gender' => $cat->gender_category ?: 'Umum',
+                'is_lct' => $cat->isMultiStageLct(),
+                'point_label' => $cat->getPointsForRank(1).' / '.$cat->getPointsForRank(2).' / '.$cat->getPointsForRank(3).' Poin',
+                'winners' => $rows,
+            ];
+        }
+
+        $overallStandings = collect($schoolPoints)
+            ->sort(function (array $a, array $b): int {
+                if ($b['total_points'] !== $a['total_points']) {
+                    return $b['total_points'] <=> $a['total_points'];
+                }
+                if ($b['gold'] !== $a['gold']) {
+                    return $b['gold'] <=> $a['gold'];
+                }
+                if ($b['silver'] !== $a['silver']) {
+                    return $b['silver'] <=> $a['silver'];
+                }
+
+                return $b['bronze'] <=> $a['bronze'];
+            })
+            ->values()
+            ->map(function (array $item, int $index): array {
+                $item['overall_rank'] = $index + 1;
+
+                return $item;
+            });
+
+        $podium = [
+            1 => $overallStandings->get(0),
+            2 => $overallStandings->get(1),
+            3 => $overallStandings->get(2),
+        ];
+
+        $totalCategoriesCount = $categories->count();
+
+        return view('pages.lomba.winners', compact(
+            'event',
+            'level',
+            'categoryResults',
+            'overallStandings',
+            'podium',
+            'completedCategoriesCount',
+            'totalCategoriesCount'
+        ));
+    }
 }

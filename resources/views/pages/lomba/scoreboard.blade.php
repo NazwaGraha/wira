@@ -12,6 +12,13 @@
                 </div>
                 <h1 class="text-3xl sm:text-4xl font-black">Papan Skor & Klasemen Juara</h1>
                 <p class="text-slate-400 text-sm mt-1">Hasil penilaian resmi dewan juri {{ $event->title ?? 'SUA BHAKTI BERKARYA III' }}</p>
+                <div class="mt-3">
+                    <a href="{{ route('lomba.winners', ['level' => $level]) }}"
+                        class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs shadow-lg transition">
+                        <i class="fa-solid fa-trophy"></i>
+                        <span>Lihat Pengumuman Pemenang Resmi &rarr;</span>
+                    </a>
+                </div>
             </div>
 
             <!-- Level Selector Tabs -->
