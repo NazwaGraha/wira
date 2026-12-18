@@ -99,12 +99,13 @@
             border-collapse: collapse;
         }
         table.num-list td {
+            border: none !important;
             vertical-align: top;
-            padding: 1.5px 0;
+            padding: 1.5px 0 !important;
         }
         table.num-list td.num-col {
             width: 20px;
-            padding-right: 4px;
+            padding-right: 4px !important;
             white-space: nowrap;
         }
         table.sig-table {
@@ -139,12 +140,13 @@
             border-collapse: collapse;
             font-size: 8.8pt;
         }
-        table.data-table th, table.data-table td {
+        table.data-table > thead > tr > th,
+        table.data-table > tbody > tr > td {
             border: 1px solid #334155;
             padding: 4px 6px;
             vertical-align: top;
         }
-        table.data-table th {
+        table.data-table > thead > tr > th {
             background: #f1f5f9;
             font-weight: 700;
             text-align: center;
