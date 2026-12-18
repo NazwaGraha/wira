@@ -147,11 +147,37 @@
             </form>
         </div>
 
+        <!-- Bulk Action Bar (Muncul saat ada baris dicentang) -->
+        <div id="bulk-action-bar" class="hidden bg-rose-50 border border-rose-200 rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-2 text-xs font-bold text-rose-800">
+                <i class="fa-solid fa-check-double text-rose-600"></i>
+                <span><strong id="bulk-selected-count" class="font-black">0</strong> calon anggota dipilih</span>
+            </div>
+            <div class="flex items-center gap-2">
+                <button type="button" id="bulk-clear-btn" class="px-3 py-1.5 rounded-xl bg-white hover:bg-slate-50 text-slate-600 border border-slate-200 text-xs font-bold transition cursor-pointer">
+                    Batal Pilih
+                </button>
+                <form id="bulk-delete-form" action="{{ route('admin.member-registrations.destroy-multiple') }}" method="POST" class="inline">
+                    @csrf
+                    @method('DELETE')
+                    <div id="bulk-delete-inputs"></div>
+                    <button type="submit" class="px-3.5 py-1.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-extrabold shadow-xs transition flex items-center gap-1.5 cursor-pointer">
+                        <i class="fa-solid fa-trash-can"></i>
+                        <span>Hapus Terpilih</span>
+                    </button>
+                </form>
+            </div>
+        </div>
+
         <!-- Table Responsive -->
         <div class="overflow-x-auto touch-pan-x">
-            <table class="w-full text-left text-xs min-w-[750px]">
+            <table class="w-full text-left text-xs min-w-[780px]">
                 <thead>
                     <tr class="bg-slate-50 text-slate-500 uppercase tracking-wider border-y border-slate-200 text-[11px]">
+                        <th class="py-3.5 px-3 font-bold w-10 text-center">
+                            <input type="checkbox" id="select-all-registrations" title="Pilih semua di halaman ini"
+                                class="w-4 h-4 rounded border-slate-300 text-pmr-primary focus:ring-pmr-primary cursor-pointer align-middle">
+                        </th>
                         <th class="py-3.5 px-4 font-bold w-12 text-center">No</th>
                         <th class="py-3.5 px-4 font-bold">Calon Anggota</th>
                         <th class="py-3.5 px-4 font-bold">Kontak</th>
@@ -164,6 +190,9 @@
                 <tbody class="divide-y divide-slate-100">
                     @forelse ($registrations as $index => $item)
                         <tr class="hover:bg-slate-50/80 transition">
+                            <td class="py-3.5 px-3 text-center">
+                                <input type="checkbox" value="{{ $item->id }}" class="registration-checkbox w-4 h-4 rounded border-slate-300 text-pmr-primary focus:ring-pmr-primary cursor-pointer align-middle">
+                            </td>
                             <td class="py-3.5 px-4 text-center font-semibold text-slate-400">
                                 {{ $registrations->firstItem() + $index }}
                             </td>
@@ -315,7 +344,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="7" class="py-12 text-center">
+                            <td colspan="8" class="py-12 text-center">
                                 <div class="w-16 h-16 rounded-3xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto text-2xl mb-3">
                                     <i class="fa-solid fa-folder-open"></i>
                                 </div>
@@ -388,5 +417,102 @@
             closeMotivationModal();
         }
     });
+
+    (function () {
+        var selectAll = document.getElementById('select-all-registrations');
+        var bulkBar = document.getElementById('bulk-action-bar');
+        var countEl = document.getElementById('bulk-selected-count');
+        var clearBtn = document.getElementById('bulk-clear-btn');
+        var deleteForm = document.getElementById('bulk-delete-form');
+        var inputsContainer = document.getElementById('bulk-delete-inputs');
+
+        function getCheckboxes() {
+            return document.querySelectorAll('.registration-checkbox');
+        }
+
+        function updateBulkUi() {
+            var boxes = getCheckboxes();
+            var selected = [];
+            for (var i = 0; i < boxes.length; i++) {
+                if (boxes[i].checked) {
+                    selected.push(boxes[i].value);
+                }
+            }
+
+            if (countEl) {
+                countEl.textContent = String(selected.length);
+            }
+
+            if (bulkBar) {
+                if (selected.length > 0) {
+                    bulkBar.classList.remove('hidden');
+                } else {
+                    bulkBar.classList.add('hidden');
+                }
+            }
+
+            if (selectAll) {
+                selectAll.checked = boxes.length > 0 && selected.length === boxes.length;
+                selectAll.indeterminate = selected.length > 0 && selected.length < boxes.length;
+            }
+        }
+
+        if (selectAll) {
+            selectAll.addEventListener('change', function () {
+                var boxes = getCheckboxes();
+                for (var i = 0; i < boxes.length; i++) {
+                    boxes[i].checked = selectAll.checked;
+                }
+                updateBulkUi();
+            });
+        }
+
+        var boxes = getCheckboxes();
+        for (var j = 0; j < boxes.length; j++) {
+            boxes[j].addEventListener('change', updateBulkUi);
+        }
+
+        if (clearBtn) {
+            clearBtn.addEventListener('click', function () {
+                var all = getCheckboxes();
+                for (var i = 0; i < all.length; i++) {
+                    all[i].checked = false;
+                }
+                updateBulkUi();
+            });
+        }
+
+        if (deleteForm && inputsContainer) {
+            deleteForm.addEventListener('submit', function (e) {
+                var all = getCheckboxes();
+                var selected = [];
+                for (var i = 0; i < all.length; i++) {
+                    if (all[i].checked) {
+                        selected.push(all[i].value);
+                    }
+                }
+
+                if (selected.length === 0) {
+                    e.preventDefault();
+                    alert('Pilih setidaknya satu data calon anggota terlebih dahulu.');
+                    return;
+                }
+
+                if (!confirm('Apakah Anda yakin ingin menghapus ' + selected.length + ' data calon anggota yang dipilih secara permanen?')) {
+                    e.preventDefault();
+                    return;
+                }
+
+                inputsContainer.innerHTML = '';
+                for (var k = 0; k < selected.length; k++) {
+                    var input = document.createElement('input');
+                    input.type = 'hidden';
+                    input.name = 'ids[]';
+                    input.value = selected[k];
+                    inputsContainer.appendChild(input);
+                }
+            });
+        }
+    })();
 </script>
 @endsection

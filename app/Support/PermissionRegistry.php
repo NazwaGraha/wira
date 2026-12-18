@@ -139,7 +139,7 @@ class PermissionRegistry
                         'label' => 'Hapus Pendaftaran Calon Anggota',
                         'type' => 'delete',
                         'badge' => 'Hapus',
-                        'routes' => ['admin.member-registrations.destroy'],
+                        'routes' => ['admin.member-registrations.destroy', 'admin.member-registrations.destroy-multiple'],
                     ],
                     'members.view' => [
                         'label' => 'Lihat Daftar Anggota PMR',

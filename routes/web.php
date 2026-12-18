@@ -251,6 +251,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::get('/member-registrations', [MemberRegistrationController::class, 'index'])->name('member-registrations.index');
         Route::get('/member-registrations/export', [MemberRegistrationController::class, 'export'])->name('member-registrations.export');
         Route::get('/calon-anggota', [MemberRegistrationController::class, 'index']);
+        Route::delete('/member-registrations/destroy-multiple', [MemberRegistrationController::class, 'destroyMultiple'])->name('member-registrations.destroy-multiple');
         Route::patch('/member-registrations/{id}/status', [MemberRegistrationController::class, 'updateStatus'])->name('member-registrations.update-status');
         Route::delete('/member-registrations/{id}', [MemberRegistrationController::class, 'destroy'])->name('member-registrations.destroy');
         Route::post('/member-registrations/{id}/promote', [MemberRegistrationController::class, 'promoteToMember'])->name('member-registrations.promote');

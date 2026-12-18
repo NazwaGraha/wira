@@ -7,6 +7,7 @@ use App\Models\MemberRegistration;
 use App\Services\MemberSpreadsheetService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
@@ -112,6 +113,26 @@ class MemberRegistrationController extends Controller
         $registration->delete();
 
         return redirect()->back()->with('success', "Data pendaftaran calon anggota {$name} berhasil dihapus.");
+    }
+
+    /**
+     * Hapus beberapa berkas pendaftaran calon anggota sekaligus (bulk delete).
+     */
+    public function destroyMultiple(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'ids' => 'required|array|min:1',
+            'ids.*' => 'integer|exists:member_registrations,id',
+        ], [
+            'ids.required' => 'Pilih setidaknya satu data calon anggota yang ingin dihapus.',
+            'ids.min' => 'Pilih setidaknya satu data calon anggota yang ingin dihapus.',
+        ]);
+
+        $deletedCount = DB::transaction(function () use ($validated): int {
+            return MemberRegistration::whereIn('id', $validated['ids'])->delete();
+        });
+
+        return redirect()->back()->with('success', "Sebanyak {$deletedCount} data pendaftaran calon anggota berhasil dihapus.");
     }
 
     /**
