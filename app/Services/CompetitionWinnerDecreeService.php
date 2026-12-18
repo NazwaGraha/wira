@@ -11,20 +11,159 @@ use ZipArchive;
 class CompetitionWinnerDecreeService
 {
     /**
-     * Susun seluruh data SK Pengesahan Pemenang & Lampiran dari database lomba.
+     * Default konfigurasi SK persis sesuai dokumen public/SK PEMENANG LOMBA SBB IV.docx.
      *
-     * @param  array<string, mixed>  $meta
      * @return array<string, mixed>
      */
-    public function buildDecreeData(CompetitionEvent $event, array $meta = []): array
+    public function defaultConfig(CompetitionEvent $event): array
     {
-        $skNumber = trim((string) ($meta['sk_number'] ?? '')) ?: '169/SK/SUABHAKTIBERKARYA/PMR/XII/2026';
-        $city = trim((string) ($meta['city'] ?? '')) ?: 'Bogor';
-        $decreeDate = trim((string) ($meta['decree_date'] ?? '')) ?: ($event->start_date ? $event->start_date->translatedFormat('d F Y') : '19 Desember 2026');
-        $advisorName = trim((string) ($meta['advisor_name'] ?? '')) ?: 'Abdul Hamid Saputra, S.Hum., M.Pd.';
-        $advisorNip = trim((string) ($meta['advisor_nip'] ?? '')) ?: 'NIP. 199805102025211039';
-        $chairName = trim((string) ($meta['chair_name'] ?? '')) ?: 'Muhamad Fachri';
-        $chairNis = trim((string) ($meta['chair_nis'] ?? '')) ?: 'NIS. 2526210316';
+        $year = $event->start_date ? $event->start_date->format('Y') : '2026';
+        $eventTitleUpper = strtoupper($event->title ?: 'LOMBA SUA BHAKTI BERKARYA IV');
+
+        return [
+            'header_image_path' => null,
+            'sk_number' => "169/SK/SUABHAKTIBERKARYA/PMR/XII/{$year}",
+            'title_lines' => [
+                'PENGESAHAN PEMENANG',
+                str_starts_with($eventTitleUpper, 'LOMBA ') ? $eventTitleUpper : 'LOMBA '.$eventTitleUpper,
+                "PMR UNIT SMAN 1 CIAWI PERIODE {$year}",
+            ],
+            'menimbang' => [
+                "Bahwa Hasil penilaian dewan juri pada kegiatan Lomba Sua Bhakti Berkarya IV Palang Merah Remaja Wira Unit SMAN 1 Ciawi Tahun {$year}.",
+                'Bahwa untuk memberikan penghargaan kepada peserta yang telah mengikuti dan memperoleh prestasi pada kegiatan Lomba Sua Bhakti Berkarya IV.',
+                "Bahwa untuk menetapkan peserta terbaik sebagai pemenang Lomba Sua Bhakti Berkarya IV Palang Merah Remaja Wira Unit SMAN 1 Ciawi Tahun {$year}.",
+            ],
+            'mengingat' => [
+                'AD-ART dan Renstra PMI Tahun 2019-2024',
+                'Pedoman Manajemen Palang Merah Remaja tahun 2008',
+                'Rapat pengurus PMR WIRA UNIT SMAN 1 CIAWI',
+                'PPUO dan GBHO',
+            ],
+            'memperhatikan' => [
+                "Hasil penilaian dewan juri dalam Lomba Sua Bhakti Berkarya IV Palang Merah Remaja Wira Unit SMAN 1 Ciawi Tahun {$year}.",
+            ],
+            'menetapkan' => [
+                ['label' => 'Pertama', 'text' => "Nama-nama peserta yang tercantum dalam lampiran Surat Keputusan ini sebagai Pemenang Lomba Sua Bhakti Berkarya IV Tahun {$year}."],
+                ['label' => 'Kedua', 'text' => 'Keputusan pemenang ditetapkan berdasarkan hasil penilaian dewan juri dan bersifat final serta tidak dapat diganggu gugat.'],
+                ['label' => 'Ketiga', 'text' => 'Surat Keputusan ini berlaku sejak tanggal ditetapkan dan akan ditinjau kembali apabila di kemudian hari terdapat kekeliruan dalam penetapannya.'],
+            ],
+            'city' => 'Bogor',
+            'decree_date' => $event->start_date ? $event->start_date->translatedFormat('d F Y') : '19 Desember 2026',
+            'signers' => [
+                [
+                    'role' => 'Pembina PMR,',
+                    'name' => 'Abdul Hamid Saputra, S.Hum., M.Pd.',
+                    'id_number' => 'NIP. 199805102025211039',
+                ],
+                [
+                    'role' => 'Ketua Pelaksana,',
+                    'name' => 'Muhamad Fachri',
+                    'id_number' => 'NIS. 2526210316',
+                ],
+            ],
+            'max_rank' => 5,
+            'show_members' => true,
+            'show_pmr_favorite' => true,
+            'show_juara_umum' => true,
+        ];
+    }
+
+    /**
+     * Gabungkan konfigurasi tersimpan pada event dengan default & override query opsional.
+     *
+     * @param  array<string, mixed>  $overrides
+     * @return array<string, mixed>
+     */
+    public function resolveConfig(CompetitionEvent $event, array $overrides = []): array
+    {
+        $defaults = $this->defaultConfig($event);
+        $saved = is_array($event->winner_decree_config) ? $event->winner_decree_config : [];
+        $config = array_merge($defaults, $saved);
+
+        // Dukungan override cepat dari query parameter (kompatibel dengan tautan lama)
+        if (! empty($overrides['sk_number'])) {
+            $config['sk_number'] = trim((string) $overrides['sk_number']);
+        }
+        if (! empty($overrides['city'])) {
+            $config['city'] = trim((string) $overrides['city']);
+        }
+        if (! empty($overrides['decree_date'])) {
+            $config['decree_date'] = trim((string) $overrides['decree_date']);
+        }
+
+        $signers = is_array($config['signers'] ?? null) && count($config['signers']) > 0
+            ? array_values($config['signers'])
+            : $defaults['signers'];
+
+        if (! empty($overrides['advisor_name']) && isset($signers[0])) {
+            $signers[0]['name'] = trim((string) $overrides['advisor_name']);
+        }
+        if (! empty($overrides['advisor_nip']) && isset($signers[0])) {
+            $signers[0]['id_number'] = trim((string) $overrides['advisor_nip']);
+        }
+        if (! empty($overrides['chair_name']) && isset($signers[1])) {
+            $signers[1]['name'] = trim((string) $overrides['chair_name']);
+        }
+        if (! empty($overrides['chair_nis']) && isset($signers[1])) {
+            $signers[1]['id_number'] = trim((string) $overrides['chair_nis']);
+        }
+
+        $config['signers'] = $signers;
+        $config['max_rank'] = in_array((int) ($config['max_rank'] ?? 5), [3, 5], true) ? (int) $config['max_rank'] : 5;
+        $config['show_members'] = (bool) ($config['show_members'] ?? true);
+        $config['show_pmr_favorite'] = (bool) ($config['show_pmr_favorite'] ?? true);
+        $config['show_juara_umum'] = (bool) ($config['show_juara_umum'] ?? true);
+
+        return $config;
+    }
+
+    /**
+     * Dapatkan URL dan path absolut gambar Header Resmi PMI (custom atau default identik DOCX).
+     *
+     * @param  array<string, mixed>  $config
+     * @return array{url: string, path: string, is_custom: bool}
+     */
+    public function resolveHeaderImage(array $config): array
+    {
+        $customRel = trim((string) ($config['header_image_path'] ?? ''));
+        if ($customRel !== '') {
+            $publicMirror = public_path('storage/'.ltrim($customRel, '/'));
+            $storagePath = storage_path('app/public/'.ltrim($customRel, '/'));
+
+            if (file_exists($publicMirror)) {
+                return [
+                    'url' => asset('storage/'.ltrim($customRel, '/')),
+                    'path' => $publicMirror,
+                    'is_custom' => true,
+                ];
+            }
+            if (file_exists($storagePath)) {
+                return [
+                    'url' => asset('storage/'.ltrim($customRel, '/')),
+                    'path' => $storagePath,
+                    'is_custom' => true,
+                ];
+            }
+        }
+
+        return [
+            'url' => asset('images/sk_header_pmi_official.png'),
+            'path' => public_path('images/sk_header_pmi_official.png'),
+            'is_custom' => false,
+        ];
+    }
+
+    /**
+     * Susun seluruh data SK Pengesahan Pemenang & Lampiran dari database lomba.
+     *
+     * @param  array<string, mixed>  $overrides
+     * @return array<string, mixed>
+     */
+    public function buildDecreeData(CompetitionEvent $event, array $overrides = []): array
+    {
+        $config = $this->resolveConfig($event, $overrides);
+        $headerInfo = $this->resolveHeaderImage($config);
+        $maxRank = (int) $config['max_rank'];
 
         $categories = CompetitionCategory::where('competition_event_id', $event->id)
             ->where('is_active', true)
@@ -36,7 +175,6 @@ class CompetitionWinnerDecreeService
             ->orderBy('id')
             ->get();
 
-        // Kumpulkan pemenang per kategori + hitung Juara Umum per tingkatan
         $categoryWinnersById = [];
         $schoolPointsByLevel = [
             'Mula' => [],
@@ -50,17 +188,17 @@ class CompetitionWinnerDecreeService
                 ->sortBy(fn ($score) => $score->official_rank ?? $score->rank ?? 9999)
                 ->values();
 
-            $top5 = $officialScores
-                ->filter(fn ($score) => $score->rank !== null && (int) $score->rank >= 1 && (int) $score->rank <= 5)
-                ->take(5)
+            $topRanked = $officialScores
+                ->filter(fn ($score) => $score->rank !== null && (int) $score->rank >= 1 && (int) $score->rank <= $maxRank)
+                ->take($maxRank)
                 ->values();
 
             $rows = [];
-            for ($r = 1; $r <= 5; $r++) {
-                $score = $top5->firstWhere('rank', $r);
+            for ($r = 1; $r <= $maxRank; $r++) {
+                $score = $topRanked->firstWhere('rank', $r);
                 $team = $score?->team;
                 $schoolName = $team?->registration?->school_name ?: ($team?->team_name ?: '');
-                $members = $team ? $this->extractMemberNames($team) : [];
+                $members = ($team && $config['show_members']) ? $this->extractMemberNames($team) : [];
 
                 $rows[] = [
                     'no' => $r,
@@ -86,7 +224,6 @@ class CompetitionWinnerDecreeService
                 'champion_school' => $rows[0]['school_name'] ?? '-',
             ];
 
-            // Akumulasi poin Juara Umum per tingkatan
             $lvl = $cat->level;
             if (isset($schoolPointsByLevel[$lvl])) {
                 foreach ($officialScores as $score) {
@@ -192,7 +329,7 @@ class CompetitionWinnerDecreeService
                 } else {
                     $subTables[] = [
                         'level' => strtoupper($lvl),
-                        'rows' => $this->emptyWinnerRows(),
+                        'rows' => $this->emptyWinnerRows($maxRank),
                     ];
                 }
             }
@@ -222,7 +359,7 @@ class CompetitionWinnerDecreeService
             ];
         }
 
-        // Cabang aktif lain (jika ada cabang tambahan di luar daftar standar)
+        // Cabang aktif tambahan di edisi tahun baru otomatis ikut masuk Lampiran!
         foreach ($categories as $cat) {
             if (in_array($cat->id, $usedCategoryIds, true)) {
                 continue;
@@ -268,16 +405,20 @@ class CompetitionWinnerDecreeService
             ];
         }
 
+        $signers = $config['signers'];
+
         return [
             'event' => $event,
+            'config' => $config,
+            'header' => $headerInfo,
             'meta' => [
-                'sk_number' => $skNumber,
-                'city' => $city,
-                'decree_date' => $decreeDate,
-                'advisor_name' => $advisorName,
-                'advisor_nip' => $advisorNip,
-                'chair_name' => $chairName,
-                'chair_nis' => $chairNis,
+                'sk_number' => $config['sk_number'],
+                'city' => $config['city'],
+                'decree_date' => $config['decree_date'],
+                'advisor_name' => $signers[0]['name'] ?? '',
+                'advisor_nip' => $signers[0]['id_number'] ?? '',
+                'chair_name' => $signers[1]['name'] ?? '',
+                'chair_nis' => $signers[1]['id_number'] ?? '',
             ],
             'sections' => $attachmentSections,
             'pmr_favorite' => $pmrFavoriteRows,
@@ -286,7 +427,7 @@ class CompetitionWinnerDecreeService
     }
 
     /**
-     * Generate file Word (.docx) dengan header 100% identik dari public/SK PEMENANG LOMBA SBB IV.docx.
+     * Generate file Word (.docx) dengan header & format persis public/SK PEMENANG LOMBA SBB IV.docx.
      *
      * @param  array<string, mixed>  $data
      */
@@ -295,11 +436,11 @@ class CompetitionWinnerDecreeService
         $templatePath = public_path('SK PEMENANG LOMBA SBB IV.docx');
         $tempPath = tempnam(sys_get_temp_dir(), 'sk_sbb_').'.docx';
 
-        if (file_exists($templatePath)) {
-            copy($templatePath, $tempPath);
-        } else {
+        if (! file_exists($templatePath)) {
             throw new \RuntimeException('File template SK PEMENANG LOMBA SBB IV.docx tidak ditemukan.');
         }
+
+        copy($templatePath, $tempPath);
 
         $zip = new ZipArchive;
         if ($zip->open($tempPath) !== true) {
@@ -320,8 +461,6 @@ class CompetitionWinnerDecreeService
     }
 
     /**
-     * Ekstrak daftar nama peserta dari kolom members_list regu.
-     *
      * @return array<int, string>
      */
     protected function extractMemberNames(CompetitionParticipantTeam $team): array
@@ -372,10 +511,10 @@ class CompetitionWinnerDecreeService
     /**
      * @return array<int, array<string, mixed>>
      */
-    protected function emptyWinnerRows(): array
+    protected function emptyWinnerRows(int $maxRank = 5): array
     {
         $rows = [];
-        for ($r = 1; $r <= 5; $r++) {
+        for ($r = 1; $r <= $maxRank; $r++) {
             $rows[] = [
                 'no' => $r,
                 'rank' => $r,
@@ -398,13 +537,11 @@ class CompetitionWinnerDecreeService
     }
 
     /**
-     * Bangun XML isi word/document.xml resmi dengan mempertahankan headerReference asli.
-     *
      * @param  array<string, mixed>  $data
      */
     protected function buildWordDocumentXml(array $data, string $headerRefId): string
     {
-        $meta = $data['meta'];
+        $config = $data['config'];
         $e = fn (string $text): string => htmlspecialchars($text, ENT_XML1 | ENT_QUOTES, 'UTF-8');
 
         $p = function (string $text, bool $bold = false, string $align = 'left', int $sizeHalfPt = 22, int $spaceAfter = 80) use ($e): string {
@@ -448,119 +585,140 @@ class CompetitionWinnerDecreeService
         $body = '';
         // HALAMAN 1: SURAT KEPUTUSAN
         $body .= $p('SURAT KEPUTUSAN', true, 'center', 28, 40);
-        $body .= $p('No: '.$meta['sk_number'], true, 'center', 22, 120);
+        $body .= $p('No: '.$config['sk_number'], true, 'center', 22, 120);
         $body .= $p('TENTANG', true, 'center', 22, 40);
-        $body .= $p('PENGESAHAN PEMENANG', true, 'center', 22, 40);
-        $body .= $p('LOMBA SUA BHAKTI BERKARYA IV', true, 'center', 22, 40);
-        $body .= $p('PMR UNIT SMAN 1 CIAWI PERIODE 2026', true, 'center', 22, 200);
+        foreach ($config['title_lines'] as $tIdx => $tLine) {
+            $isLast = ($tIdx === count($config['title_lines']) - 1);
+            $body .= $p((string) $tLine, true, 'center', 22, $isLast ? 200 : 40);
+        }
 
         $body .= $p('MENIMBANG:', true, 'left', 21, 60);
-        $body .= $p('1. Bahwa Hasil penilaian dewan juri pada kegiatan Lomba Sua Bhakti Berkarya IV Palang Merah Remaja Wira Unit SMAN 1 Ciawi Tahun 2026.', false, 'both', 21, 60);
-        $body .= $p('2. Bahwa untuk memberikan penghargaan kepada peserta yang telah mengikuti dan memperoleh prestasi pada kegiatan Lomba Sua Bhakti Berkarya IV.', false, 'both', 21, 60);
-        $body .= $p('3. Bahwa untuk menetapkan peserta terbaik sebagai pemenang Lomba Sua Bhakti Berkarya IV Palang Merah Remaja Wira Unit SMAN 1 Ciawi Tahun 2026.', false, 'both', 21, 140);
+        foreach ($config['menimbang'] as $idx => $line) {
+            $body .= $p(($idx + 1).'. '.$line, false, 'both', 21, $idx === count($config['menimbang']) - 1 ? 140 : 60);
+        }
 
         $body .= $p('MENGINGAT:', true, 'left', 21, 60);
-        $body .= $p('1. AD-ART dan Renstra PMI Tahun 2019-2024', false, 'left', 21, 40);
-        $body .= $p('2. Pedoman Manajemen Palang Merah Remaja tahun 2008', false, 'left', 21, 40);
-        $body .= $p('3. Rapat pengurus PMR WIRA UNIT SMAN 1 CIAWI', false, 'left', 21, 40);
-        $body .= $p('4. PPUO dan GBHO', false, 'left', 21, 140);
+        foreach ($config['mengingat'] as $idx => $line) {
+            $body .= $p(($idx + 1).'. '.$line, false, 'left', 21, $idx === count($config['mengingat']) - 1 ? 140 : 40);
+        }
 
         $body .= $p('MEMPERHATIKAN:', true, 'left', 21, 60);
-        $body .= $p('Hasil penilaian dewan juri dalam Lomba Sua Bhakti Berkarya IV Palang Merah Remaja Wira Unit SMAN 1 Ciawi Tahun 2026.', false, 'both', 21, 160);
+        foreach ($config['memperhatikan'] as $idx => $line) {
+            $body .= $p((string) $line, false, 'both', 21, $idx === count($config['memperhatikan']) - 1 ? 160 : 60);
+        }
 
         $body .= $p('MEMUTUSKAN', true, 'center', 23, 80);
         $body .= $p('MENETAPKAN:', true, 'left', 21, 60);
-        $body .= $p('Pertama: Nama-nama peserta yang tercantum dalam lampiran Surat Keputusan ini sebagai Pemenang Lomba Sua Bhakti Berkarya IV Tahun 2026.', false, 'both', 21, 60);
-        $body .= $p('Kedua: Keputusan pemenang ditetapkan berdasarkan hasil penilaian dewan juri dan bersifat final serta tidak dapat diganggu gugat.', false, 'both', 21, 60);
-        $body .= $p('Ketiga: Surat Keputusan ini berlaku sejak tanggal ditetapkan dan akan ditinjau kembali apabila di kemudian hari terdapat kekeliruan dalam penetapannya.', false, 'both', 21, 200);
+        foreach ($config['menetapkan'] as $idx => $item) {
+            $lbl = trim((string) ($item['label'] ?? ''));
+            $txt = trim((string) ($item['text'] ?? ''));
+            $prefix = $lbl !== '' ? $lbl.': ' : '';
+            $body .= $p($prefix.$txt, false, 'both', 21, $idx === count($config['menetapkan']) - 1 ? 200 : 60);
+        }
 
-        $body .= $p('Ditetapkan di: '.$meta['city'], false, 'right', 21, 40);
-        $body .= $p('Tanggal: '.$meta['decree_date'], false, 'right', 21, 160);
+        $body .= $p('Ditetapkan di: '.$config['city'], false, 'right', 21, 40);
+        $body .= $p('Tanggal: '.$config['decree_date'], false, 'right', 21, 160);
         $body .= $p('Menyetujui,', true, 'center', 21, 100);
 
-        // Tabel Tanda Tangan Tanpa Border
-        $sigRow = '<w:tr>'
-            .'<w:tc><w:tcPr><w:tcW w:w="4800" w:type="dxa"/></w:tcPr>'
-            .$p('Pembina PMR,', false, 'center', 21, 560)
-            .$p($meta['advisor_name'], true, 'center', 21, 40)
-            .$p($meta['advisor_nip'], false, 'center', 20, 40)
-            .'</w:tc>'
-            .'<w:tc><w:tcPr><w:tcW w:w="4800" w:type="dxa"/></w:tcPr>'
-            .$p('Ketua Pelaksana,', false, 'center', 21, 560)
-            .$p($meta['chair_name'], true, 'center', 21, 40)
-            .$p($meta['chair_nis'], false, 'center', 20, 40)
-            .'</w:tc>'
-            .'</w:tr>';
+        // Tabel Tanda Tangan Fleksibel (2 atau 3 Pejabat)
+        $signers = $config['signers'];
+        $signerCount = max(1, count($signers));
+        $colWidth = (int) floor(9600 / $signerCount);
+        $sigCells = '';
+        foreach ($signers as $signer) {
+            $sigCells .= '<w:tc><w:tcPr><w:tcW w:w="'.$colWidth.'" w:type="dxa"/></w:tcPr>'
+                .$p((string) ($signer['role'] ?? ''), false, 'center', 21, 560)
+                .$p((string) ($signer['name'] ?? ''), true, 'center', 21, 40)
+                .$p((string) ($signer['id_number'] ?? ''), false, 'center', 20, 40)
+                .'</w:tc>';
+        }
         $body .= '<w:tbl><w:tblPr><w:tblW w:w="9600" w:type="dxa"/><w:tblBorders>'
             .'<w:top w:val="none"/><w:left w:val="none"/><w:bottom w:val="none"/><w:right w:val="none"/><w:insideH w:val="none"/><w:insideV w:val="none"/>'
-            .'</w:tblBorders></w:tblPr>'.$sigRow.'</w:tbl>';
+            .'</w:tblBorders></w:tblPr><w:tr>'.$sigCells.'</w:tr></w:tbl>';
 
         // PAGE BREAK ke Lampiran
         $body .= '<w:p><w:r><w:br w:type="page"/></w:r></w:p>';
         $body .= $p('LAMPIRAN SURAT KEPUTUSAN', true, 'center', 25, 40);
-        $body .= $p('Nomor: '.$meta['sk_number'], true, 'center', 20, 180);
+        $body .= $p('Nomor: '.$config['sk_number'], true, 'center', 20, 180);
 
-        // Tabel Lampiran per Cabang Lomba
         foreach ($data['sections'] as $section) {
             $body .= $p($section['number'].'. '.$section['title'], true, 'left', 22, 80);
             foreach ($section['tables'] as $sub) {
                 $body .= $p($sub['level'], true, 'left', 20, 60);
-                $rowsXml = '<w:tr><w:trPr><w:tblHeader/><w:cantSplit/></w:trPr>'
-                    .$cell(['No'], 700, true, 'center', true)
-                    .$cell(['Peringkat'], 1500, true, 'center', true)
-                    .$cell(['Nama Sekolah'], 3400, true, 'left', true)
-                    .$cell(['Nama Peserta'], 4000, true, 'left', true)
-                    .'</w:tr>';
+                if ($config['show_members']) {
+                    $rowsXml = '<w:tr><w:trPr><w:tblHeader/><w:cantSplit/></w:trPr>'
+                        .$cell(['No'], 700, true, 'center', true)
+                        .$cell(['Peringkat'], 1500, true, 'center', true)
+                        .$cell(['Nama Sekolah'], 3400, true, 'left', true)
+                        .$cell(['Nama Peserta'], 4000, true, 'left', true)
+                        .'</w:tr>';
+                } else {
+                    $rowsXml = '<w:tr><w:trPr><w:tblHeader/><w:cantSplit/></w:trPr>'
+                        .$cell(['No'], 800, true, 'center', true)
+                        .$cell(['Peringkat'], 2200, true, 'center', true)
+                        .$cell(['Nama Sekolah'], 6600, true, 'left', true)
+                        .'</w:tr>';
+                }
 
                 foreach ($sub['rows'] as $row) {
-                    $memberLines = ! empty($row['members'])
-                        ? array_map(fn ($name, $idx) => ($idx + 1).'. '.$name, $row['members'], array_keys($row['members']))
-                        : ['-'];
+                    if ($config['show_members']) {
+                        $memberLines = ! empty($row['members'])
+                            ? array_map(fn ($name, $idx) => ($idx + 1).'. '.$name, $row['members'], array_keys($row['members']))
+                            : ['-'];
 
-                    $rowsXml .= '<w:tr><w:trPr><w:cantSplit/></w:trPr>'
-                        .$cell([$row['no'].'.'], 700, false, 'center', false)
-                        .$cell([$row['rank_label']], 1500, true, 'center', false)
-                        .$cell([$row['school_name']], 3400, false, 'left', false)
-                        .$cell($memberLines, 4000, false, 'left', false)
-                        .'</w:tr>';
+                        $rowsXml .= '<w:tr><w:trPr><w:cantSplit/></w:trPr>'
+                            .$cell([$row['no'].'.'], 700, false, 'center', false)
+                            .$cell([$row['rank_label']], 1500, true, 'center', false)
+                            .$cell([$row['school_name']], 3400, false, 'left', false)
+                            .$cell($memberLines, 4000, false, 'left', false)
+                            .'</w:tr>';
+                    } else {
+                        $rowsXml .= '<w:tr><w:trPr><w:cantSplit/></w:trPr>'
+                            .$cell([$row['no'].'.'], 800, false, 'center', false)
+                            .$cell([$row['rank_label']], 2200, true, 'center', false)
+                            .$cell([$row['school_name']], 6600, false, 'left', false)
+                            .'</w:tr>';
+                    }
                 }
                 $body .= $tableWrap($rowsXml);
                 $body .= $p('', false, 'left', 16, 100);
             }
         }
 
-        // PMR FAVORIT
-        $body .= $p('PMR FAVORIT', true, 'left', 22, 80);
-        $favRowsXml = '<w:tr>'
-            .$cell(['No'], 800, true, 'center', true)
-            .$cell(['Tingkatan'], 2400, true, 'center', true)
-            .$cell(['Nama Sekolah'], 6400, true, 'left', true)
-            .'</w:tr>';
-        foreach ($data['pmr_favorite'] as $fav) {
-            $favRowsXml .= '<w:tr>'
-                .$cell([$fav['no'].'.'], 800, false, 'center', false)
-                .$cell([$fav['level']], 2400, true, 'center', false)
-                .$cell([$fav['school_name']], 6400, false, 'left', false)
+        if ($config['show_pmr_favorite']) {
+            $body .= $p('PMR FAVORIT', true, 'left', 22, 80);
+            $favRowsXml = '<w:tr><w:trPr><w:tblHeader/><w:cantSplit/></w:trPr>'
+                .$cell(['No'], 800, true, 'center', true)
+                .$cell(['Tingkatan'], 2400, true, 'center', true)
+                .$cell(['Nama Sekolah'], 6400, true, 'left', true)
                 .'</w:tr>';
+            foreach ($data['pmr_favorite'] as $fav) {
+                $favRowsXml .= '<w:tr><w:trPr><w:cantSplit/></w:trPr>'
+                    .$cell([$fav['no'].'.'], 800, false, 'center', false)
+                    .$cell([$fav['level']], 2400, true, 'center', false)
+                    .$cell([$fav['school_name']], 6400, false, 'left', false)
+                    .'</w:tr>';
+            }
+            $body .= $tableWrap($favRowsXml);
+            $body .= $p('', false, 'left', 16, 120);
         }
-        $body .= $tableWrap($favRowsXml);
-        $body .= $p('', false, 'left', 16, 120);
 
-        // JUARA UMUM
-        $body .= $p('JUARA UMUM', true, 'left', 22, 80);
-        $juRowsXml = '<w:tr>'
-            .$cell(['No'], 800, true, 'center', true)
-            .$cell(['Tingkatan'], 2400, true, 'center', true)
-            .$cell(['Nama Sekolah'], 6400, true, 'left', true)
-            .'</w:tr>';
-        foreach ($data['juara_umum'] as $ju) {
-            $juRowsXml .= '<w:tr>'
-                .$cell([$ju['no'].'.'], 800, false, 'center', false)
-                .$cell([$ju['level']], 2400, true, 'center', false)
-                .$cell([$ju['school_name']], 6400, true, 'left', false)
+        if ($config['show_juara_umum']) {
+            $body .= $p('JUARA UMUM', true, 'left', 22, 80);
+            $juRowsXml = '<w:tr><w:trPr><w:tblHeader/><w:cantSplit/></w:trPr>'
+                .$cell(['No'], 800, true, 'center', true)
+                .$cell(['Tingkatan'], 2400, true, 'center', true)
+                .$cell(['Nama Sekolah'], 6400, true, 'left', true)
                 .'</w:tr>';
+            foreach ($data['juara_umum'] as $ju) {
+                $juRowsXml .= '<w:tr><w:trPr><w:cantSplit/></w:trPr>'
+                    .$cell([$ju['no'].'.'], 800, false, 'center', false)
+                    .$cell([$ju['level']], 2400, true, 'center', false)
+                    .$cell([$ju['school_name']], 6400, false, 'left', false)
+                    .'</w:tr>';
+            }
+            $body .= $tableWrap($juRowsXml);
         }
-        $body .= $tableWrap($juRowsXml);
 
         $sectPr = '<w:sectPr><w:headerReference w:type="default" r:id="'.$e($headerRefId).'"/>'
             .'<w:pgSz w:w="11910" w:h="16840"/>'

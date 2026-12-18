@@ -124,4 +124,72 @@ class WinnerDecreeTest extends TestCase
         $this->assertStringContainsString('Andi Pratama', $docXml);
         $this->assertStringContainsString('Budi Santoso', $docXml);
     }
+
+    public function test_admin_can_save_and_copy_multi_year_sk_template_per_edition_without_overwriting_previous_year(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+
+        $event2026 = CompetitionEvent::create([
+            'title' => 'Sua Bhakti Berkarya IV 2026',
+            'slug' => 'sbb-2026-sk',
+            'is_active' => false,
+        ]);
+
+        $event2027 = CompetitionEvent::create([
+            'title' => 'Sua Bhakti Berkarya V 2027',
+            'slug' => 'sbb-2027-sk',
+            'is_active' => true,
+        ]);
+
+        // Simpan template khusus tahun 2027 dengan 3 pejabat penandatangan
+        $this->actingAs($admin)
+            ->post(route('admin.competition-leaderboard.winner-decree.save'), [
+                'event_id' => $event2027->id,
+                'sk_number' => '001/SK/SUABHAKTIBERKARYA/PMR/XII/2027',
+                'title_lines' => "PENGESAHAN PEMENANG\nLOMBA SUA BHAKTI BERKARYA V\nPMR UNIT SMAN 1 CIAWI PERIODE 2027",
+                'city' => 'Bogor',
+                'decree_date' => '18 Desember 2027',
+                'menimbang' => "Pertimbangan baru tahun 2027.\nPenghargaan peserta 2027.",
+                'mengingat' => "AD-ART PMI Terbaru 2027.\nProgram Kerja 2027.",
+                'memperhatikan' => 'Hasil penilaian dewan juri SBB V 2027.',
+                'menetapkan' => "Pertama: Menetapkan pemenang SBB V 2027.\nKedua: Keputusan bersifat final.",
+                'signer_roles' => ['Pembina PMR,', 'Ketua Pelaksana,', 'Kepala SMAN 1 Ciawi,'],
+                'signer_names' => ['Drs. Ahmad Fauzi, M.Pd.', 'Siti Rahmawati', 'H. Kepala Sekolah, M.Pd.'],
+                'signer_ids' => ['NIP. 19740512', 'NIS. 24250109', 'NIP. 19690101'],
+                'max_rank' => 5,
+                'show_members' => 1,
+                'show_pmr_favorite' => 1,
+                'show_juara_umum' => 1,
+            ])
+            ->assertRedirect(route('admin.competition-leaderboard.winner-decree', ['event_id' => $event2027->id]))
+            ->assertSessionHas('success');
+
+        // Cek 2027 memakai template baru (termasuk pejabat ke-3), sedangkan 2026 tetap default 2026!
+        $this->actingAs($admin)
+            ->get(route('admin.competition-leaderboard.winner-decree.print', ['event_id' => $event2027->id]))
+            ->assertOk()
+            ->assertSee('001/SK/SUABHAKTIBERKARYA/PMR/XII/2027')
+            ->assertSee('Drs. Ahmad Fauzi, M.Pd.')
+            ->assertSee('H. Kepala Sekolah, M.Pd.');
+
+        $this->actingAs($admin)
+            ->get(route('admin.competition-leaderboard.winner-decree.print', ['event_id' => $event2026->id]))
+            ->assertOk()
+            ->assertSee('169/SK/SUABHAKTIBERKARYA/PMR/XII/2026')
+            ->assertDontSee('Drs. Ahmad Fauzi, M.Pd.');
+
+        // Salin template dari 2027 ke 2026
+        $this->actingAs($admin)
+            ->post(route('admin.competition-leaderboard.winner-decree.copy'), [
+                'event_id' => $event2026->id,
+                'source_event_id' => $event2027->id,
+            ])
+            ->assertRedirect(route('admin.competition-leaderboard.winner-decree', ['event_id' => $event2026->id]))
+            ->assertSessionHas('success');
+
+        $this->assertSame(
+            '001/SK/SUABHAKTIBERKARYA/PMR/XII/2027',
+            $event2026->fresh()->winner_decree_config['sk_number']
+        );
+    }
 }

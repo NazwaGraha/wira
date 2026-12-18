@@ -9,9 +9,12 @@ use App\Models\CompetitionRegistration;
 use App\Models\CompetitionScore;
 use App\Services\CompetitionSpreadsheetService;
 use App\Services\CompetitionWinnerDecreeService;
+use App\Support\PublicStorageMirror;
 use Barryvdh\DomPDF\Facade\Pdf;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
@@ -247,7 +250,144 @@ class CompetitionLeaderboardController extends Controller
         return view('admin.competition.leaderboard.winner-decree', [
             'decree' => $decree,
             'event' => $event,
+            'allEvents' => $allEvents,
         ]);
+    }
+
+    /**
+     * Simpan Template SK Pemenang permanen per edisi lomba (Multi-Tahun).
+     */
+    public function saveWinnerDecreeTemplate(Request $request, CompetitionWinnerDecreeService $decreeService): RedirectResponse
+    {
+        $allEvents = CompetitionEvent::orderByDesc('id')->get();
+        $event = $this->resolveEvent($request, $allEvents);
+        abort_unless($event !== null, 404, 'Event lomba tidak ditemukan.');
+
+        $validated = $request->validate([
+            'sk_number' => 'required|string|max:160',
+            'title_lines' => 'required|string|max:1000',
+            'city' => 'required|string|max:100',
+            'decree_date' => 'required|string|max:100',
+            'menimbang' => 'required|string|max:5000',
+            'mengingat' => 'required|string|max:5000',
+            'memperhatikan' => 'required|string|max:5000',
+            'menetapkan' => 'required|string|max:5000',
+            'signer_roles' => 'required|array|min:1|max:3',
+            'signer_roles.*' => 'nullable|string|max:120',
+            'signer_names' => 'required|array|min:1|max:3',
+            'signer_names.*' => 'nullable|string|max:160',
+            'signer_ids' => 'nullable|array|max:3',
+            'signer_ids.*' => 'nullable|string|max:120',
+            'max_rank' => 'required|in:3,5',
+            'header_image' => 'nullable|image|mimes:png,jpg,jpeg,webp|max:4096',
+            'reset_header_image' => 'nullable|boolean',
+        ]);
+
+        $splitLines = static function (string $raw): array {
+            $lines = preg_split('/\r\n|\r|\n/', $raw) ?: [];
+            $clean = [];
+            foreach ($lines as $line) {
+                $t = trim($line);
+                if ($t !== '') {
+                    $clean[] = $t;
+                }
+            }
+
+            return $clean;
+        };
+
+        $menetapkanItems = [];
+        foreach ($splitLines($validated['menetapkan']) as $line) {
+            if (str_contains($line, ':')) {
+                [$lbl, $txt] = explode(':', $line, 2);
+                $menetapkanItems[] = [
+                    'label' => trim($lbl),
+                    'text' => trim($txt),
+                ];
+            } else {
+                $menetapkanItems[] = [
+                    'label' => '',
+                    'text' => $line,
+                ];
+            }
+        }
+
+        $signers = [];
+        foreach ($validated['signer_roles'] as $idx => $role) {
+            $name = trim((string) ($validated['signer_names'][$idx] ?? ''));
+            $roleClean = trim((string) $role);
+            $idNumber = trim((string) ($validated['signer_ids'][$idx] ?? ''));
+            if ($roleClean !== '' || $name !== '') {
+                $signers[] = [
+                    'role' => $roleClean,
+                    'name' => $name,
+                    'id_number' => $idNumber,
+                ];
+            }
+        }
+
+        $existingConfig = $decreeService->resolveConfig($event);
+        $headerImagePath = $existingConfig['header_image_path'] ?? null;
+
+        if ($request->boolean('reset_header_image')) {
+            if ($headerImagePath && Storage::disk('public')->exists($headerImagePath)) {
+                Storage::disk('public')->delete($headerImagePath);
+            }
+            $headerImagePath = null;
+        }
+
+        if ($request->hasFile('header_image')) {
+            if ($headerImagePath && Storage::disk('public')->exists($headerImagePath)) {
+                Storage::disk('public')->delete($headerImagePath);
+            }
+            $storedPath = $request->file('header_image')->store('competition/sk-headers', 'public');
+            PublicStorageMirror::syncFromPublicDisk($storedPath);
+            $headerImagePath = $storedPath;
+        }
+
+        $newConfig = [
+            'header_image_path' => $headerImagePath,
+            'sk_number' => trim($validated['sk_number']),
+            'title_lines' => $splitLines($validated['title_lines']),
+            'menimbang' => $splitLines($validated['menimbang']),
+            'mengingat' => $splitLines($validated['mengingat']),
+            'memperhatikan' => $splitLines($validated['memperhatikan']),
+            'menetapkan' => $menetapkanItems,
+            'city' => trim($validated['city']),
+            'decree_date' => trim($validated['decree_date']),
+            'signers' => $signers,
+            'max_rank' => (int) $validated['max_rank'],
+            'show_members' => $request->boolean('show_members'),
+            'show_pmr_favorite' => $request->boolean('show_pmr_favorite'),
+            'show_juara_umum' => $request->boolean('show_juara_umum'),
+        ];
+
+        $event->update(['winner_decree_config' => $newConfig]);
+
+        return redirect()
+            ->route('admin.competition-leaderboard.winner-decree', ['event_id' => $event->id])
+            ->with('success', "Template SK Pemenang untuk edisi '{$event->title}' berhasil disimpan permanen!");
+    }
+
+    /**
+     * Salin Template SK Pemenang dari edisi lomba lain (mis. dari 2026 ke 2027).
+     */
+    public function copyWinnerDecreeTemplate(Request $request, CompetitionWinnerDecreeService $decreeService): RedirectResponse
+    {
+        $validated = $request->validate([
+            'event_id' => 'required|exists:competition_events,id',
+            'source_event_id' => 'required|exists:competition_events,id',
+        ]);
+
+        $targetEvent = CompetitionEvent::findOrFail($validated['event_id']);
+        $sourceEvent = CompetitionEvent::findOrFail($validated['source_event_id']);
+
+        $sourceConfig = $decreeService->resolveConfig($sourceEvent);
+        $targetEvent->update(['winner_decree_config' => $sourceConfig]);
+
+        return redirect()
+            ->route('admin.competition-leaderboard.winner-decree', ['event_id' => $targetEvent->id])
+            ->with('success', "Template SK berhasil disalin dari '{$sourceEvent->title}' ke '{$targetEvent->title}'. Silakan sesuaikan Nomor SK, Tanggal, atau Penandatangan lalu klik Simpan.");
     }
 
     /**
@@ -282,9 +422,12 @@ class CompetitionLeaderboardController extends Controller
             'sk_number', 'city', 'decree_date', 'advisor_name', 'advisor_nip', 'chair_name', 'chair_nis',
         ]));
 
-        $headerImagePath = public_path('images/sk_header_pmi_official.png');
+        $headerImagePath = $decree['header']['path'] ?? public_path('images/sk_header_pmi_official.png');
+        $headerMime = str_ends_with(strtolower($headerImagePath), '.jpg') || str_ends_with(strtolower($headerImagePath), '.jpeg')
+            ? 'image/jpeg'
+            : (str_ends_with(strtolower($headerImagePath), '.webp') ? 'image/webp' : 'image/png');
         $headerImageBase64 = file_exists($headerImagePath)
-            ? 'data:image/png;base64,'.base64_encode((string) file_get_contents($headerImagePath))
+            ? 'data:'.$headerMime.';base64,'.base64_encode((string) file_get_contents($headerImagePath))
             : null;
 
         $pdf = Pdf::loadView('admin.competition.leaderboard.winner-decree-pdf', [

@@ -62,6 +62,7 @@ class CompetitionEvent extends Model
         'wave2_end_date',
         'is_waves_enabled',
         'display_mode',
+        'winner_decree_config',
     ];
 
     /**
@@ -130,6 +131,7 @@ class CompetitionEvent extends Model
         'wave2_start_date' => 'datetime',
         'wave2_end_date' => 'datetime',
         'is_waves_enabled' => 'boolean',
+        'winner_decree_config' => 'array',
         'registration_fee' => 'decimal:2',
         'is_active' => 'boolean',
         'is_info_menu_visible' => 'boolean',

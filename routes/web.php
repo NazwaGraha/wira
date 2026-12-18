@@ -447,6 +447,8 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::get('/competition-leaderboard', [CompetitionLeaderboardController::class, 'index'])->name('competition-leaderboard.index');
         Route::get('/competition-leaderboard/export-excel', [CompetitionLeaderboardController::class, 'exportExcel'])->name('competition-leaderboard.export-excel');
         Route::get('/competition-leaderboard/sk-pemenang', [CompetitionLeaderboardController::class, 'winnerDecreePreview'])->name('competition-leaderboard.winner-decree');
+        Route::post('/competition-leaderboard/sk-pemenang/save-template', [CompetitionLeaderboardController::class, 'saveWinnerDecreeTemplate'])->name('competition-leaderboard.winner-decree.save');
+        Route::post('/competition-leaderboard/sk-pemenang/copy-template', [CompetitionLeaderboardController::class, 'copyWinnerDecreeTemplate'])->name('competition-leaderboard.winner-decree.copy');
         Route::get('/competition-leaderboard/sk-pemenang/cetak', [CompetitionLeaderboardController::class, 'winnerDecreePrint'])->name('competition-leaderboard.winner-decree.print');
         Route::get('/competition-leaderboard/sk-pemenang/pdf', [CompetitionLeaderboardController::class, 'winnerDecreePdf'])->name('competition-leaderboard.winner-decree.pdf');
         Route::get('/competition-leaderboard/sk-pemenang/docx', [CompetitionLeaderboardController::class, 'winnerDecreeDocx'])->name('competition-leaderboard.winner-decree.docx');
