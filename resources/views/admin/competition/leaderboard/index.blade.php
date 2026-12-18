@@ -4,6 +4,9 @@
 @section('page_title', 'Rekapitulasi Poin & Klasemen Juara Umum')
 
 @section('top_actions')
+    <a href="{{ route('admin.competition-leaderboard.winner-decree', array_filter(['event_id' => $event?->id])) }}" class="bg-red-600 hover:bg-red-700 text-white px-4 py-2.5 rounded-xl font-extrabold text-xs transition flex items-center gap-2 shadow-sm">
+        <i class="fa-solid fa-file-signature"></i> SK Pemenang Lomba
+    </a>
     <a href="{{ route('admin.competition-leaderboard.export-excel', array_merge(request()->query(), ['level' => $level])) }}" class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2.5 rounded-xl font-bold text-xs transition flex items-center gap-2 shadow-sm">
         <i class="fa-solid fa-file-excel"></i> Export Excel
     </a>

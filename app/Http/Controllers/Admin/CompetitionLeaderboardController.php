@@ -8,7 +8,12 @@ use App\Models\CompetitionEvent;
 use App\Models\CompetitionRegistration;
 use App\Models\CompetitionScore;
 use App\Services\CompetitionSpreadsheetService;
+use App\Services\CompetitionWinnerDecreeService;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
+use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class CompetitionLeaderboardController extends Controller
 {
@@ -224,5 +229,73 @@ class CompetitionLeaderboardController extends Controller
             'bronze_count' => 0,
             'total_points' => 0,
         ];
+    }
+
+    /**
+     * Halaman Preview & Pengaturan SK Pengesahan Pemenang Lomba (+ Lampiran).
+     */
+    public function winnerDecreePreview(Request $request, CompetitionWinnerDecreeService $decreeService): View
+    {
+        $allEvents = CompetitionEvent::orderByDesc('id')->get();
+        $event = $this->resolveEvent($request, $allEvents);
+        abort_unless($event !== null, 404, 'Event lomba tidak ditemukan.');
+
+        $decree = $decreeService->buildDecreeData($event, $request->only([
+            'sk_number', 'city', 'decree_date', 'advisor_name', 'advisor_nip', 'chair_name', 'chair_nis',
+        ]));
+
+        return view('admin.competition.leaderboard.winner-decree', [
+            'decree' => $decree,
+            'event' => $event,
+        ]);
+    }
+
+    /**
+     * Download PDF Resmi SK Pengesahan Pemenang Lomba (Header PMI Identik).
+     */
+    public function winnerDecreePdf(Request $request, CompetitionWinnerDecreeService $decreeService): Response
+    {
+        $allEvents = CompetitionEvent::orderByDesc('id')->get();
+        $event = $this->resolveEvent($request, $allEvents);
+        abort_unless($event !== null, 404, 'Event lomba tidak ditemukan.');
+
+        $decree = $decreeService->buildDecreeData($event, $request->only([
+            'sk_number', 'city', 'decree_date', 'advisor_name', 'advisor_nip', 'chair_name', 'chair_nis',
+        ]));
+
+        $headerImagePath = public_path('images/sk_header_pmi_official.png');
+        $headerImageBase64 = file_exists($headerImagePath)
+            ? 'data:image/png;base64,'.base64_encode((string) file_get_contents($headerImagePath))
+            : null;
+
+        $pdf = Pdf::loadView('admin.competition.leaderboard.winner-decree-pdf', [
+            'decree' => $decree,
+            'headerImageBase64' => $headerImageBase64,
+        ])->setPaper('a4', 'portrait');
+
+        $filename = 'SK_PEMENANG_LOMBA_SBB_IV_'.date('Ymd_His').'.pdf';
+
+        return $pdf->download($filename);
+    }
+
+    /**
+     * Download Word (.docx) Resmi SK Pengesahan Pemenang Lomba (Kloning Header DOCX Asli).
+     */
+    public function winnerDecreeDocx(Request $request, CompetitionWinnerDecreeService $decreeService): BinaryFileResponse
+    {
+        $allEvents = CompetitionEvent::orderByDesc('id')->get();
+        $event = $this->resolveEvent($request, $allEvents);
+        abort_unless($event !== null, 404, 'Event lomba tidak ditemukan.');
+
+        $decree = $decreeService->buildDecreeData($event, $request->only([
+            'sk_number', 'city', 'decree_date', 'advisor_name', 'advisor_nip', 'chair_name', 'chair_nis',
+        ]));
+
+        $filePath = $decreeService->generateDocx($decree);
+        $filename = 'SK_PEMENANG_LOMBA_SBB_IV_'.date('Ymd_His').'.docx';
+
+        return response()->download($filePath, $filename, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        ])->deleteFileAfterSend(true);
     }
 }

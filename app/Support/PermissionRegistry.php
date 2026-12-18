@@ -468,7 +468,7 @@ class PermissionRegistry
                         'label' => 'Lihat Rekap Juara Umum & Klasemen',
                         'type' => 'view',
                         'badge' => 'Lihat',
-                        'routes' => ['admin.competition-leaderboard.index', 'admin.competition-leaderboard.export-excel'],
+                        'routes' => ['admin.competition-leaderboard.index', 'admin.competition-leaderboard.export-excel', 'admin.competition-leaderboard.winner-decree*'],
                     ],
                     'competition_leaderboard.publish' => [
                         'label' => 'Publikasi Juara ke Website',

@@ -1,0 +1,118 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\CompetitionCategory;
+use App\Models\CompetitionEvent;
+use App\Models\CompetitionParticipantTeam;
+use App\Models\CompetitionRegistration;
+use App\Models\CompetitionScore;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+use ZipArchive;
+
+class WinnerDecreeTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_admin_can_preview_and_download_winner_decree_as_pdf_and_docx_with_member_names(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $event = CompetitionEvent::create([
+            'title' => 'Sua Bhakti Berkarya IV 2026',
+            'slug' => 'sbb-iv-decree-test',
+            'is_active' => true,
+        ]);
+
+        $ppWiraPa = CompetitionCategory::create([
+            'competition_event_id' => $event->id,
+            'name' => 'Pertolongan Pertama',
+            'code' => 'LPP-WIRA-PA',
+            'level' => 'Wira',
+            'gender_category' => 'Putra',
+            'scoring_type' => 'rubric_time',
+            'point_tier' => 'tier_1',
+            'is_active' => true,
+        ]);
+
+        $reg = CompetitionRegistration::create([
+            'competition_event_id' => $event->id,
+            'registration_code' => 'SBB-W5555',
+            'school_name' => 'SMAN 1 CIAWI',
+            'level' => 'Wira',
+            'advisor_name' => 'Pembina PMR',
+            'advisor_phone' => '081234567890',
+            'status' => 'verified',
+        ]);
+
+        $team = CompetitionParticipantTeam::create([
+            'competition_registration_id' => $reg->id,
+            'competition_category_id' => $ppWiraPa->id,
+            'team_name' => 'SMAN 1 CIAWI Regu A',
+            'team_label' => 'Regu A',
+            'order_number' => 'A-001',
+            'is_active' => true,
+            'members_list' => [
+                ['name' => 'Andi Pratama'],
+                ['name' => 'Budi Santoso'],
+                ['name' => 'Citra Lestari'],
+            ],
+        ]);
+
+        CompetitionScore::create([
+            'competition_category_id' => $ppWiraPa->id,
+            'competition_participant_team_id' => $team->id,
+            'final_score' => 98.50,
+            'rank' => 1,
+            'points_earned' => 12,
+        ]);
+
+        // 1. Halaman Leaderboard menampilkan tombol SK Pemenang Lomba
+        $this->actingAs($admin)
+            ->get(route('admin.competition-leaderboard.index', ['level' => 'Wira']))
+            ->assertOk()
+            ->assertSee('SK Pemenang Lomba');
+
+        // 2. Halaman Preview SK menampilkan header PMI resmi, nomor SK, nama sekolah & nama peserta regu
+        $this->actingAs($admin)
+            ->get(route('admin.competition-leaderboard.winner-decree', [
+                'event_id' => $event->id,
+                'sk_number' => '169/SK/SUABHAKTIBERKARYA/PMR/XII/2026',
+            ]))
+            ->assertOk()
+            ->assertSee('sk_header_pmi_official.png')
+            ->assertSee('169/SK/SUABHAKTIBERKARYA/PMR/XII/2026')
+            ->assertSee('SMAN 1 CIAWI')
+            ->assertSee('Andi Pratama')
+            ->assertSee('Budi Santoso')
+            ->assertSee('Citra Lestari')
+            ->assertSee('Abdul Hamid Saputra, S.Hum., M.Pd.')
+            ->assertSee('Muhamad Fachri');
+
+        // 3. Download PDF Resmi sukses (application/pdf)
+        $pdfRes = $this->actingAs($admin)
+            ->get(route('admin.competition-leaderboard.winner-decree.pdf', ['event_id' => $event->id]));
+
+        $pdfRes->assertOk();
+        $this->assertStringContainsString('application/pdf', (string) $pdfRes->headers->get('content-type'));
+
+        // 4. Download Word (.docx) sukses dan mempertahankan header resmi asli (word/header1.xml) + nama peserta
+        $docxRes = $this->actingAs($admin)
+            ->get(route('admin.competition-leaderboard.winner-decree.docx', ['event_id' => $event->id]));
+
+        $docxRes->assertOk();
+        $this->assertStringContainsString('wordprocessingml.document', (string) $docxRes->headers->get('content-type'));
+
+        $file = $docxRes->getFile();
+        $zip = new ZipArchive;
+        $this->assertTrue($zip->open($file->getPathname()) === true);
+        $this->assertNotFalse($zip->locateName('word/header1.xml'));
+        $docXml = (string) $zip->getFromName('word/document.xml');
+        $zip->close();
+
+        $this->assertStringContainsString('SMAN 1 CIAWI', $docXml);
+        $this->assertStringContainsString('Andi Pratama', $docXml);
+        $this->assertStringContainsString('Budi Santoso', $docXml);
+    }
+}
