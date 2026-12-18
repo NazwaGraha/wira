@@ -102,17 +102,21 @@
                 </div>
             @endif
 
-            @if(isset($officer) && $officer)
+            @if(isset($adminUser) && $adminUser && ! (isset($officer) && $officer))
+                <a href="{{ route('admin.parking.index') }}" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-amber-950 text-amber-300 flex items-center justify-center gap-1 text-[11px] font-bold transition border border-slate-700 active:scale-95" title="Kembali ke Panel Admin">
+                    <i class="fa-solid fa-arrow-left text-[10px]"></i>
+                    <span class="hidden sm:inline">Admin</span>
+                </a>
+            @endif
+
+            @if((isset($officer) && $officer) || (isset($adminUser) && $adminUser))
                 <form action="{{ route('parking.logout') }}" method="POST" class="inline" onsubmit="return confirm('Keluar dari sistem petugas parkir?')">
                     @csrf
-                    <button type="submit" class="w-8 h-8 rounded-xl bg-slate-800 hover:bg-rose-950 text-slate-400 hover:text-rose-400 flex items-center justify-center text-xs transition border border-slate-700 active:scale-95" title="Keluar / Logout ({{ $officer->name }})">
-                        <i class="fa-solid fa-right-from-bracket"></i>
+                    <button type="submit" class="px-2.5 py-1.5 rounded-xl bg-rose-600/90 hover:bg-rose-600 text-white flex items-center justify-center gap-1.5 text-[11px] font-extrabold transition border border-rose-500/60 shadow-sm active:scale-95 cursor-pointer" title="Keluar / Logout">
+                        <i class="fa-solid fa-right-from-bracket text-[11px]"></i>
+                        <span>Keluar</span>
                     </button>
                 </form>
-            @elseif(isset($adminUser) && $adminUser)
-                <a href="{{ route('admin.parking.index') }}" class="w-8 h-8 rounded-xl bg-slate-800 hover:bg-amber-950 text-slate-400 hover:text-amber-400 flex items-center justify-center text-xs transition border border-slate-700 active:scale-95" title="Kembali ke Panel Admin">
-                    <i class="fa-solid fa-arrow-left"></i>
-                </a>
             @endif
         </div>
     </header>

@@ -74,11 +74,18 @@ class ParkingOfficerController extends Controller
     }
 
     /**
-     * Logout Petugas Parkir
+     * Logout Petugas Parkir (atau sesi Admin saat berada di portal /parkir)
      */
     public function logout(Request $request): RedirectResponse
     {
-        Auth::guard('parking_officer')->logout();
+        if (Auth::guard('parking_officer')->check()) {
+            Auth::guard('parking_officer')->logout();
+        }
+
+        if (Auth::guard('web')->check()) {
+            Auth::guard('web')->logout();
+        }
+
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
@@ -422,7 +429,7 @@ class ParkingOfficerController extends Controller
                 'status' => $ticket->status,
                 'check_in_at' => $ticket->check_in_at->format('H:i'),
                 'public_ticket_url' => route('parking.public-ticket', $ticket->qr_code_token),
-                'print_url' => route('admin.parking.tickets.print', $ticket->id),
+                'print_url' => route('parking.ticket-print', $ticket->id),
             ],
             'location' => [
                 'id' => $location->id,
@@ -434,6 +441,21 @@ class ParkingOfficerController extends Controller
                 'remaining_r2' => $location->fresh()->remaining_r2,
             ],
         ]);
+    }
+
+    public function printTicket(ParkingTicket $ticket): View|RedirectResponse
+    {
+        $officer = Auth::guard('parking_officer')->user();
+        $adminUser = Auth::guard('web')->user();
+
+        if (! $officer && ! $adminUser) {
+            return redirect()->route('parking.login')
+                ->with('warning', 'Silakan login terlebih dahulu untuk mencetak karcis parkir.');
+        }
+
+        $ticket->load(['location', 'registration', 'checker']);
+
+        return view('admin.parking.ticket-print', compact('ticket'));
     }
 
     public function publicTicket(string $token): View

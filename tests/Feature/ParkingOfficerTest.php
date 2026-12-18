@@ -569,4 +569,52 @@ class ParkingOfficerTest extends TestCase
             ->assertSee('Mobil (R4)')
             ->assertSee('Rp 10.000');
     }
+
+    public function test_newly_created_officer_can_print_on_the_spot_ticket_and_sees_logout_button(): void
+    {
+        $officer = ParkingOfficer::create([
+            'name' => 'Petugas Baru Lapangan',
+            'username' => 'petugas_baru_1',
+            'password' => Hash::make('rahasia123'),
+            'is_active' => true,
+        ]);
+        $officer->locations()->attach([$this->locationA->id]);
+
+        // Halaman /parkir menampilkan tombol Keluar yang jelas
+        $this->actingAs($officer, 'parking_officer')
+            ->get(route('parking.index'))
+            ->assertOk()
+            ->assertSee('Keluar')
+            ->assertSee(route('parking.logout'));
+
+        // Petugas baru menerbitkan karcis dadakan
+        $issueResponse = $this->actingAs($officer, 'parking_officer')
+            ->postJson(route('parking.on-the-spot'), [
+                'parking_location_id' => $this->locationA->id,
+                'vehicle_type' => 'r4_car',
+                'license_plate' => 'F 9988 AB',
+                'payment_method' => 'cash',
+            ]);
+
+        $issueResponse->assertOk()->assertJsonPath('success', true);
+        $ticketId = $issueResponse->json('ticket.id');
+        $printUrl = $issueResponse->json('ticket.print_url');
+
+        $this->assertEquals(route('parking.ticket-print', $ticketId), $printUrl);
+
+        // Petugas baru (tanpa login admin/web) bisa membuka halaman cetak karcis barcode!
+        $this->actingAs($officer, 'parking_officer')
+            ->get($printUrl)
+            ->assertOk()
+            ->assertSee('E-TIKET PARKIR RESMI')
+            ->assertSee('F 9988 AB')
+            ->assertSee('Kembali ke Scanner Parkir');
+
+        // Petugas bisa logout ke /parkir/login
+        $this->actingAs($officer, 'parking_officer')
+            ->post(route('parking.logout'))
+            ->assertRedirect(route('parking.login'));
+
+        $this->assertFalse(Auth::guard('parking_officer')->check());
+    }
 }
