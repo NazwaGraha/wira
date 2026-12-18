@@ -55,17 +55,25 @@
             vertical-align: top;
         }
 
+        .table-block {
+            page-break-inside: avoid;
+            margin-bottom: 12px;
+        }
         table.data-table {
             width: 100%;
             border-collapse: collapse;
-            margin-top: 5px;
-            margin-bottom: 12px;
-            font-size: 9.5pt;
+            margin-top: 4px;
+            margin-bottom: 6px;
+            font-size: 9.2pt;
+            page-break-inside: avoid;
+        }
+        table.data-table tr {
+            page-break-inside: avoid;
         }
         table.data-table th,
         table.data-table td {
             border: 1px solid #334155;
-            padding: 5px 7px;
+            padding: 4px 6px;
             vertical-align: top;
         }
         table.data-table th {
@@ -76,17 +84,19 @@
         .section-title {
             font-size: 10.5pt;
             font-weight: bold;
-            margin-top: 12px;
-            margin-bottom: 4px;
+            margin-top: 6px;
+            margin-bottom: 3px;
             text-transform: uppercase;
+            page-break-after: avoid;
         }
         .level-title {
             font-size: 9.5pt;
             font-weight: bold;
             color: #b91c1c;
-            margin-top: 6px;
+            margin-top: 3px;
             margin-bottom: 2px;
             text-transform: uppercase;
+            page-break-after: avoid;
         }
         .member-item {
             margin: 0;
@@ -200,78 +210,86 @@
     </div>
 
     @foreach($decree['sections'] as $section)
-        <div class="section-title">{{ $section['number'] }}. {{ $section['title'] }}</div>
-        @foreach($section['tables'] as $sub)
-            <div class="level-title">{{ $sub['level'] }}</div>
-            <table class="data-table">
-                <thead>
-                    <tr>
-                        <th style="width: 7%;">No</th>
-                        <th style="width: 18%;">Peringkat</th>
-                        <th style="width: 35%; text-align: left;">Nama Sekolah</th>
-                        <th style="width: 40%; text-align: left;">Nama Peserta</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach($sub['rows'] as $row)
+        @foreach($section['tables'] as $subIndex => $sub)
+            <div class="table-block">
+                @if($subIndex === 0)
+                    <div class="section-title">{{ $section['number'] }}. {{ $section['title'] }}</div>
+                @endif
+                <div class="level-title">{{ $sub['level'] }}</div>
+                <table class="data-table">
+                    <thead>
                         <tr>
-                            <td class="center">{{ $row['no'] }}.</td>
-                            <td class="center bold">{{ $row['rank_label'] }}</td>
-                            <td class="bold">{{ $row['school_name'] }}</td>
-                            <td>
-                                @if(!empty($row['members']))
-                                    @foreach($row['members'] as $idx => $memberName)
-                                        <div class="member-item">{{ $idx + 1 }}. {{ $memberName }}</div>
-                                    @endforeach
-                                @else
-                                    -
-                                @endif
-                            </td>
+                            <th style="width: 7%;">No</th>
+                            <th style="width: 18%;">Peringkat</th>
+                            <th style="width: 35%; text-align: left;">Nama Sekolah</th>
+                            <th style="width: 40%; text-align: left;">Nama Peserta</th>
                         </tr>
-                    @endforeach
-                </tbody>
-            </table>
+                    </thead>
+                    <tbody>
+                        @foreach($sub['rows'] as $row)
+                            <tr>
+                                <td class="center">{{ $row['no'] }}.</td>
+                                <td class="center bold">{{ $row['rank_label'] }}</td>
+                                <td class="bold">{{ $row['school_name'] }}</td>
+                                <td>
+                                    @if(!empty($row['members']))
+                                        @foreach($row['members'] as $idx => $memberName)
+                                            <div class="member-item">{{ $idx + 1 }}. {{ $memberName }}</div>
+                                        @endforeach
+                                    @else
+                                        -
+                                    @endif
+                                </td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
         @endforeach
     @endforeach
 
-    <div class="section-title">PMR FAVORIT</div>
-    <table class="data-table">
-        <thead>
-            <tr>
-                <th style="width: 10%;">No</th>
-                <th style="width: 28%;">Tingkatan</th>
-                <th style="width: 62%; text-align: left;">Nama Sekolah</th>
-            </tr>
-        </thead>
-        <tbody>
-            @foreach($decree['pmr_favorite'] as $fav)
+    <div class="table-block">
+        <div class="section-title">PMR FAVORIT</div>
+        <table class="data-table">
+            <thead>
                 <tr>
-                    <td class="center">{{ $fav['no'] }}.</td>
-                    <td class="center bold">{{ $fav['level'] }}</td>
-                    <td class="bold">{{ $fav['school_name'] }}</td>
+                    <th style="width: 10%;">No</th>
+                    <th style="width: 28%;">Tingkatan</th>
+                    <th style="width: 62%; text-align: left;">Nama Sekolah</th>
                 </tr>
-            @endforeach
-        </tbody>
-    </table>
+            </thead>
+            <tbody>
+                @foreach($decree['pmr_favorite'] as $fav)
+                    <tr>
+                        <td class="center">{{ $fav['no'] }}.</td>
+                        <td class="center bold">{{ $fav['level'] }}</td>
+                        <td class="bold">{{ $fav['school_name'] }}</td>
+                    </tr>
+                @endforeach
+            </tbody>
+        </table>
+    </div>
 
-    <div class="section-title">JUARA UMUM</div>
-    <table class="data-table">
-        <thead>
-            <tr>
-                <th style="width: 10%;">No</th>
-                <th style="width: 28%;">Tingkatan</th>
-                <th style="width: 62%; text-align: left;">Nama Sekolah</th>
-            </tr>
-        </thead>
-        <tbody>
-            @foreach($decree['juara_umum'] as $ju)
+    <div class="table-block">
+        <div class="section-title">JUARA UMUM</div>
+        <table class="data-table">
+            <thead>
                 <tr>
-                    <td class="center">{{ $ju['no'] }}.</td>
-                    <td class="center bold">{{ $ju['level'] }}</td>
-                    <td class="bold">{{ $ju['school_name'] }}</td>
+                    <th style="width: 10%;">No</th>
+                    <th style="width: 28%;">Tingkatan</th>
+                    <th style="width: 62%; text-align: left;">Nama Sekolah</th>
                 </tr>
-            @endforeach
-        </tbody>
-    </table>
+            </thead>
+            <tbody>
+                @foreach($decree['juara_umum'] as $ju)
+                    <tr>
+                        <td class="center">{{ $ju['no'] }}.</td>
+                        <td class="center bold">{{ $ju['level'] }}</td>
+                        <td class="bold">{{ $ju['school_name'] }}</td>
+                    </tr>
+                @endforeach
+            </tbody>
+        </table>
+    </div>
 </body>
 </html>

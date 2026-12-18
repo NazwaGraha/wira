@@ -505,7 +505,7 @@ class CompetitionWinnerDecreeService
             $body .= $p($section['number'].'. '.$section['title'], true, 'left', 22, 80);
             foreach ($section['tables'] as $sub) {
                 $body .= $p($sub['level'], true, 'left', 20, 60);
-                $rowsXml = '<w:tr>'
+                $rowsXml = '<w:tr><w:trPr><w:tblHeader/><w:cantSplit/></w:trPr>'
                     .$cell(['No'], 700, true, 'center', true)
                     .$cell(['Peringkat'], 1500, true, 'center', true)
                     .$cell(['Nama Sekolah'], 3400, true, 'left', true)
@@ -517,7 +517,7 @@ class CompetitionWinnerDecreeService
                         ? array_map(fn ($name, $idx) => ($idx + 1).'. '.$name, $row['members'], array_keys($row['members']))
                         : ['-'];
 
-                    $rowsXml .= '<w:tr>'
+                    $rowsXml .= '<w:tr><w:trPr><w:cantSplit/></w:trPr>'
                         .$cell([$row['no'].'.'], 700, false, 'center', false)
                         .$cell([$row['rank_label']], 1500, true, 'center', false)
                         .$cell([$row['school_name']], 3400, false, 'left', false)

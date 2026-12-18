@@ -25,28 +25,72 @@
 @endphp
 
 <style>
+    .sk-table-block {
+        break-inside: avoid;
+        page-break-inside: avoid;
+    }
+    .sk-section-heading {
+        break-after: avoid;
+        page-break-after: avoid;
+    }
     @media print {
-        body * { visibility: hidden; }
-        #sk-print-area, #sk-print-area * { visibility: visible; }
-        #sk-print-area {
-            position: absolute;
-            left: 0;
-            top: 0;
-            width: 100%;
-            margin: 0;
-            padding: 0;
+        @page {
+            size: A4 portrait;
+            margin: 0 0 12mm 0;
         }
-        .no-print { display: none !important; }
+        html, body {
+            background: #ffffff !important;
+            margin: 0 !important;
+            padding: 0 !important;
+        }
+        aside,
+        header,
+        nav,
+        footer,
+        .no-print {
+            display: none !important;
+        }
+        main,
+        main > div,
+        #sk-print-area {
+            margin: 0 !important;
+            padding: 0 !important;
+            width: 100% !important;
+            max-width: none !important;
+            display: block !important;
+        }
         .sk-paper {
             box-shadow: none !important;
             border: none !important;
             margin: 0 !important;
             width: 100% !important;
             max-width: none !important;
+            overflow: visible !important;
+            break-after: page;
             page-break-after: always;
         }
         .sk-paper:last-child {
+            break-after: auto;
             page-break-after: auto;
+        }
+        .sk-print-shell {
+            width: 100% !important;
+            border-collapse: collapse !important;
+        }
+        .sk-print-shell > thead {
+            display: table-header-group !important;
+        }
+        .sk-table-block {
+            break-inside: avoid !important;
+            page-break-inside: avoid !important;
+        }
+        .sk-table-block tr {
+            break-inside: avoid !important;
+            page-break-inside: avoid !important;
+        }
+        .sk-section-heading {
+            break-after: avoid !important;
+            page-break-after: avoid !important;
         }
     }
 </style>
@@ -210,108 +254,122 @@
         </div>
 
         <!-- HALAMAN 2 DST: LAMPIRAN DAFTAR PEMENANG + NAMA PESERTA -->
-        <div class="sk-paper bg-white max-w-[210mm] mx-auto shadow-lg border border-slate-200 overflow-hidden text-slate-900">
-            <!-- Header Resmi PMI (Identik dengan SK PEMENANG LOMBA SBB IV.docx) -->
-            <div class="w-full border-b border-slate-200">
-                <img src="{{ asset('images/sk_header_pmi_official.png') }}" alt="Kop Surat Resmi Palang Merah Indonesia" class="w-full h-auto block">
-            </div>
-
-            <div class="px-8 sm:px-12 py-8 space-y-6 text-xs">
-                <div class="text-center border-b border-slate-300 pb-3">
-                    <h2 class="text-base font-black tracking-wide">LAMPIRAN SURAT KEPUTUSAN</h2>
-                    <div class="text-xs font-bold text-slate-600 mt-0.5">Nomor: {{ $meta['sk_number'] }}</div>
-                </div>
-
-                @foreach($decree['sections'] as $section)
-                    <div class="space-y-3">
-                        <h3 class="font-black text-sm text-slate-900 uppercase">
-                            {{ $section['number'] }}. {{ $section['title'] }}
-                        </h3>
-
-                        @foreach($section['tables'] as $sub)
-                            <div class="space-y-1.5">
-                                <div class="font-extrabold text-xs text-red-700 uppercase tracking-wider">{{ $sub['level'] }}</div>
-                                <table class="w-full border-collapse border border-slate-400 text-xs">
-                                    <thead>
-                                        <tr class="bg-slate-100 text-slate-900 font-black">
-                                            <th class="border border-slate-400 px-2.5 py-1.5 w-10 text-center">No</th>
-                                            <th class="border border-slate-400 px-2.5 py-1.5 w-28 text-center">Peringkat</th>
-                                            <th class="border border-slate-400 px-3 py-1.5 w-56 text-left">Nama Sekolah</th>
-                                            <th class="border border-slate-400 px-3 py-1.5 text-left">Nama Peserta</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        @foreach($sub['rows'] as $row)
-                                            <tr>
-                                                <td class="border border-slate-400 px-2.5 py-1.5 text-center align-top">{{ $row['no'] }}.</td>
-                                                <td class="border border-slate-400 px-2.5 py-1.5 text-center font-bold align-top">{{ $row['rank_label'] }}</td>
-                                                <td class="border border-slate-400 px-3 py-1.5 font-bold align-top">{{ $row['school_name'] }}</td>
-                                                <td class="border border-slate-400 px-3 py-1.5 align-top">
-                                                    @if(!empty($row['members']))
-                                                        <ol class="list-decimal list-inside space-y-0.5">
-                                                            @foreach($row['members'] as $memberName)
-                                                                <li>{{ $memberName }}</li>
-                                                            @endforeach
-                                                        </ol>
-                                                    @else
-                                                        <span class="text-slate-400">-</span>
-                                                    @endif
-                                                </td>
-                                            </tr>
-                                        @endforeach
-                                    </tbody>
-                                </table>
+        <div class="sk-paper bg-white max-w-[210mm] mx-auto shadow-lg border border-slate-200 text-slate-900">
+            <table class="sk-print-shell w-full border-collapse">
+                <thead>
+                    <tr>
+                        <th class="p-0 font-normal">
+                            <!-- Header Resmi PMI (Otomatis berulang di setiap halaman cetak A4!) -->
+                            <div class="w-full border-b border-slate-200 bg-white">
+                                <img src="{{ asset('images/sk_header_pmi_official.png') }}" alt="Kop Surat Resmi Palang Merah Indonesia" class="w-full h-auto block">
                             </div>
-                        @endforeach
-                    </div>
-                @endforeach
+                        </th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td class="p-0">
+                            <div class="px-8 sm:px-12 py-6 space-y-5 text-xs">
+                                <div class="text-center border-b border-slate-300 pb-3">
+                                    <h2 class="text-base font-black tracking-wide">LAMPIRAN SURAT KEPUTUSAN</h2>
+                                    <div class="text-xs font-bold text-slate-600 mt-0.5">Nomor: {{ $meta['sk_number'] }}</div>
+                                </div>
 
-                <!-- PMR FAVORIT -->
-                <div class="space-y-2 pt-2">
-                    <h3 class="font-black text-sm text-slate-900 uppercase">PMR FAVORIT</h3>
-                    <table class="w-full border-collapse border border-slate-400 text-xs">
-                        <thead>
-                            <tr class="bg-slate-100 text-slate-900 font-black">
-                                <th class="border border-slate-400 px-2.5 py-1.5 w-12 text-center">No</th>
-                                <th class="border border-slate-400 px-3 py-1.5 w-36 text-center">Tingkatan</th>
-                                <th class="border border-slate-400 px-3 py-1.5 text-left">Nama Sekolah</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach($decree['pmr_favorite'] as $fav)
-                                <tr>
-                                    <td class="border border-slate-400 px-2.5 py-1.5 text-center">{{ $fav['no'] }}.</td>
-                                    <td class="border border-slate-400 px-3 py-1.5 text-center font-bold">{{ $fav['level'] }}</td>
-                                    <td class="border border-slate-400 px-3 py-1.5 font-bold">{{ $fav['school_name'] }}</td>
-                                </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
-                </div>
+                                @foreach($decree['sections'] as $section)
+                                    <div class="space-y-3">
+                                        @foreach($section['tables'] as $subIndex => $sub)
+                                            <div class="sk-table-block space-y-1.5 pb-2">
+                                                @if($subIndex === 0)
+                                                    <h3 class="sk-section-heading font-black text-sm text-slate-900 uppercase pt-1">
+                                                        {{ $section['number'] }}. {{ $section['title'] }}
+                                                    </h3>
+                                                @endif
+                                                <div class="font-extrabold text-xs text-red-700 uppercase tracking-wider">{{ $sub['level'] }}</div>
+                                                <table class="w-full border-collapse border border-slate-400 text-xs">
+                                                    <thead>
+                                                        <tr class="bg-slate-100 text-slate-900 font-black">
+                                                            <th class="border border-slate-400 px-2.5 py-1.5 w-10 text-center">No</th>
+                                                            <th class="border border-slate-400 px-2.5 py-1.5 w-28 text-center">Peringkat</th>
+                                                            <th class="border border-slate-400 px-3 py-1.5 w-56 text-left">Nama Sekolah</th>
+                                                            <th class="border border-slate-400 px-3 py-1.5 text-left">Nama Peserta</th>
+                                                        </tr>
+                                                    </thead>
+                                                    <tbody>
+                                                        @foreach($sub['rows'] as $row)
+                                                            <tr>
+                                                                <td class="border border-slate-400 px-2.5 py-1.5 text-center align-top">{{ $row['no'] }}.</td>
+                                                                <td class="border border-slate-400 px-2.5 py-1.5 text-center font-bold align-top">{{ $row['rank_label'] }}</td>
+                                                                <td class="border border-slate-400 px-3 py-1.5 font-bold align-top">{{ $row['school_name'] }}</td>
+                                                                <td class="border border-slate-400 px-3 py-1.5 align-top">
+                                                                    @if(!empty($row['members']))
+                                                                        <ol class="list-decimal list-inside space-y-0.5">
+                                                                            @foreach($row['members'] as $memberName)
+                                                                                <li>{{ $memberName }}</li>
+                                                                            @endforeach
+                                                                        </ol>
+                                                                    @else
+                                                                        <span class="text-slate-400">-</span>
+                                                                    @endif
+                                                                </td>
+                                                            </tr>
+                                                        @endforeach
+                                                    </tbody>
+                                                </table>
+                                            </div>
+                                        @endforeach
+                                    </div>
+                                @endforeach
 
-                <!-- JUARA UMUM -->
-                <div class="space-y-2 pt-2">
-                    <h3 class="font-black text-sm text-slate-900 uppercase">JUARA UMUM</h3>
-                    <table class="w-full border-collapse border border-slate-400 text-xs">
-                        <thead>
-                            <tr class="bg-slate-100 text-slate-900 font-black">
-                                <th class="border border-slate-400 px-2.5 py-1.5 w-12 text-center">No</th>
-                                <th class="border border-slate-400 px-3 py-1.5 w-36 text-center">Tingkatan</th>
-                                <th class="border border-slate-400 px-3 py-1.5 text-left">Nama Sekolah</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach($decree['juara_umum'] as $ju)
-                                <tr>
-                                    <td class="border border-slate-400 px-2.5 py-1.5 text-center">{{ $ju['no'] }}.</td>
-                                    <td class="border border-slate-400 px-3 py-1.5 text-center font-bold">{{ $ju['level'] }}</td>
-                                    <td class="border border-slate-400 px-3 py-1.5 font-bold">{{ $ju['school_name'] }}</td>
-                                </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
-                </div>
-            </div>
+                                <!-- PMR FAVORIT -->
+                                <div class="sk-table-block space-y-2 pt-2">
+                                    <h3 class="sk-section-heading font-black text-sm text-slate-900 uppercase">PMR FAVORIT</h3>
+                                    <table class="w-full border-collapse border border-slate-400 text-xs">
+                                        <thead>
+                                            <tr class="bg-slate-100 text-slate-900 font-black">
+                                                <th class="border border-slate-400 px-2.5 py-1.5 w-12 text-center">No</th>
+                                                <th class="border border-slate-400 px-3 py-1.5 w-36 text-center">Tingkatan</th>
+                                                <th class="border border-slate-400 px-3 py-1.5 text-left">Nama Sekolah</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            @foreach($decree['pmr_favorite'] as $fav)
+                                                <tr>
+                                                    <td class="border border-slate-400 px-2.5 py-1.5 text-center">{{ $fav['no'] }}.</td>
+                                                    <td class="border border-slate-400 px-3 py-1.5 text-center font-bold">{{ $fav['level'] }}</td>
+                                                    <td class="border border-slate-400 px-3 py-1.5 font-bold">{{ $fav['school_name'] }}</td>
+                                                </tr>
+                                            @endforeach
+                                        </tbody>
+                                    </table>
+                                </div>
+
+                                <!-- JUARA UMUM -->
+                                <div class="sk-table-block space-y-2 pt-2">
+                                    <h3 class="sk-section-heading font-black text-sm text-slate-900 uppercase">JUARA UMUM</h3>
+                                    <table class="w-full border-collapse border border-slate-400 text-xs">
+                                        <thead>
+                                            <tr class="bg-slate-100 text-slate-900 font-black">
+                                                <th class="border border-slate-400 px-2.5 py-1.5 w-12 text-center">No</th>
+                                                <th class="border border-slate-400 px-3 py-1.5 w-36 text-center">Tingkatan</th>
+                                                <th class="border border-slate-400 px-3 py-1.5 text-left">Nama Sekolah</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            @foreach($decree['juara_umum'] as $ju)
+                                                <tr>
+                                                    <td class="border border-slate-400 px-2.5 py-1.5 text-center">{{ $ju['no'] }}.</td>
+                                                    <td class="border border-slate-400 px-3 py-1.5 text-center font-bold">{{ $ju['level'] }}</td>
+                                                    <td class="border border-slate-400 px-3 py-1.5 font-bold">{{ $ju['school_name'] }}</td>
+                                                </tr>
+                                            @endforeach
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
         </div>
 
     </div>
