@@ -309,11 +309,59 @@
                         </div>
                     </div>
 
-                    <!-- Menu Lomba PMR -->
-                    <a href="{{ route('lomba.index') }}" class="px-3.5 py-2 rounded-xl transition flex items-center gap-1.5 whitespace-nowrap {{ request()->routeIs('lomba.*') ? 'bg-black/25 text-amber-300 font-bold shadow-inner' : 'hover:bg-white/10 text-amber-300 font-bold' }}">
-                        <i class="fa-solid fa-medal text-amber-400"></i>
-                        <span>Lomba PMR</span>
-                    </a>
+                    <!-- Dropdown Menu: Lomba PMR -->
+                    <div class="relative group">
+                        <a href="{{ route('lomba.index') }}" class="px-3.5 py-2 rounded-xl transition flex items-center gap-1.5 whitespace-nowrap {{ request()->routeIs('lomba.*') ? 'bg-black/25 text-amber-300 font-bold shadow-inner' : 'hover:bg-white/10 text-amber-300 font-bold' }}">
+                            <i class="fa-solid fa-medal text-amber-400"></i>
+                            <span>Lomba PMR</span>
+                            <i class="fa-solid fa-chevron-down text-[11px] text-amber-200 group-hover:rotate-180 transition-transform duration-200"></i>
+                        </a>
+
+                        <!-- Dropdown Popup -->
+                        <div class="absolute left-0 top-full pt-2 w-72 hidden group-hover:block transition-all duration-200 z-50">
+                            <div class="bg-white text-slate-800 rounded-2xl shadow-2xl border border-slate-100 p-2 space-y-1">
+                                <a href="{{ route('lomba.index') }}" class="flex items-center gap-3 px-3.5 py-3 rounded-xl hover:bg-red-50 text-slate-700 hover:text-pmr-primary transition {{ request()->routeIs('lomba.index') ? 'bg-red-50 text-pmr-primary font-bold' : '' }}">
+                                    <div class="w-8 h-8 rounded-lg bg-red-100 text-pmr-primary flex items-center justify-center flex-shrink-0">
+                                        <i class="fa-solid fa-flag-checkered text-sm"></i>
+                                    </div>
+                                    <div>
+                                        <div class="text-sm font-bold leading-tight">Portal Lomba</div>
+                                        <div class="text-[11px] text-slate-400 font-normal">Info event, cabang &amp; pendaftaran</div>
+                                    </div>
+                                </a>
+
+                                <a href="{{ route('lomba.winners') }}" class="flex items-center gap-3 px-3.5 py-3 rounded-xl hover:bg-amber-50 text-slate-700 hover:text-amber-700 transition {{ request()->routeIs('lomba.winners') ? 'bg-amber-50 text-amber-800 font-bold' : '' }}">
+                                    <div class="w-8 h-8 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center flex-shrink-0">
+                                        <i class="fa-solid fa-trophy text-sm"></i>
+                                    </div>
+                                    <div>
+                                        <div class="text-sm font-bold leading-tight">Pengumuman Pemenang</div>
+                                        <div class="text-[11px] text-slate-400 font-normal">Rekap juara resmi &amp; Juara Umum</div>
+                                    </div>
+                                </a>
+
+                                <a href="{{ route('lomba.scoreboard') }}" class="flex items-center gap-3 px-3.5 py-3 rounded-xl hover:bg-emerald-50 text-slate-700 hover:text-emerald-700 transition {{ request()->routeIs('lomba.scoreboard') ? 'bg-emerald-50 text-emerald-700 font-bold' : '' }}">
+                                    <div class="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center flex-shrink-0">
+                                        <i class="fa-solid fa-square-poll-vertical text-sm"></i>
+                                    </div>
+                                    <div>
+                                        <div class="text-sm font-bold leading-tight">Live Klasemen Juara</div>
+                                        <div class="text-[11px] text-slate-400 font-normal">Papan nilai detail per cabang</div>
+                                    </div>
+                                </a>
+
+                                <a href="{{ route('lomba.status') }}" class="flex items-center gap-3 px-3.5 py-3 rounded-xl hover:bg-blue-50 text-slate-700 hover:text-blue-700 transition {{ request()->routeIs('lomba.status') ? 'bg-blue-50 text-blue-700 font-bold' : '' }}">
+                                    <div class="w-8 h-8 rounded-lg bg-blue-100 text-blue-700 flex items-center justify-center flex-shrink-0">
+                                        <i class="fa-solid fa-magnifying-glass text-sm"></i>
+                                    </div>
+                                    <div>
+                                        <div class="text-sm font-bold leading-tight">Cek Status Pendaftaran</div>
+                                        <div class="text-[11px] text-slate-400 font-normal">Cek verifikasi &amp; no. undian regu</div>
+                                    </div>
+                                </a>
+                            </div>
+                        </div>
+                    </div>
 
                     <!-- Kontak -->
                     <a href="{{ route('kontak') }}" class="px-3.5 py-2 rounded-xl transition whitespace-nowrap {{ request()->routeIs('kontak') ? 'bg-black/25 text-white font-bold shadow-inner' : 'hover:bg-white/10 text-white/90' }}">
@@ -348,7 +396,7 @@
         <div id="mobile-menu" class="hidden xl:hidden bg-stone-950/98 backdrop-blur-2xl border-t border-red-900/40 px-4 py-5 sm:px-6 shadow-2xl transition-all duration-300 max-h-[85vh] overflow-y-auto">
             
             <!-- Quick Event Banner Emas (Mockup State 2) -->
-            <a href="{{ route('lomba.index') }}" class="mb-4 block bg-gradient-to-r from-amber-400 via-amber-500 to-amber-600 text-stone-950 p-3.5 rounded-2xl shadow-lg border border-amber-300/40 hover:opacity-95 transition">
+            <a href="{{ route('lomba.index') }}" class="mb-2.5 block bg-gradient-to-r from-amber-400 via-amber-500 to-amber-600 text-stone-950 p-3.5 rounded-2xl shadow-lg border border-amber-300/40 hover:opacity-95 transition">
                 <div class="flex items-center justify-between">
                     <div class="flex items-center gap-3">
                         <div class="w-9 h-9 rounded-xl bg-stone-950/15 flex items-center justify-center text-lg flex-shrink-0">
@@ -362,6 +410,18 @@
                     <i class="fa-solid fa-chevron-right text-xs bg-stone-950/15 px-2 py-1.5 rounded-lg"></i>
                 </div>
             </a>
+
+            <!-- Quick Shortcuts: Pengumuman Pemenang & Live Klasemen -->
+            <div class="grid grid-cols-2 gap-2 mb-4">
+                <a href="{{ route('lomba.winners') }}" class="px-3 py-2.5 rounded-xl flex items-center justify-center gap-1.5 text-xs font-black transition {{ request()->routeIs('lomba.winners') ? 'bg-amber-400 text-stone-950 shadow-md' : 'bg-stone-900 border border-amber-500/40 text-amber-300 hover:bg-stone-800' }}">
+                    <i class="fa-solid fa-trophy"></i>
+                    <span class="truncate">Pengumuman Juara</span>
+                </a>
+                <a href="{{ route('lomba.scoreboard') }}" class="px-3 py-2.5 rounded-xl flex items-center justify-center gap-1.5 text-xs font-bold transition {{ request()->routeIs('lomba.scoreboard') ? 'bg-emerald-600 text-white shadow-md' : 'bg-stone-900 border border-stone-800 text-stone-200 hover:bg-stone-800' }}">
+                    <i class="fa-solid fa-square-poll-vertical text-emerald-400"></i>
+                    <span class="truncate">Live Klasemen</span>
+                </a>
+            </div>
 
             <!-- Primary Nav Grid (2 Columns App-Style Icons - Mockup Match) -->
             <div class="grid grid-cols-2 gap-2.5 mb-4">

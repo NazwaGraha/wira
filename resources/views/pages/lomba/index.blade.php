@@ -77,6 +77,10 @@
 
                         <!-- Action Buttons -->
                         <div class="pt-3 flex flex-wrap items-center justify-center gap-3 sm:gap-4 max-w-2xl mx-auto">
+                            <a href="{{ route('lomba.winners') }}" class="w-full sm:w-auto bg-gradient-to-r from-amber-400 to-yellow-500 hover:from-amber-300 hover:to-yellow-400 text-slate-950 px-6 py-3 rounded-xl font-black shadow-lg shadow-amber-950/40 transition flex items-center justify-center gap-2 text-xs sm:text-sm">
+                                <i class="fa-solid fa-crown text-slate-950"></i>
+                                <span>Pengumuman Pemenang Resmi</span>
+                            </a>
                             <a href="{{ route('lomba.scoreboard') }}" class="w-full sm:w-auto bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white px-6 py-3 rounded-xl font-black shadow-lg shadow-emerald-950/40 transition flex items-center justify-center gap-2 text-xs sm:text-sm">
                                 <i class="fa-solid fa-trophy text-amber-300"></i>
                                 <span>Papan Skor & Klasemen Akhir</span>
@@ -1409,6 +1413,9 @@
                         </a>
                     @endif
                     @if($event ? $event->isScoreboardButtonVisible() : true)
+                        <a href="{{ route('lomba.winners') }}" class="w-full sm:w-auto bg-amber-400 hover:bg-amber-300 text-slate-950 px-7 py-3.5 rounded-xl font-black shadow-lg shadow-amber-950/30 transition flex items-center justify-center gap-2 text-sm sm:text-base">
+                            <i class="fa-solid fa-trophy"></i> <span>Pengumuman Pemenang</span>
+                        </a>
                         <a href="{{ route('lomba.scoreboard') }}" class="w-full sm:w-auto bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-300 px-7 py-3.5 rounded-xl font-bold transition flex items-center justify-center gap-2 text-sm sm:text-base">
                             <i class="fa-solid fa-square-poll-vertical"></i> <span>Live Klasemen Juara</span>
                         </a>
