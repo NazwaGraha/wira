@@ -458,6 +458,16 @@ class ParkingOfficerController extends Controller
         return view('admin.parking.ticket-print', compact('ticket'));
     }
 
+    public function publicTicketPrint(string $token): View
+    {
+        $ticket = ParkingTicket::with(['location', 'registration', 'checker'])
+            ->where('qr_code_token', $token)
+            ->orWhere('ticket_code', $token)
+            ->firstOrFail();
+
+        return view('admin.parking.ticket-print', compact('ticket'));
+    }
+
     public function publicTicket(string $token): View
     {
         $ticket = ParkingTicket::with(['location', 'registration'])

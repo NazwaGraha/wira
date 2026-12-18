@@ -35,9 +35,13 @@
             <a href="{{ route('parking.index') }}" class="text-xs font-bold text-slate-600 hover:text-slate-900 flex items-center gap-1.5">
                 <i class="fa-solid fa-arrow-left"></i> Kembali ke Scanner Parkir
             </a>
-        @else
+        @elseif(auth('web')->check())
             <a href="{{ route('admin.parking.index') }}" class="text-xs font-bold text-slate-600 hover:text-slate-900 flex items-center gap-1.5">
                 <i class="fa-solid fa-arrow-left"></i> Kembali ke Admin
+            </a>
+        @else
+            <a href="{{ route('parking.public-ticket', $ticket->qr_code_token) }}" class="text-xs font-bold text-slate-600 hover:text-slate-900 flex items-center gap-1.5">
+                <i class="fa-solid fa-arrow-left"></i> Kembali ke E-Tiket
             </a>
         @endif
         <button onclick="window.print()" class="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs rounded-xl shadow flex items-center gap-2 cursor-pointer">

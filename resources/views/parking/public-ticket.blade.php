@@ -115,7 +115,7 @@
                 @endif
 
                 <div class="grid grid-cols-2 gap-2">
-                    <a href="{{ route('admin.parking.tickets.print', $ticket->id) }}" target="_blank" class="py-2.5 bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs rounded-xl shadow-md transition flex items-center justify-center gap-1.5 border border-slate-700">
+                    <a href="{{ route('parking.public-ticket-print', $ticket->qr_code_token) }}" target="_blank" class="py-2.5 bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs rounded-xl shadow-md transition flex items-center justify-center gap-1.5 border border-slate-700">
                         <i class="fa-solid fa-print"></i> Cetak PDF / Karcis
                     </a>
                     <a href="https://wa.me/?text=Halo,%20berikut%20e-tiket%20parkir%20resmi%20lomba%20PMR%20SMAN%201%20Ciawi%20saya%20(Plat%20{{ urlencode($ticket->license_plate) }}):%20{{ urlencode(route('parking.public-ticket', $ticket->qr_code_token)) }}" target="_blank" class="py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs rounded-xl shadow-md transition flex items-center justify-center gap-1.5">
