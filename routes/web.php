@@ -321,6 +321,9 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::post('/competition-registrations/{registration}/verify-followup', [CompetitionRegistrationController::class, 'verifyFollowup'])->name('competition-registrations.verify-followup');
         Route::post('/competition-registrations/{registration}/reject', [CompetitionRegistrationController::class, 'reject'])->name('competition-registrations.reject');
         Route::post('/competition-registrations/{registration}/resend-email', [CompetitionRegistrationController::class, 'resendEmail'])->name('competition-registrations.resend-email');
+        Route::post('/competition-registrations/{registration}/withdraw', [CompetitionRegistrationController::class, 'withdrawTeams'])->name('competition-registrations.withdraw');
+        Route::patch('/competition-registrations/{registration}/teams/{team}/refund-status', [CompetitionRegistrationController::class, 'updateTeamRefundStatus'])->name('competition-registrations.refund-status');
+        Route::post('/competition-registrations/{registration}/teams/{team}/restore', [CompetitionRegistrationController::class, 'restoreTeam'])->name('competition-registrations.restore-team');
 
         // Mutasi Cabang Lomba (Pindah Mata Lomba, Pembatalan Regu & Pencatatan Refund)
         Route::get('/competition-mutations', [CompetitionMutationController::class, 'index'])->name('competition-mutations.index');

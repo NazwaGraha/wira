@@ -42,6 +42,14 @@ class CompetitionParticipantTeam extends Model
         'members_list',
         'members_file',
         'is_active',
+        'withdrawal_status',
+        'withdrawn_at',
+        'withdrawal_reason',
+        'refund_policy',
+        'refund_amount',
+        'refund_status',
+        'refunded_at',
+        'refund_accounting_transaction_id',
         'cancelled_at',
         'cancellation_reason',
         'needs_member_reinput',
@@ -50,6 +58,9 @@ class CompetitionParticipantTeam extends Model
     protected $casts = [
         'members_list' => 'array',
         'is_active' => 'boolean',
+        'withdrawn_at' => 'datetime',
+        'refund_amount' => 'integer',
+        'refunded_at' => 'datetime',
         'cancelled_at' => 'datetime',
         'needs_member_reinput' => 'boolean',
     ];
@@ -77,6 +88,48 @@ class CompetitionParticipantTeam extends Model
     public function mutations(): HasMany
     {
         return $this->hasMany(CompetitionTeamMutation::class, 'competition_participant_team_id')->latest();
+    }
+
+    public function refundTransaction(): BelongsTo
+    {
+        return $this->belongsTo(AccountingTransaction::class, 'refund_accounting_transaction_id');
+    }
+
+    public function isWithdrawn(): bool
+    {
+        return $this->withdrawal_status === 'withdrawn';
+    }
+
+    public function getBaseRegistrationFeeAttribute(): int
+    {
+        $categoryFee = (int) ($this->category?->registration_fee ?? 0);
+        if ($categoryFee > 0) {
+            return $categoryFee;
+        }
+
+        $eventFee = (int) ($this->registration?->event?->registration_fee ?? 0);
+
+        return $eventFee > 0 ? $eventFee : 60000;
+    }
+
+    public function getRefundPolicyLabelAttribute(): string
+    {
+        return match ($this->refund_policy) {
+            'full' => 'Refund 100%',
+            'partial' => 'Refund 50% / Sebagian',
+            'none' => 'Hangus (0%)',
+            default => '-',
+        };
+    }
+
+    public function getRefundStatusLabelAttribute(): string
+    {
+        return match ($this->refund_status) {
+            'pending' => 'Menunggu Transfer Refund',
+            'refunded' => 'Sudah Ditransfer',
+            'none' => 'Tanpa Pengembalian',
+            default => '-',
+        };
     }
 
     /**

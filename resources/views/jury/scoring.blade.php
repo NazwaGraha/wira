@@ -201,6 +201,19 @@
             </span>
         </div>
 
+        @if(isset($withdrawnTeams) && $withdrawnTeams->isNotEmpty())
+            <div class="mb-2.5 px-3 py-2 rounded-xl bg-amber-500/15 border border-amber-400/40 text-amber-200 text-[11px] flex flex-wrap items-center gap-1.5">
+                <i class="fa-solid fa-triangle-exclamation text-amber-400 shrink-0"></i>
+                <span class="font-extrabold uppercase tracking-wide text-amber-300">Dilewati (MUNDUR/SKIP):</span>
+                @foreach($withdrawnTeams as $wTeam)
+                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-950/70 border border-amber-400/30 font-mono font-bold text-amber-100 line-through">
+                        {{ $wTeam->order_number ?: '-' }}
+                    </span>
+                    <span class="text-slate-300 text-[10px]">({{ $wTeam->registration?->school_name ?: $wTeam->team_name }})@if(!$loop->last),@endif</span>
+                @endforeach
+            </div>
+        @endif
+
         @if ($totalTeamsCount === 0)
             <div class="text-xs text-slate-500 py-2 italic text-center bg-slate-950/50 rounded-xl border border-dashed border-slate-800">
                 Belum ada regu terdaftar di cabang lomba ini.

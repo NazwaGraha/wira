@@ -6,8 +6,11 @@ use App\Http\Controllers\Controller;
 use App\Mail\RegistrationVerifiedMail;
 use App\Models\CompetitionCategory;
 use App\Models\CompetitionEvent;
+use App\Models\CompetitionParticipantTeam;
 use App\Models\CompetitionRegistration;
 use App\Services\CompetitionMutationService;
+use App\Services\CompetitionWithdrawalService;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -120,6 +123,25 @@ class CompetitionRegistrationController extends Controller
             ->orderBy('school_name')
             ->get();
 
+        // Rekap keuangan & pengembalian dana (Refund Pengunduran Diri H-1)
+        $grossRevenue = (int) CompetitionRegistration::where('status', 'verified')
+            ->when($event, fn ($q) => $q->where('competition_event_id', $event->id))
+            ->sum('total_payment');
+
+        $totalRefundAmount = 0;
+        $withdrawnTeamsCount = 0;
+        if (Schema::hasColumn('competition_participant_teams', 'withdrawal_status')) {
+            $withdrawnQuery = CompetitionParticipantTeam::where('withdrawal_status', 'withdrawn')
+                ->whereHas('registration', function ($q) use ($event) {
+                    if ($event) {
+                        $q->where('competition_event_id', $event->id);
+                    }
+                });
+            $withdrawnTeamsCount = (clone $withdrawnQuery)->count();
+            $totalRefundAmount = (int) (clone $withdrawnQuery)->sum('refund_amount');
+        }
+        $netRevenue = max(0, $grossRevenue - $totalRefundAmount);
+
         return view('admin.competition.registrations.index', compact(
             'registrations',
             'counts',
@@ -129,13 +151,17 @@ class CompetitionRegistrationController extends Controller
             'event',
             'allEvents',
             'eventStats',
-            'schoolsSummary'
+            'schoolsSummary',
+            'grossRevenue',
+            'totalRefundAmount',
+            'netRevenue',
+            'withdrawnTeamsCount'
         ));
     }
 
     public function show($id)
     {
-        $withRelations = ['event', 'teams.category'];
+        $withRelations = ['event', 'teams.category', 'teams.refundTransaction'];
         if (Schema::hasTable('competition_team_mutations')) {
             $withRelations[] = 'mutations.fromCategory';
             $withRelations[] = 'mutations.toCategory';
@@ -501,5 +527,88 @@ class CompetitionRegistrationController extends Controller
 
             return redirect()->route('admin.competition-registrations.index')->with('error', 'Gagal memverifikasi pendaftaran terpilih: '.$e->getMessage());
         }
+    }
+
+    /**
+     * Proses Pengunduran Diri Regu Peserta (H-1) & Pencatatan Refund + Auto-Jurnal Akuntansi.
+     */
+    public function withdrawTeams(
+        Request $request,
+        int $registration,
+        CompetitionWithdrawalService $withdrawalService
+    ): RedirectResponse {
+        $reg = CompetitionRegistration::with(['event', 'teams.category'])->findOrFail($registration);
+
+        $validated = $request->validate([
+            'team_ids' => 'required|array|min:1',
+            'team_ids.*' => 'integer|exists:competition_participant_teams,id',
+            'refund_policy' => 'required|in:full,partial,none',
+            'refund_status' => 'required|in:pending,refunded',
+            'custom_refund_amount' => 'nullable|integer|min:0',
+            'withdrawal_reason' => 'nullable|string|max:255',
+        ], [
+            'team_ids.required' => 'Pilih setidaknya satu cabang/regu yang mengundurkan diri.',
+            'team_ids.min' => 'Pilih setidaknya satu cabang/regu yang mengundurkan diri.',
+            'refund_policy.required' => 'Pilih kebijakan pengembalian biaya pendaftaran.',
+        ]);
+
+        $customRefund = ($validated['refund_policy'] === 'partial' && isset($validated['custom_refund_amount']) && $validated['custom_refund_amount'] !== '')
+            ? (int) $validated['custom_refund_amount']
+            : null;
+
+        $result = $withdrawalService->withdrawTeams(
+            $reg,
+            $validated['team_ids'],
+            $validated['refund_policy'],
+            $validated['refund_status'],
+            $validated['withdrawal_reason'] ?? null,
+            $customRefund,
+            auth()->id()
+        );
+
+        $msg = "Pengunduran diri berhasil diproses untuk {$result['withdrawn_count']} regu ({$reg->school_name}). Nomor urut regu tersebut dibekukan (SKIP) tanpa mengubah nomor urut sekolah lain.";
+        if ($result['total_refund'] > 0) {
+            $formatted = 'Rp '.number_format($result['total_refund'], 0, ',', '.');
+            $msg .= " Total pengembalian dana {$formatted} telah otomatis dicatat sebagai jurnal pengeluaran (BKK) di modul Akuntansi / Buku Kas.";
+        }
+
+        return redirect()->back()->with('success', $msg);
+    }
+
+    /**
+     * Perbarui status transfer refund (Menunggu Transfer <-> Sudah Ditransfer).
+     */
+    public function updateTeamRefundStatus(
+        Request $request,
+        int $registration,
+        CompetitionParticipantTeam $team,
+        CompetitionWithdrawalService $withdrawalService
+    ): RedirectResponse {
+        abort_unless((int) $team->competition_registration_id === $registration, 404);
+
+        $validated = $request->validate([
+            'refund_status' => 'required|in:pending,refunded',
+        ]);
+
+        $updated = $withdrawalService->updateRefundStatus($team, $validated['refund_status'], auth()->id());
+
+        $label = $updated->refund_status === 'refunded' ? 'Sudah Ditransfer' : 'Menunggu Transfer Refund';
+
+        return redirect()->back()->with('success', "Status pengembalian dana untuk {$updated->category?->name} ({$updated->order_number}) diperbarui menjadi: {$label} & disinkronkan ke Buku Kas.");
+    }
+
+    /**
+     * Batalkan pengunduran diri (aktifkan kembali regu & nomor urut lamanya + hapus jurnal refund).
+     */
+    public function restoreTeam(
+        int $registration,
+        CompetitionParticipantTeam $team,
+        CompetitionWithdrawalService $withdrawalService
+    ): RedirectResponse {
+        abort_unless((int) $team->competition_registration_id === $registration, 404);
+
+        $restored = $withdrawalService->restoreTeam($team);
+
+        return redirect()->back()->with('success', "Pengunduran diri dibatalkan. Regu {$restored->category?->name} (No. Urut {$restored->order_number}) kembali AKTIF di antrian juri & jurnal refund dibatalkan.");
     }
 }

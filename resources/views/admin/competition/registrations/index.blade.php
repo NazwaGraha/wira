@@ -77,6 +77,37 @@
         </a>
     </div>
 
+    <!-- Rekap Keuangan & Pengembalian Dana (Refund Pengunduran Diri H-1) -->
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs flex items-center justify-between">
+            <div>
+                <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Pemasukan Awal (Lunas)</div>
+                <div class="text-xl font-black text-slate-900 font-mono mt-1">Rp {{ number_format($grossRevenue ?? 0, 0, ',', '.') }}</div>
+            </div>
+            <div class="w-10 h-10 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center">
+                <i class="fa-solid fa-wallet"></i>
+            </div>
+        </div>
+        <div class="bg-white p-4 rounded-2xl border {{ ($totalRefundAmount ?? 0) > 0 ? 'border-rose-200 bg-rose-50/30' : 'border-slate-200' }} shadow-xs flex items-center justify-between">
+            <div>
+                <div class="text-[11px] font-bold uppercase tracking-wider text-rose-600">Total Refund ({{ $withdrawnTeamsCount ?? 0 }} Regu Mundur)</div>
+                <div class="text-xl font-black text-rose-600 font-mono mt-1">- Rp {{ number_format($totalRefundAmount ?? 0, 0, ',', '.') }}</div>
+            </div>
+            <div class="w-10 h-10 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center">
+                <i class="fa-solid fa-rotate-left"></i>
+            </div>
+        </div>
+        <div class="bg-white p-4 rounded-2xl border border-emerald-200 bg-emerald-50/30 shadow-xs flex items-center justify-between">
+            <div>
+                <div class="text-[11px] font-bold uppercase tracking-wider text-emerald-700">Pendapatan Bersih (Net)</div>
+                <div class="text-xl font-black text-emerald-700 font-mono mt-1">Rp {{ number_format($netRevenue ?? 0, 0, ',', '.') }}</div>
+            </div>
+            <div class="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center">
+                <i class="fa-solid fa-sack-dollar"></i>
+            </div>
+        </div>
+    </div>
+
     <!-- History & Statistics Summary per Edition / Year -->
     <div x-data="{ openStats: false, openSchools: false }" class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
         <div class="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-slate-50/70 border-b border-slate-100">

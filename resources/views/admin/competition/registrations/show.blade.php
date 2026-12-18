@@ -96,23 +96,134 @@
             </div>
 
             <!-- Teams & Categories -->
-            <div class="pt-6">
-                <h3 class="font-extrabold text-sm text-slate-800 uppercase tracking-wider mb-4">Cabang Mata Lomba Terdaftar ({{ $registration->teams->count() }})</h3>
+            <div class="pt-6" x-data="{ openWithdrawForm: false, refundPolicy: 'full' }">
+                <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+                    <h3 class="font-extrabold text-sm text-slate-800 uppercase tracking-wider">Cabang Mata Lomba Terdaftar ({{ $registration->teams->count() }})</h3>
+                    @if($registration->teams->where('is_active', true)->isNotEmpty())
+                        <button type="button" @click="openWithdrawForm = !openWithdrawForm"
+                            class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-extrabold text-xs shadow-xs transition cursor-pointer">
+                            <i class="fa-solid fa-user-minus"></i>
+                            <span x-text="openWithdrawForm ? 'Tutup Form Pengunduran Diri' : 'Pengunduran Diri & Refund (H-1)'"></span>
+                        </button>
+                    @endif
+                </div>
+
+                <!-- Formulir Pengunduran Diri Regu & Pengembalian Dana (Sesuai Mockup) -->
+                @if($registration->teams->where('is_active', true)->isNotEmpty())
+                    <form x-show="openWithdrawForm" x-cloak action="{{ route('admin.competition-registrations.withdraw', $registration->id) }}" method="POST"
+                        onsubmit="return confirm('Konfirmasi pengunduran diri regu terpilih? Nomor urut regu akan dibekukan (SKIP) tanpa menggeser nomor urut sekolah lain.')"
+                        class="mb-5 p-5 rounded-2xl bg-white border-2 border-rose-200 shadow-sm space-y-4">
+                        @csrf
+                        <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
+                            <div>
+                                <h4 class="font-black text-slate-900 text-sm">Formulir Pengunduran Diri Regu &amp; Pengembalian Dana (H-1)</h4>
+                                <p class="text-[11px] text-slate-500 mt-0.5">{{ $registration->school_name }} &bull; {{ $registration->registration_code }}</p>
+                            </div>
+                            <span class="px-2.5 py-1 rounded-full text-[10px] font-black uppercase bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                {{ $registration->status === 'verified' ? 'Terverifikasi (Lunas)' : ucfirst($registration->status) }}
+                            </span>
+                        </div>
+
+                        <!-- 1. Pilih Regu yang Mengundurkan Diri -->
+                        <div class="space-y-2">
+                            <label class="block text-xs font-extrabold text-slate-700">1. Pilih Cabang / Regu yang Mengundurkan Diri:</label>
+                            <div class="space-y-2">
+                                @foreach($registration->teams->where('is_active', true) as $activeTeam)
+                                    <label class="flex items-center justify-between gap-3 p-3 rounded-xl border border-slate-200 hover:border-rose-300 hover:bg-rose-50/40 cursor-pointer transition">
+                                        <div class="flex items-center gap-3 min-w-0">
+                                            <input type="checkbox" name="team_ids[]" value="{{ $activeTeam->id }}"
+                                                class="w-4 h-4 rounded border-slate-300 text-rose-600 focus:ring-rose-500">
+                                            <div class="min-w-0">
+                                                <div class="text-xs font-extrabold text-slate-900 truncate">
+                                                    {{ $activeTeam->category?->name ?? 'Cabang' }} ({{ $activeTeam->category?->gender_category ?? 'Umum' }})
+                                                </div>
+                                                <div class="text-[11px] text-slate-500">
+                                                    No. Urut: <strong class="font-mono text-slate-700">{{ $activeTeam->order_number ?: 'Belum Diundi' }}</strong> &bull;
+                                                    Biaya: <strong class="font-mono">Rp {{ number_format($activeTeam->base_registration_fee, 0, ',', '.') }}</strong>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0">Aktif</span>
+                                    </label>
+                                @endforeach
+                            </div>
+                        </div>
+
+                        <!-- 2. Kebijakan Pengembalian Biaya (3 Pilihan Fleksibel) -->
+                        <div class="space-y-2">
+                            <label class="block text-xs font-extrabold text-slate-700">2. Kebijakan Pengembalian Biaya (Refund):</label>
+                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                                <label @click="refundPolicy = 'full'" :class="refundPolicy === 'full' ? 'border-rose-500 bg-rose-50 text-rose-800 ring-1 ring-rose-400' : 'border-slate-200 text-slate-700 hover:bg-slate-50'"
+                                    class="p-3 rounded-xl border cursor-pointer transition flex items-center gap-2 text-xs font-extrabold">
+                                    <input type="radio" name="refund_policy" value="full" x-model="refundPolicy" class="text-rose-600 focus:ring-rose-500">
+                                    <span>Refund 100%</span>
+                                </label>
+                                <label @click="refundPolicy = 'partial'" :class="refundPolicy === 'partial' ? 'border-rose-500 bg-rose-50 text-rose-800 ring-1 ring-rose-400' : 'border-slate-200 text-slate-700 hover:bg-slate-50'"
+                                    class="p-3 rounded-xl border cursor-pointer transition flex items-center gap-2 text-xs font-extrabold">
+                                    <input type="radio" name="refund_policy" value="partial" x-model="refundPolicy" class="text-rose-600 focus:ring-rose-500">
+                                    <span>Refund 50% / Custom</span>
+                                </label>
+                                <label @click="refundPolicy = 'none'" :class="refundPolicy === 'none' ? 'border-rose-500 bg-rose-50 text-rose-800 ring-1 ring-rose-400' : 'border-slate-200 text-slate-700 hover:bg-slate-50'"
+                                    class="p-3 rounded-xl border cursor-pointer transition flex items-center gap-2 text-xs font-extrabold">
+                                    <input type="radio" name="refund_policy" value="none" x-model="refundPolicy" class="text-rose-600 focus:ring-rose-500">
+                                    <span>Hangus / 0%</span>
+                                </label>
+                            </div>
+
+                            <div x-show="refundPolicy === 'partial'" class="pt-1">
+                                <label class="block text-[11px] font-bold text-slate-600 mb-1">Nominal Refund Per Regu (Opsional — kosongkan untuk otomatis 50%):</label>
+                                <input type="number" name="custom_refund_amount" min="0" step="1000" placeholder="Contoh: 30000"
+                                    class="w-full sm:w-64 rounded-xl border border-slate-300 px-3 py-2 text-xs font-mono font-bold text-slate-800 focus:border-rose-500 focus:outline-none">
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">Status Refund &amp; Jurnal Buku Kas:</label>
+                                <select name="refund_status" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-800 focus:border-rose-500 focus:outline-none">
+                                    <option value="pending">Menunggu Transfer Refund (Otomatis catat BKK)</option>
+                                    <option value="refunded">Sudah Ditransfer (Otomatis catat BKK)</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">Alasan / Keterangan:</label>
+                                <input type="text" name="withdrawal_reason" placeholder="Contoh: Peserta berhalangan hadir H-1"
+                                    class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-medium text-slate-800 focus:border-rose-500 focus:outline-none">
+                            </div>
+                        </div>
+
+                        <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs flex items-start gap-2">
+                            <i class="fa-solid fa-triangle-exclamation text-amber-500 mt-0.5 shrink-0"></i>
+                            <span><strong>Jaminan Nomor Urut Aman:</strong> Nomor urut regu yang mundur akan dibekukan (<strong>SKIP</strong>) dan dilewati di Grid Juri. Nomor urut sekolah lain <strong>TIDAK BERUBAH</strong>. Jurnal pengeluaran (BKK) otomatis tercatat di modul Akuntansi jika nominal refund &gt; Rp 0.</span>
+                        </div>
+
+                        <div class="flex justify-end">
+                            <button type="submit" class="px-5 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white font-black text-xs shadow-md transition flex items-center gap-2 cursor-pointer">
+                                <i class="fa-solid fa-floppy-disk"></i>
+                                <span>Konfirmasi Pengunduran Diri &amp; Catat Refund</span>
+                            </button>
+                        </div>
+                    </form>
+                @endif
+
                 <div class="space-y-3">
                     @foreach($registration->teams as $team)
                         @php
                             $isTeamActive = $team->is_active !== false;
+                            $isWithdrawn = $team->withdrawal_status === 'withdrawn';
                             $oldWaveTeam = (int) ($registration->registration_wave ?: 1);
                             $teamFeeVal = $team->category
                                 ? (float) $team->category->getFeeForWave($oldWaveTeam)
                                 : (float) ($registration->event->registration_fee ?: 150000);
                         @endphp
-                        <div class="p-4 {{ ! $isTeamActive ? 'bg-rose-50/40 border-rose-200 opacity-80' : 'bg-slate-50 border-slate-200' }} border rounded-xl space-y-3">
+                        <div class="p-4 {{ ! $isTeamActive ? 'bg-rose-50/50 border-rose-200' : 'bg-slate-50 border-slate-200' }} border rounded-xl space-y-3">
                             <div class="flex flex-wrap items-center justify-between gap-2">
                                 <div>
                                     <div class="flex items-center gap-2 flex-wrap">
-                                        <span class="font-black text-slate-900 text-sm {{ ! $isTeamActive ? 'line-through text-slate-500' : '' }}">{{ $team->category->name }} ({{ $team->category->gender_category }})</span>
-                                        @if(! $isTeamActive)
+                                        <span class="font-black text-slate-900 text-sm {{ ! $isTeamActive ? 'line-through text-slate-500' : '' }}">{{ $team->category?->name ?? '-' }} ({{ $team->category?->gender_category ?? 'Umum' }})</span>
+                                        @if($isWithdrawn)
+                                            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase bg-rose-600 text-white">MUNDUR (H-1) &bull; SKIP</span>
+                                        @elseif(! $isTeamActive)
                                             <span class="px-2 py-0.5 rounded-full text-[10px] font-black uppercase bg-rose-100 text-rose-700 border border-rose-200">Dibatalkan</span>
                                         @elseif($team->needs_member_reinput)
                                             <span class="px-2 py-0.5 rounded-full text-[10px] font-black uppercase bg-amber-100 text-amber-800 border border-amber-200">Perlu Input Ulang Peserta</span>
@@ -121,21 +232,58 @@
                                     <div class="text-xs text-slate-500 mt-0.5">
                                         Nama Regu: <strong>{{ $team->team_name }}</strong>
                                         @if($team->order_number)
-                                            &bull; No. Urut: <strong class="font-mono text-slate-700">{{ $team->order_number }}</strong>
+                                            &bull; No. Urut: <strong class="font-mono {{ $isWithdrawn ? 'line-through text-rose-600' : 'text-slate-700' }}">{{ $team->order_number }}</strong>
                                         @endif
                                     </div>
+
+                                    @if($isWithdrawn)
+                                        <div class="mt-2 flex flex-wrap items-center gap-2 text-[11px]">
+                                            <span class="px-2 py-0.5 rounded-md bg-white border border-rose-200 font-bold text-rose-700">
+                                                {{ $team->refund_policy_label }}: <span class="font-mono">Rp {{ number_format((int) $team->refund_amount, 0, ',', '.') }}</span>
+                                            </span>
+                                            <span class="px-2 py-0.5 rounded-md font-bold {{ $team->refund_status === 'refunded' ? 'bg-emerald-100 text-emerald-800' : ($team->refund_status === 'pending' ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-600') }}">
+                                                {{ $team->refund_status_label }}
+                                            </span>
+                                            @if($team->refundTransaction)
+                                                <span class="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200 font-mono font-bold">
+                                                    Jurnal Kas: {{ $team->refundTransaction->voucher_number }}
+                                                </span>
+                                            @endif
+                                            @if($team->withdrawal_reason)
+                                                <span class="text-slate-500 italic">"{{ $team->withdrawal_reason }}"</span>
+                                            @endif
+                                        </div>
+                                    @endif
                                 </div>
-                                <div class="flex items-center gap-2">
+                                <div class="flex flex-wrap items-center gap-2">
                                     <span class="bg-white border border-slate-200 text-slate-700 font-mono text-xs font-bold px-3 py-1 rounded-lg">
                                         Rp {{ number_format($teamFeeVal, 0, ',', '.') }}
                                     </span>
-                                    @if($isTeamActive)
+                                    @if($isWithdrawn)
+                                        @if((int) $team->refund_amount > 0 && $team->refund_status === 'pending')
+                                            <form action="{{ route('admin.competition-registrations.refund-status', [$registration->id, $team->id]) }}" method="POST" class="inline">
+                                                @csrf
+                                                @method('PATCH')
+                                                <input type="hidden" name="refund_status" value="refunded">
+                                                <button type="submit" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] transition cursor-pointer">
+                                                    <i class="fa-solid fa-check-double"></i> Tandai Sudah Ditransfer
+                                                </button>
+                                            </form>
+                                        @endif
+                                        <form action="{{ route('admin.competition-registrations.restore-team', [$registration->id, $team->id]) }}" method="POST" class="inline"
+                                            onsubmit="return confirm('Batalkan pengunduran diri dan aktifkan kembali regu {{ $team->category?->name }} (No. Urut {{ $team->order_number }})? Jurnal refund terkait akan otomatis dibatalkan.')">
+                                            @csrf
+                                            <button type="submit" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 font-bold text-[11px] transition cursor-pointer">
+                                                <i class="fa-solid fa-rotate-left"></i> Aktifkan Kembali
+                                            </button>
+                                        </form>
+                                    @elseif($isTeamActive)
                                         <button type="button"
                                                 onclick="openAdminMutationModal({{ Js::from([
                                                     'team_id' => $team->id,
                                                     'team_name' => $team->team_name,
                                                     'from_category_id' => $team->competition_category_id,
-                                                    'from_category_name' => $team->category->name . ' (' . $team->category->gender_category . ')',
+                                                    'from_category_name' => ($team->category?->name ?? '-') . ' (' . ($team->category?->gender_category ?? 'Umum') . ')',
                                                     'old_fee' => $teamFeeVal,
                                                     'default_type' => 'switch',
                                                 ]) }})"
@@ -147,7 +295,7 @@
                                                     'team_id' => $team->id,
                                                     'team_name' => $team->team_name,
                                                     'from_category_id' => $team->competition_category_id,
-                                                    'from_category_name' => $team->category->name . ' (' . $team->category->gender_category . ')',
+                                                    'from_category_name' => ($team->category?->name ?? '-') . ' (' . ($team->category?->gender_category ?? 'Umum') . ')',
                                                     'old_fee' => $teamFeeVal,
                                                     'default_type' => 'cancel',
                                                 ]) }})"

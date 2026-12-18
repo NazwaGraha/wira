@@ -455,7 +455,16 @@
                                 </span>
                             </td>
                             <td class="py-3.5 px-4">
-                                @if($reg->is_checked_in)
+                                @php
+                                    $withdrawnRegTeams = $reg->teams->where('withdrawal_status', 'withdrawn');
+                                    $activeRegTeamsCount = $reg->teams->where('is_active', true)->count();
+                                    $isFullWithdrawn = $reg->teams->isNotEmpty() && $activeRegTeamsCount === 0 && $withdrawnRegTeams->isNotEmpty();
+                                @endphp
+                                @if($isFullWithdrawn)
+                                    <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded text-[11px] font-black bg-rose-100 text-rose-700 border border-rose-300">
+                                        <i class="fa-solid fa-ban"></i> MUNDUR TOTAL (H-1)
+                                    </span>
+                                @elseif($reg->is_checked_in)
                                     <div class="flex items-center gap-1.5 text-emerald-700 font-bold">
                                         <i class="fa-solid fa-circle-check"></i>
                                         <span>HADIR</span>
@@ -474,10 +483,24 @@
                                         <i class="fa-regular fa-clock"></i> Belum Hadir
                                     </span>
                                 @endif
+
+                                @if(! $isFullWithdrawn && $withdrawnRegTeams->isNotEmpty())
+                                    <div class="mt-1.5">
+                                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200 text-[10px] font-extrabold"
+                                            title="{{ $withdrawnRegTeams->map(fn($wt) => ($wt->category?->name ?? 'Cabang') . ' (' . ($wt->order_number ?: '-') . ')')->implode(', ') }}">
+                                            <i class="fa-solid fa-triangle-exclamation text-[9px]"></i>
+                                            {{ $withdrawnRegTeams->count() }} Cabang Mundur (H-1)
+                                        </span>
+                                    </div>
+                                @endif
                             </td>
                             <td class="py-3.5 px-4 text-right">
                                 <div class="flex items-center justify-end gap-1.5">
-                                    @if(!$reg->is_checked_in)
+                                    @if($isFullWithdrawn)
+                                        <span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-400 font-bold text-[11px] border border-slate-200">
+                                            Terkunci
+                                        </span>
+                                    @elseif(!$reg->is_checked_in)
                                         <form action="{{ route('admin.competition-checkin.process') }}" method="POST" onsubmit="return confirm('Konfirmasi daftar ulang kontingen {{ $reg->school_name }}?')">
                                             @csrf
                                             <input type="hidden" name="registration_id" value="{{ $reg->id }}">

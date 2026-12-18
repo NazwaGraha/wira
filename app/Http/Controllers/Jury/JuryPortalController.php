@@ -390,6 +390,15 @@ class JuryPortalController extends Controller
             ->orderBy('order_number')
             ->get();
 
+        // Daftar regu yang mengundurkan diri (MUNDUR/SKIP) agar Juri & MC tahu nomor yang dilewati
+        $withdrawnTeams = Schema::hasColumn('competition_participant_teams', 'withdrawal_status')
+            ? CompetitionParticipantTeam::where('competition_category_id', $category->id)
+                ->where('withdrawal_status', 'withdrawn')
+                ->with('registration')
+                ->orderBy('order_number')
+                ->get()
+            : collect();
+
         $isJury = $user->role === 'jury';
         $juryScoresByTeam = $isJury
             ? CompetitionJuryScore::where('competition_category_id', $category->id)
@@ -459,6 +468,7 @@ class JuryPortalController extends Controller
         return view('jury.scoring', compact(
             'category',
             'teams',
+            'withdrawnTeams',
             'activeTeam',
             'activeScore',
             'juryScoresByTeam',
