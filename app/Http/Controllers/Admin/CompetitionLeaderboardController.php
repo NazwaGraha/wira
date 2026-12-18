@@ -251,6 +251,25 @@ class CompetitionLeaderboardController extends Controller
     }
 
     /**
+     * Halaman Cetak A4 Mandiri (tanpa layout sidebar admin agar multi-halaman tercetak sempurna di browser).
+     */
+    public function winnerDecreePrint(Request $request, CompetitionWinnerDecreeService $decreeService): View
+    {
+        $allEvents = CompetitionEvent::orderByDesc('id')->get();
+        $event = $this->resolveEvent($request, $allEvents);
+        abort_unless($event !== null, 404, 'Event lomba tidak ditemukan.');
+
+        $decree = $decreeService->buildDecreeData($event, $request->only([
+            'sk_number', 'city', 'decree_date', 'advisor_name', 'advisor_nip', 'chair_name', 'chair_nis',
+        ]));
+
+        return view('admin.competition.leaderboard.winner-decree-print', [
+            'decree' => $decree,
+            'event' => $event,
+        ]);
+    }
+
+    /**
      * Download PDF Resmi SK Pengesahan Pemenang Lomba (Header PMI Identik).
      */
     public function winnerDecreePdf(Request $request, CompetitionWinnerDecreeService $decreeService): Response

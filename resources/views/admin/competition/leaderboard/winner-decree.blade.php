@@ -114,9 +114,9 @@
                 <p class="text-xs text-slate-500 mt-0.5">Data Juara 1–3, Harapan 1–2, Nama Peserta Regu, PMR Favorit &amp; Juara Umum otomatis ditarik dari hasil penilaian resmi database.</p>
             </div>
             <div class="flex flex-wrap items-center gap-2 shrink-0">
-                <button type="button" onclick="window.print()" class="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-black text-white font-bold text-xs shadow-xs transition flex items-center gap-2 cursor-pointer">
+                <a href="{{ route('admin.competition-leaderboard.winner-decree.print', $exportParams) }}" target="_blank" class="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-black text-white font-bold text-xs shadow-xs transition flex items-center gap-2">
                     <i class="fa-solid fa-print"></i> Preview &amp; Cetak (A4)
-                </button>
+                </a>
                 <a href="{{ route('admin.competition-leaderboard.winner-decree.pdf', $exportParams) }}" class="px-4 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white font-extrabold text-xs shadow-xs transition flex items-center gap-2">
                     <i class="fa-solid fa-file-pdf"></i> Download PDF Resmi
                 </a>

@@ -90,6 +90,15 @@ class WinnerDecreeTest extends TestCase
             ->assertSee('Abdul Hamid Saputra, S.Hum., M.Pd.')
             ->assertSee('Muhamad Fachri');
 
+        // 2b. Halaman Cetak A4 Mandiri (tanpa layout sidebar admin) menampilkan SK + Lampiran penuh
+        $this->actingAs($admin)
+            ->get(route('admin.competition-leaderboard.winner-decree.print', ['event_id' => $event->id]))
+            ->assertOk()
+            ->assertSee('sk_header_pmi_official.png')
+            ->assertSee('LAMPIRAN SURAT KEPUTUSAN')
+            ->assertSee('SMAN 1 CIAWI')
+            ->assertSee('Andi Pratama');
+
         // 3. Download PDF Resmi sukses (application/pdf)
         $pdfRes = $this->actingAs($admin)
             ->get(route('admin.competition-leaderboard.winner-decree.pdf', ['event_id' => $event->id]));
