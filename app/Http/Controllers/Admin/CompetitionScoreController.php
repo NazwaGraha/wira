@@ -2947,9 +2947,13 @@ class CompetitionScoreController extends Controller
             $skema2Score = $teamCopy->has_score ? (float) (50 + $b - $s) : null;
             $teamCopy->score_standard = $standardScore;
             $teamCopy->score_skema2 = $skema2Score;
+            $teamCopy->is_manual_score = (bool) ($details['is_manual_score'] ?? false);
 
             if ($teamCopy->has_score) {
-                if ($activeFormulaType === 'standard') {
+                if ($teamCopy->is_manual_score) {
+                    $teamCopy->final_score = (float) $sc->final_score;
+                    $teamCopy->score_alt = $standardScore;
+                } elseif ($activeFormulaType === 'standard') {
                     $teamCopy->final_score = $standardScore;
                     $teamCopy->score_alt = $skema2Score;
                 } else {
@@ -3072,21 +3076,41 @@ class CompetitionScoreController extends Controller
         $inputSalah = $request->input('salah', []);
         $inputKosong = $request->input('kosong', []);
         $inputWaktu = $request->input('waktu', []);
+        $inputManualScore = $request->input('manual_score', []);
+        $inputManualOverride = $request->input('manual_score_override', []);
         $formulaType = $request->input('formula_type', 'skema2');
 
         $juryUserId = $this->resolveSafeJuryUserId($category);
 
+        $allTeamIds = array_unique(array_merge(
+            array_keys(is_array($inputBenar) ? $inputBenar : []),
+            array_keys(is_array($inputSalah) ? $inputSalah : []),
+            array_keys(is_array($inputManualScore) ? $inputManualScore : [])
+        ));
+
         try {
             DB::beginTransaction();
 
-            foreach ($inputBenar as $teamId => $bVal) {
-                if ($bVal === null || $bVal === '') {
+            foreach ($allTeamIds as $teamId) {
+                $bVal = $inputBenar[$teamId] ?? null;
+                $sVal = $inputSalah[$teamId] ?? null;
+                $mVal = $inputManualScore[$teamId] ?? null;
+                $isManualOverride = ((string) ($inputManualOverride[$teamId] ?? '0')) === '1'
+                    && $mVal !== null
+                    && $mVal !== ''
+                    && is_numeric($mVal);
+
+                $hasBenar = ($bVal !== null && $bVal !== '');
+                $hasSalah = ($sVal !== null && $sVal !== '');
+                $hasManual = ($mVal !== null && $mVal !== '' && is_numeric($mVal));
+
+                if (! $hasBenar && ! $hasSalah && ! $hasManual) {
                     continue;
                 }
 
-                // Mendukung input hingga 3 digit (contoh: 200)
-                $b = max(0, min(999, (int) $bVal));
-                $s = max(0, min(999, (int) ($inputSalah[$teamId] ?? 0)));
+                // Mendukung input 3 digit maupun minus (contoh: -34)
+                $b = max(-999, min(999, (int) ($bVal ?? 0)));
+                $s = max(-999, min(999, (int) ($sVal ?? 0)));
 
                 if (isset($inputKosong[$teamId]) && $inputKosong[$teamId] !== '') {
                     $k = max(0, min(999, (int) $inputKosong[$teamId]));
@@ -3098,8 +3122,13 @@ class CompetitionScoreController extends Controller
                 $timeStr = self::normalizeTimeString($rawTime);
                 $timeSec = self::parseTimeToSeconds($timeStr) ?? 999999;
 
-                // Perhitungan Nilai Akhir sesuai formula aktif
-                if ($formulaType === 'standard') {
+                // Perhitungan Nilai Akhir sesuai formula aktif atau input manual langsung (bisa minus, contoh: -34)
+                $useManualScore = $isManualOverride || (! $hasBenar && ! $hasSalah && $hasManual);
+                if ($useManualScore) {
+                    $finalScore = max(-999.0, min(999.0, (float) $mVal));
+                    $formulaLabel = 'Input Langsung (Manual)';
+                    $formulaDesc = 'Nilai akhir diinput langsung oleh panitia/juri (mendukung nilai minus)';
+                } elseif ($formulaType === 'standard') {
                     $finalScore = (float) (($b - $s) * 2);
                     $formulaLabel = '(Benar - Salah) * 2';
                     $formulaDesc = 'Nilai Benar dikurangi Nilai Salah dikali 2';
@@ -3121,6 +3150,7 @@ class CompetitionScoreController extends Controller
                         'formula_type' => $formulaType,
                         'formula_label' => $formulaLabel,
                         'formula_desc' => $formulaDesc,
+                        'is_manual_score' => $useManualScore,
                     ],
                 ];
 

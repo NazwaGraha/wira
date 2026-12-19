@@ -412,4 +412,112 @@ class CompetitionOlimpiadeScoreTest extends TestCase
         $this->assertEquals(5, $score->score_details['kosong']);
         $this->assertEquals('12:34', $score->time_recorded);
     }
+
+    public function test_admin_and_mobile_jury_can_input_negative_scores_like_minus_34_across_all_levels(): void
+    {
+        $mulaCategory = CompetitionCategory::create([
+            'competition_event_id' => $this->event->id,
+            'code' => 'OLIM-MULA',
+            'name' => 'Olimpiade Kepalangmerahan',
+            'level' => 'Mula',
+            'gender_category' => 'Umum',
+            'scoring_type' => 'written_time',
+            'is_active' => true,
+        ]);
+
+        foreach ([$mulaCategory, $this->madyaCategory, $this->wiraCategory] as $category) {
+            $regFormula = CompetitionRegistration::create([
+                'registration_code' => 'REG-NEG-F-'.$category->id,
+                'competition_event_id' => $this->event->id,
+                'school_name' => 'Sekolah Formula Minus '.$category->level,
+                'level' => $category->level,
+                'advisor_name' => 'Pembina',
+                'advisor_phone' => '08123456789',
+                'advisor_email' => 'negf'.$category->id.'@test.com',
+                'status' => 'verified',
+            ]);
+            $teamFormula = CompetitionParticipantTeam::create([
+                'competition_category_id' => $category->id,
+                'competition_registration_id' => $regFormula->id,
+                'team_name' => 'Regu Formula Minus '.$category->level,
+                'order_number' => 'A-001',
+                'is_active' => true,
+            ]);
+
+            $regManual = CompetitionRegistration::create([
+                'registration_code' => 'REG-NEG-M-'.$category->id,
+                'competition_event_id' => $this->event->id,
+                'school_name' => 'Sekolah Manual Minus '.$category->level,
+                'level' => $category->level,
+                'advisor_name' => 'Pembina',
+                'advisor_phone' => '08123456789',
+                'advisor_email' => 'negm'.$category->id.'@test.com',
+                'status' => 'verified',
+            ]);
+            $teamManual = CompetitionParticipantTeam::create([
+                'competition_category_id' => $category->id,
+                'competition_registration_id' => $regManual->id,
+                'team_name' => 'Regu Manual Minus '.$category->level,
+                'order_number' => 'A-002',
+                'is_active' => true,
+            ]);
+
+            // 1. Desktop save: formula (3 - 20) * 2 = -34 AND direct manual -34
+            $this->actingAs($this->adminUser)
+                ->post(route('admin.competition-scores.olimpiade-save', $category->id), [
+                    'benar' => [
+                        $teamFormula->id => 3,
+                        $teamManual->id => '',
+                    ],
+                    'salah' => [
+                        $teamFormula->id => 20,
+                        $teamManual->id => '',
+                    ],
+                    'manual_score' => [
+                        $teamFormula->id => '-34',
+                        $teamManual->id => '-34',
+                    ],
+                    'manual_score_override' => [
+                        $teamFormula->id => '0',
+                        $teamManual->id => '1',
+                    ],
+                    'waktu' => [
+                        $teamFormula->id => '15:00',
+                        $teamManual->id => '14:00',
+                    ],
+                    'formula_type' => 'standard',
+                ])
+                ->assertRedirect(route('admin.competition-scores.olimpiade', $category->id));
+
+            $scoreFormula = CompetitionScore::where('competition_participant_team_id', $teamFormula->id)->firstOrFail();
+            $scoreManual = CompetitionScore::where('competition_participant_team_id', $teamManual->id)->firstOrFail();
+
+            $this->assertEquals(-34.0, (float) $scoreFormula->final_score);
+            $this->assertEquals(-34.0, (float) $scoreManual->final_score);
+            $this->assertTrue((bool) ($scoreManual->score_details['is_manual_score'] ?? false));
+
+            // Reload Desktop Grid shows -34 cleanly
+            $this->actingAs($this->adminUser)
+                ->get(route('admin.competition-scores.olimpiade', $category->id))
+                ->assertOk()
+                ->assertSee('value="-34"', false);
+
+            // 2. Mobile Portal Juri save with negative score -34 (no 422 validation error)
+            $this->actingAs($this->adminUser)
+                ->post(route('jury.save-score', ['category' => $category->id, 'team' => $teamFormula->id]), [
+                    'final_score' => -34,
+                    'minutes' => 15,
+                    'seconds' => 0,
+                    'rubric' => [
+                        'benar' => 3,
+                        'salah' => 20,
+                        'kosong' => 27,
+                    ],
+                ])
+                ->assertRedirect();
+
+            $scoreFormula->refresh();
+            $this->assertEquals(-34.0, (float) $scoreFormula->final_score);
+        }
+    }
 }

@@ -2,8 +2,13 @@
 
 @php
     $catLevel = ucfirst(strtolower($category->level ?? 'Madya'));
+    $isMula = ($catLevel === 'Mula');
     $isMadya = ($catLevel === 'Madya');
-    $levelTitle = $isMadya ? 'MADYA (SMP / MTs)' : 'WIRA (SMA / SMK / MA)';
+    $levelTitle = match ($catLevel) {
+        'Mula' => 'MULA (SD / MI)',
+        'Madya' => 'MADYA (SMP / MTs)',
+        default => 'WIRA (SMA / SMK / MA)',
+    };
     
     // Theme Variables
     $levelBadgeClass = $isMadya ? 'bg-blue-600 text-white border-blue-400' : 'bg-amber-500 text-slate-950 font-black border-amber-300';
@@ -497,7 +502,7 @@
                                                    id="benar_{{ $t->id }}" 
                                                    name="benar[{{ $t->id }}]" 
                                                    value="{{ $t->has_score ? $bVal : '' }}" 
-                                                   min="0" 
+                                                   min="-999" 
                                                    max="999" 
                                                    placeholder="0"
                                                    oninput="handleRowChange({{ $t->id }}, false)" 
@@ -511,7 +516,7 @@
                                                    id="salah_{{ $t->id }}" 
                                                    name="salah[{{ $t->id }}]" 
                                                    value="{{ $t->has_score ? $sVal : '' }}" 
-                                                   min="0" 
+                                                   min="-999" 
                                                    max="999" 
                                                    placeholder="0"
                                                    oninput="handleRowChange({{ $t->id }}, false)" 
@@ -550,14 +555,31 @@
                                             </div>
                                         </td>
 
-                                        <!-- 7. NILAI AKHIR -->
+                                        <!-- 7. NILAI AKHIR (Otomatis dari formula atau bisa diketik langsung termasuk minus, contoh: -34) -->
                                         <td class="py-3 px-1.5 text-center">
+                                            @php
+                                                $isManualScore = (bool) ($t->is_manual_score ?? false);
+                                                $isNegativeScore = $t->has_score && ((float) $scoreVal < 0);
+                                            @endphp
                                             <div class="inline-flex flex-col items-center">
-                                                <span id="score-display-{{ $t->id }}" class="font-mono font-black text-sm {{ $scoreTextColor }} bg-white px-2.5 py-0.5 rounded-lg border border-slate-200 shadow-2xs">
-                                                    {{ $t->has_score ? $scoreVal : '-' }}
-                                                </span>
+                                                <input type="hidden"
+                                                       id="manual_override_{{ $t->id }}"
+                                                       name="manual_score_override[{{ $t->id }}]"
+                                                       value="{{ $isManualScore ? '1' : '0' }}">
+                                                <input type="number"
+                                                       id="score-display-{{ $t->id }}"
+                                                       name="manual_score[{{ $t->id }}]"
+                                                       value="{{ $t->has_score ? (fmod((float) $scoreVal, 1.0) == 0.0 ? (int) $scoreVal : $scoreVal) : '' }}"
+                                                       min="-999"
+                                                       max="999"
+                                                       step="any"
+                                                       placeholder="-"
+                                                       oninput="handleManualScoreInput({{ $t->id }}, false)"
+                                                       onblur="handleManualScoreInput({{ $t->id }}, true)"
+                                                       title="Otomatis dari rumus, atau ketik langsung (bisa minus, contoh: -34)"
+                                                       class="input-manual-score w-16 sm:w-20 text-center font-mono font-black text-xs sm:text-sm {{ $isNegativeScore ? 'text-rose-600 border-rose-300 bg-rose-50/50' : $scoreTextColor . ' border-slate-200 bg-white' }} px-1.5 py-1 rounded-lg border shadow-2xs outline-none {{ $activeInputBorder }} transition">
                                                 <span id="score-formula-tag-{{ $t->id }}" class="text-[8.5px] font-mono text-slate-400 mt-0.5">
-                                                    {{ ($activeFormulaType ?? 'skema2') === 'skema2' ? '50+B-S' : '(B-S)x2' }}
+                                                    {{ $isManualScore ? 'Manual' : (($activeFormulaType ?? 'skema2') === 'skema2' ? '50+B-S' : '(B-S)x2') }}
                                                 </span>
                                             </div>
                                         </td>
@@ -696,14 +718,49 @@
         const input = document.getElementById(inputId);
         if (!input) return;
         let cur = parseInt(input.value) || 0;
-        let next = Math.max(0, Math.min(999, cur + delta));
+        let next = Math.max(-999, Math.min(999, cur + delta));
         input.value = next;
         
         const teamId = inputId.split('_')[1];
         handleRowChange(teamId, false);
     }
 
+    function handleManualScoreInput(teamId, shouldSort = false) {
+        const scoreInput = document.getElementById('score-display-' + teamId);
+        const overrideInput = document.getElementById('manual_override_' + teamId);
+        const scoreFormulaTag = document.getElementById('score-formula-tag-' + teamId);
+        const row = document.getElementById('row-team-' + teamId);
+
+        if (!scoreInput) return;
+
+        const rawVal = scoreInput.value.trim();
+        const parsed = parseFloat(rawVal);
+
+        if (rawVal === '' || rawVal === '-' || Number.isNaN(parsed)) {
+            if (overrideInput) overrideInput.value = '0';
+            return;
+        }
+
+        if (overrideInput) overrideInput.value = '1';
+        if (scoreFormulaTag) scoreFormulaTag.innerText = 'Manual';
+        if (row) row.setAttribute('data-score', parsed);
+
+        scoreInput.classList.toggle('text-rose-600', parsed < 0);
+        scoreInput.classList.toggle('border-rose-300', parsed < 0);
+        scoreInput.classList.toggle('bg-rose-50/50', parsed < 0);
+
+        recalculateAllRanks();
+        updateSummaryStats();
+
+        if (shouldSort) {
+            sortRowsByRank();
+        }
+    }
+
     function handleRowChange(teamId, shouldSort = false, isManualKosong = false) {
+        const overrideInput = document.getElementById('manual_override_' + teamId);
+        if (overrideInput) overrideInput.value = '0';
+
         calculateRowScore(teamId);
 
         const bInput = document.getElementById('benar_' + teamId);
@@ -736,19 +793,38 @@
         const sInput = document.getElementById('salah_' + teamId);
         const scoreDisplay = document.getElementById('score-display-' + teamId);
         const scoreFormulaTag = document.getElementById('score-formula-tag-' + teamId);
+        const overrideInput = document.getElementById('manual_override_' + teamId);
         const row = document.getElementById('row-team-' + teamId);
 
         if (!bInput || !sInput) return;
 
+        // Jika baris ini memakai nilai akhir manual (mis. -34), jangan timpa saat ganti formula
+        if (overrideInput && overrideInput.value === '1' && scoreDisplay && scoreDisplay.value !== '') {
+            const manualVal = parseFloat(scoreDisplay.value);
+            if (!Number.isNaN(manualVal) && row) {
+                row.setAttribute('data-score', manualVal);
+            }
+            return;
+        }
+
         const b = parseInt(bInput.value) || 0;
         const s = parseInt(sInput.value) || 0;
 
-        // Hitung nilai akhir sesuai formula mode aktif
+        // Hitung nilai akhir sesuai formula mode aktif (mendukung nilai minus)
         const standardScore = (b - s) * 2;
         const skema2Score = 50 + b - s;
         const finalScore = (currentFormulaMode === 'standard') ? standardScore : skema2Score;
 
-        if (scoreDisplay) scoreDisplay.innerText = finalScore;
+        if (scoreDisplay) {
+            if (bInput.value === '' && sInput.value === '') {
+                scoreDisplay.value = '';
+            } else {
+                scoreDisplay.value = finalScore;
+                scoreDisplay.classList.toggle('text-rose-600', finalScore < 0);
+                scoreDisplay.classList.toggle('border-rose-300', finalScore < 0);
+                scoreDisplay.classList.toggle('bg-rose-50/50', finalScore < 0);
+            }
+        }
         if (scoreFormulaTag) {
             scoreFormulaTag.innerText = (currentFormulaMode === 'standard') ? '(B - S) x 2' : '50 + B - S';
         }
@@ -788,7 +864,10 @@
             const teamId = r.getAttribute('data-team-id');
             const bVal = document.getElementById('benar_' + teamId)?.value;
             const sVal = document.getElementById('salah_' + teamId)?.value;
-            const hasInput = (bVal !== '' && bVal !== undefined) || (sVal !== '' && sVal !== undefined);
+            const mVal = document.getElementById('score-display-' + teamId)?.value;
+            const hasInput = (bVal !== '' && bVal !== undefined)
+                || (sVal !== '' && sVal !== undefined)
+                || (mVal !== '' && mVal !== undefined && mVal !== '-');
 
             if (hasInput) {
                 scoredRows.push(r);
@@ -797,10 +876,12 @@
             }
         });
 
-        // Urutkan scored rows berdasarkan: Score DESC -> Time ASC
+        // Urutkan scored rows berdasarkan: Score DESC -> Time ASC (aman untuk skor 0 dan negatif)
         scoredRows.sort((a, b) => {
-            const scoreA = parseFloat(a.getAttribute('data-score')) || -999;
-            const scoreB = parseFloat(b.getAttribute('data-score')) || -999;
+            const parsedA = parseFloat(a.getAttribute('data-score'));
+            const parsedB = parseFloat(b.getAttribute('data-score'));
+            const scoreA = Number.isNaN(parsedA) ? -999999 : parsedA;
+            const scoreB = Number.isNaN(parsedB) ? -999999 : parsedB;
             if (scoreA !== scoreB) {
                 return scoreB - scoreA;
             }
@@ -1031,10 +1112,12 @@
             const teamId = r.getAttribute('data-team-id');
             const b = document.getElementById('benar_' + teamId)?.value;
             const s = document.getElementById('salah_' + teamId)?.value;
+            const m = document.getElementById('score-display-' + teamId)?.value;
 
-            if ((b !== '' && b !== undefined) || (s !== '' && s !== undefined)) {
+            if ((b !== '' && b !== undefined) || (s !== '' && s !== undefined) || (m !== '' && m !== undefined && m !== '-')) {
                 scored++;
-                const score = parseFloat(r.getAttribute('data-score')) || 0;
+                const parsedScore = parseFloat(r.getAttribute('data-score'));
+                const score = Number.isNaN(parsedScore) ? 0 : parsedScore;
                 sum += score;
                 const school = r.querySelector('td:nth-child(2) .font-bold')?.innerText || '-';
 

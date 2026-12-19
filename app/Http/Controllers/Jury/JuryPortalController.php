@@ -522,10 +522,14 @@ class JuryPortalController extends Controller
             }
         }
 
+        $isOlim = str_contains($categoryName, 'olimpiade')
+            || str_contains($categoryName, 'olympiade')
+            || str_starts_with($categoryCode, 'OLIM');
+        $minFinalScore = $isOlim ? -2000 : 0;
         $maxFinalScore = $isFavorite ? 10000000 : 2500;
 
         $request->validate([
-            'final_score' => ['required_without:fallback_score', 'numeric', 'min:0', 'max:'.$maxFinalScore],
+            'final_score' => ['required_without:fallback_score', 'numeric', 'min:'.$minFinalScore, 'max:'.$maxFinalScore],
             'minutes' => ['nullable', 'integer', 'min:0', 'max:180'],
             'seconds' => ['nullable', 'integer', 'min:0', 'max:59'],
             'notes' => ['nullable', 'string', 'max:1000'],
@@ -552,7 +556,7 @@ class JuryPortalController extends Controller
             ],
             'subtotals' => ['nullable', 'array'],
             'subtotals.*' => ['nullable', 'numeric'],
-            'fallback_score' => ['nullable', 'numeric', 'min:0', 'max:'.$maxFinalScore],
+            'fallback_score' => ['nullable', 'numeric', 'min:'.$minFinalScore, 'max:'.$maxFinalScore],
             'manual_minutes' => ['nullable', 'integer', 'min:0', 'max:180'],
             'manual_seconds' => ['nullable', 'integer', 'min:0', 'max:59'],
         ]);
@@ -639,13 +643,21 @@ class JuryPortalController extends Controller
             } elseif ($isOlim) {
                 $b = (int) ($rubric['benar'] ?? 0);
                 $s = (int) ($rubric['salah'] ?? 0);
-                $k = max(0, 50 - ($b + $s));
+                $k = isset($rubric['kosong']) && $rubric['kosong'] !== ''
+                    ? max(0, (int) $rubric['kosong'])
+                    : max(0, 50 - ($b + $s));
                 $scoreDetails['benar'] = $b;
                 $scoreDetails['salah'] = $s;
                 $scoreDetails['kosong'] = $k;
                 $scoreDetails['waktu_tempuh'] = $timeRecorded;
                 $scoreDetails['time_seconds'] = CompetitionScoreController::parseTimeToSeconds($timeRecorded) ?? 999999;
-                $finalScore = (float) (($b - $s) * 2);
+                if (isset($rubric['manual_score']) && $rubric['manual_score'] !== '' && is_numeric($rubric['manual_score'])) {
+                    $finalScore = (float) $rubric['manual_score'];
+                    $scoreDetails['is_manual_score'] = true;
+                } else {
+                    $finalScore = (float) (($b - $s) * 2);
+                    $scoreDetails['is_manual_score'] = false;
+                }
             } elseif ($isFavorite) {
                 // PMR Favorite: Total Poin = (Jumlah Like x 1) + (Jumlah Stiker x 2)
                 $likes = max(0, (int) ($rubric['likes'] ?? 0));
