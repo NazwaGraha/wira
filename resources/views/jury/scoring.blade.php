@@ -602,8 +602,8 @@
 
                 @php
                     $isWira = ($catLevel === 'Wira');
-                    $optsAtributPrs = $isWira ? [20, 30, 55, 80] : [20, 30, 40, 50];
-                    $maxAtributPrs = $isWira ? 80 : 50;
+                    $optsAtributPrs = $isWira ? [20, 30, 55, 80] : [20, 30, 40, 80];
+                    $maxAtributPrs = 80;
 
                     $prsGroups = [
                         [
@@ -690,7 +690,7 @@
                             'no' => '4',
                             'title' => 'Penampilan',
                             'icon' => 'fa-shirt',
-                            'max_badge' => $isWira ? 'Maks. 130' : 'Maks. 100',
+                            'max_badge' => 'Maks. 130',
                             'items' => [
                                 [
                                     'key' => 'penampilan_kerapihan',

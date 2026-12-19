@@ -5,9 +5,9 @@
     $themeColor = $isWira ? 'kuning' : 'biru';
     $levelName = $isWira ? 'Wira' : 'Madya';
 
-    // Opsi khusus penampilan atribut sesuai tingkatan: Wira (80), Madya (50 atau 80)
-    $optsAtribut = $isWira ? [20, 30, 55, 80] : [20, 30, 40, 50];
-    $maxAtribut = $isWira ? 80 : 50;
+    // Opsi khusus penampilan atribut sesuai tingkatan: Wira (20, 30, 55, 80), Madya (20, 30, 40, 80)
+    $optsAtribut = $isWira ? [20, 30, 55, 80] : [20, 30, 40, 80];
+    $maxAtribut = 80;
 
     $prsSections = [
         [
@@ -98,7 +98,7 @@
         [
             'no' => '4',
             'title' => 'Penampilan',
-            'max_badge' => $isWira ? 'Maks. 130 Poin' : 'Maks. 100 Poin',
+            'max_badge' => 'Maks. 130 Poin',
             'items' => [
                 [
                     'key' => 'penampilan_kerapihan',
@@ -111,7 +111,7 @@
                 [
                     'key' => 'penampilan_atribut',
                     'item_no' => '',
-                    'label' => 'Atribut sesuai dengan CID PMI' . ($isWira ? ' (WIRA: 20-80)' : ' (MADYA: 20-50)'),
+                    'label' => 'Atribut sesuai dengan CID PMI' . ($isWira ? ' (WIRA: 20-80)' : ' (MADYA: 20-80)'),
                     'options' => $optsAtribut,
                     'max' => $maxAtribut,
                     'has_empty_first' => false,
