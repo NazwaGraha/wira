@@ -602,7 +602,7 @@
 
                 @php
                     $isWira = ($catLevel === 'Wira');
-                    $optsAtributPrs = $isWira ? [20, 30, 55, 80] : [20, 30, 40, 80];
+                    $optsAtributPrs = [20, 30, 55, 80];
                     $maxAtributPrs = 80;
 
                     $prsGroups = [

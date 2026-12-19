@@ -5,8 +5,8 @@
     $themeColor = $isWira ? 'kuning' : 'biru';
     $levelName = $isWira ? 'Wira' : 'Madya';
 
-    // Opsi khusus penampilan atribut sesuai tingkatan: Wira (20, 30, 55, 80), Madya (20, 30, 40, 80)
-    $optsAtribut = $isWira ? [20, 30, 55, 80] : [20, 30, 40, 80];
+    // Opsi khusus penampilan atribut sesuai tingkatan: Wira & Madya (20, 30, 55, 80)
+    $optsAtribut = [20, 30, 55, 80];
     $maxAtribut = 80;
 
     $prsSections = [
