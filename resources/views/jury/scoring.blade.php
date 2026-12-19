@@ -1099,6 +1099,14 @@
                                     '9_b' => ['label' => 'Kerjasama tim kompak & dinamis', 'options' => [0, 5, 10]],
                                 ]
                             ],
+                            10 => [
+                                'title' => '10. SOAL PENGETAHUAN MULA',
+                                'max' => 150,
+                                'items' => [
+                                    '10_a' => ['label' => '1. Pengertian Pertolongan Pertama adalah ? (Nilai Max: 50)', 'options' => [0, 25, 50], 'allow_manual' => true, 'max' => 50],
+                                    '10_b' => ['label' => '2. Sebutkan jenis-jenis luka min 5 (Nilai Max: 100)', 'options' => [0, 50, 100], 'allow_manual' => true, 'max' => 100],
+                                ]
+                            ],
                         ];
                     } elseif ($catLevel === 'Wira') {
                         $ppSections = [
@@ -1197,6 +1205,15 @@
                                     '10_b' => ['label' => 'Kerjasama tim kompak & dinamis', 'options' => [0, 5, 10]],
                                 ]
                             ],
+                            11 => [
+                                'title' => '11. SOAL PENGETAHUAN WIRA',
+                                'max' => 150,
+                                'items' => [
+                                    '11_a' => ['label' => '1. Pengertian Pertolongan Pertama adalah ? (Nilai Max: 35)', 'options' => [0, 20, 35], 'allow_manual' => true, 'max' => 35],
+                                    '11_b' => ['label' => '2. Pengertian Syok adalah (Nilai Max: 40)', 'options' => [0, 20, 40], 'allow_manual' => true, 'max' => 40],
+                                    '11_c' => ['label' => '3. Sebutkan gejala & tanda kedaruratan medis/ Penyakit mendadak (masing-masing 3) (Nilai Max: 75)', 'options' => [0, 40, 75], 'allow_manual' => true, 'max' => 75],
+                                ]
+                            ],
                         ];
                     } else { // Madya (Standar Kategori 164)
                         $ppSections = [
@@ -1293,6 +1310,14 @@
                                 'items' => [
                                     '10_a' => ['label' => 'Kartu pelaporan diisi tepat & lengkap', 'options' => [0, 5, 10]],
                                     '10_b' => ['label' => 'Kerjasama tim kompak & dinamis', 'options' => [0, 5, 10]],
+                                ]
+                            ],
+                            11 => [
+                                'title' => '11. SOAL PENGETAHUAN MADYA',
+                                'max' => 150,
+                                'items' => [
+                                    '11_a' => ['label' => '1. Pengertian Pingsan adalah (Nilai Max: 50)', 'options' => [0, 25, 50], 'allow_manual' => true, 'max' => 50],
+                                    '11_b' => ['label' => '2. Definisi luka, klasifikasi luka dan jenis-jenis luka min 5 (Nilai Max: 100)', 'options' => [0, 50, 100], 'allow_manual' => true, 'max' => 100],
                                 ]
                             ],
                         ];
@@ -1438,11 +1463,22 @@
                                             @php
                                                 $isSelected = ($currVal !== null) ? ($currVal == $opt) : ($loop->first);
                                             @endphp
-                                            <button type="button" onclick="setPpScore('{{ $itemKey }}', {{ $opt }}, {{ $secNum }}, this)" class="btn-pp-{{ $itemKey }} py-2.5 rounded-xl font-mono text-xs font-bold transition flex items-center justify-center gap-1 active:scale-95 {{ $isSelected ? $activeBtnClass : 'bg-slate-800 text-slate-400 border border-slate-700/80' }}">
+                                            <button type="button" onclick="setPpScore('{{ $itemKey }}', {{ $opt }}, {{ $secNum }}, this)" data-val="{{ $opt }}" class="btn-pp-{{ $itemKey }} py-2.5 rounded-xl font-mono text-xs font-bold transition flex items-center justify-center gap-1 active:scale-95 {{ $isSelected ? $activeBtnClass : 'bg-slate-800 text-slate-400 border border-slate-700/80' }}">
                                                 {{ $opt }}
                                             </button>
                                         @endforeach
                                     </div>
+                                    @if(!empty($item['allow_manual']))
+                                        <div class="mt-2 flex items-center justify-between gap-2 bg-black/40 border border-slate-800 rounded-xl px-2.5 py-1.5">
+                                            <span class="text-[10px] font-bold text-slate-400">Ketik Nilai Manual (0 - {{ $item['max'] }}):</span>
+                                            <div class="flex items-center gap-1.5">
+                                                <input type="number" id="manual_pp_{{ $itemKey }}" min="0" max="{{ $item['max'] }}" value="{{ $currVal !== null ? $currVal : $item['options'][0] }}"
+                                                    oninput="onManualPpInput('{{ $itemKey }}', this.value, {{ $item['max'] }}, {{ $secNum }})"
+                                                    class="w-16 bg-slate-900 border border-slate-600 rounded-lg py-1 text-center font-mono font-black text-xs text-white focus:border-emerald-400 focus:outline-none">
+                                                <span class="text-[10px] font-mono text-slate-400">/ {{ $item['max'] }}</span>
+                                            </div>
+                                        </div>
+                                    @endif
                                 </div>
                             @endforeach
                         </div>
@@ -1935,8 +1971,10 @@
         if (inputEl) inputEl.value = val;
         const displayEl = document.getElementById('display_' + key);
         if (displayEl) displayEl.innerText = val;
+        const manualEl = document.getElementById('manual_pp_' + key);
+        if (manualEl && String(manualEl.value) !== String(val)) manualEl.value = val;
 
-        const parent = btn.parentElement;
+        const parent = btn ? btn.parentElement : null;
         if (parent) {
             const activeClass = (CAT_LEVEL === 'Mula')
                 ? 'bg-emerald-600 text-white shadow-md shadow-emerald-500/30 border border-emerald-400'
@@ -1949,6 +1987,31 @@
             });
             btn.className = 'btn-pp-' + key + ' py-2.5 rounded-xl font-mono text-xs font-bold transition flex items-center justify-center gap-1 active:scale-95 ' + activeClass;
         }
+
+        recalculateSectionPp(secNum);
+        recalculatePp();
+    }
+
+    function onManualPpInput(key, rawVal, maxVal, secNum) {
+        let num = parseInt(rawVal, 10);
+        if (isNaN(num) || num < 0) num = 0;
+        if (num > maxVal) num = maxVal;
+
+        const inputEl = document.getElementById('rubric_' + key);
+        if (inputEl) inputEl.value = num;
+        const displayEl = document.getElementById('display_' + key);
+        if (displayEl) displayEl.innerText = num;
+
+        const activeClass = (CAT_LEVEL === 'Mula')
+            ? 'bg-emerald-600 text-white shadow-md shadow-emerald-500/30 border border-emerald-400'
+            : ((CAT_LEVEL === 'Wira')
+                ? 'bg-amber-500 text-slate-950 shadow-md shadow-amber-500/30 border border-amber-400 font-black'
+                : 'bg-blue-600 text-white shadow-md shadow-blue-500/30 border border-blue-400');
+
+        document.querySelectorAll('.btn-pp-' + key).forEach(b => {
+            const isMatch = parseInt(b.dataset.val, 10) === num;
+            b.className = 'btn-pp-' + key + ' py-2.5 rounded-xl font-mono text-xs font-bold transition flex items-center justify-center gap-1 active:scale-95 ' + (isMatch ? activeClass : 'bg-slate-800 text-slate-400 border border-slate-700/80');
+        });
 
         recalculateSectionPp(secNum);
         recalculatePp();
@@ -1970,7 +2033,7 @@
         document.querySelectorAll('.rubric-pp-item').forEach(el => {
             total += parseFloat(el.value) || 0;
         });
-        const maxScore = (CAT_LEVEL === 'Mula') ? 465 : ((CAT_LEVEL === 'Wira') ? 680 : 760);
+        const maxScore = (CAT_LEVEL === 'Mula') ? 615 : ((CAT_LEVEL === 'Wira') ? 830 : 910);
         document.getElementById('input-final-score').value = total;
         document.getElementById('bottom-bar-subtitle').innerText = 'TOTAL SKOR PP (' + CAT_LEVEL.toUpperCase() + ')';
         document.getElementById('bottom-bar-score').innerText = total;

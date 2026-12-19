@@ -337,7 +337,7 @@
                         </div>
                         <div class="text-right">
                             <div class="text-4xl font-black text-amber-700 font-mono-num tracking-tight">
-                                <span id="grand-total-display">0</span> <span class="text-base font-bold text-amber-600 font-sans">/ 680</span>
+                                <span id="grand-total-display">0</span> <span class="text-base font-bold text-amber-600 font-sans">/ 830</span>
                             </div>
                             <span id="score-percentage-badge" class="text-[10px] font-extrabold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full border border-emerald-300">
                                 0%
@@ -466,6 +466,15 @@
                             '10_b' => ['label' => 'Kerjasama tim', 'options' => [0, 5, 10]],
                         ]
                     ],
+                    11 => [
+                        'title' => 'SOAL PENGETAHUAN WIRA',
+                        'max' => 150,
+                        'items' => [
+                            '11_a' => ['label' => '1. Pengertian Pertolongan Pertama adalah ? (Nilai Max: 35)', 'options' => [0, 20, 35], 'allow_manual' => true, 'max' => 35],
+                            '11_b' => ['label' => '2. Pengertian Syok adalah (Nilai Max: 40)', 'options' => [0, 20, 40], 'allow_manual' => true, 'max' => 40],
+                            '11_c' => ['label' => '3. Sebutkan gejala & tanda kedaruratan medis/ Penyakit mendadak (masing-masing 3) (Nilai Max: 75)', 'options' => [0, 40, 75], 'allow_manual' => true, 'max' => 75],
+                        ]
+                    ],
                 ];
             @endphp
 
@@ -506,15 +515,23 @@
                                     <td class="py-3 px-6 text-center">
                                         <input type="hidden" name="rubric[{{ $itemKey }}]" id="input_{{ $itemKey }}" class="rubric-input" data-section="{{ $secNum }}" value="{{ $currVal !== null ? $currVal : $item['options'][0] }}">
 
-                                        <div class="inline-flex items-center justify-center gap-1.5 p-1 bg-slate-100/70 rounded-xl border border-slate-200">
-                                            @foreach ($item['options'] as $opt)
-                                                @php
-                                                    $isActive = ($currVal !== null && $currVal === $opt);
-                                                @endphp
-                                                <button type="button" onclick="selectScoreOption('{{ $itemKey }}', {{ $opt }})" data-val="{{ $opt }}" class="score-btn {{ $isActive ? ($opt == 0 ? 'active-zero' : 'active') : '' }}">
-                                                    {{ $opt }}
-                                                </button>
-                                            @endforeach
+                                        <div class="inline-flex items-center justify-center gap-1.5 flex-wrap">
+                                            <div class="inline-flex items-center justify-center gap-1.5 p-1 bg-slate-100/70 rounded-xl border border-slate-200">
+                                                @foreach ($item['options'] as $opt)
+                                                    @php
+                                                        $isActive = ($currVal !== null && $currVal === $opt);
+                                                    @endphp
+                                                    <button type="button" onclick="selectScoreOption('{{ $itemKey }}', {{ $opt }})" data-val="{{ $opt }}" class="score-btn {{ $isActive ? ($opt == 0 ? 'active-zero' : 'active') : '' }}">
+                                                        {{ $opt }}
+                                                    </button>
+                                                @endforeach
+                                            </div>
+                                            @if(!empty($item['allow_manual']))
+                                                <input type="number" id="manual_{{ $itemKey }}" min="0" max="{{ $item['max'] ?? $maxOption }}" value="{{ $currVal !== null ? $currVal : $item['options'][0] }}"
+                                                    oninput="onManualScoreInput('{{ $itemKey }}', this.value, {{ $item['max'] ?? $maxOption }})"
+                                                    class="w-16 px-2 py-1.5 rounded-xl border border-amber-400 bg-white text-center font-mono-num font-black text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500"
+                                                    title="Ketik nilai manual 0 - {{ $item['max'] ?? $maxOption }}">
+                                            @endif
                                         </div>
                                     </td>
                                     <td class="py-3 px-4 text-center font-mono-num font-black text-sm text-slate-900 bg-slate-50/60 row-score-cell">
@@ -535,7 +552,7 @@
                                 Waktu Pelaksanaan: <span id="bottom-time-display" class="text-white font-mono font-bold text-sm">{{ $existingTime ?: '06:45' }}</span> (Max: 08:00)
                             </td>
                             <td class="py-4 px-4 text-center bg-amber-500 text-slate-950 font-mono-num font-black text-xl">
-                                <span id="grand-total-row">0</span> <span class="text-xs font-sans font-bold">/ 680</span>
+                                <span id="grand-total-row">0</span> <span class="text-xs font-sans font-bold">/ 830</span>
                             </td>
                         </tr>
                     </tfoot>
@@ -548,7 +565,7 @@
                     <div class="p-3 bg-white rounded-2xl border border-slate-200 flex items-center gap-3">
                         <div class="text-[10px] font-bold text-slate-400 uppercase">Status Pengisian:</div>
                         <div id="items-completion-status" class="text-xs font-black text-emerald-600 flex items-center gap-1">
-                            <i class="fa-solid fa-circle-check"></i> 32 / 32 Item Lengkap
+                            <i class="fa-solid fa-circle-check"></i> 35 / 35 Item Lengkap
                         </div>
                     </div>
                     <div class="flex items-center gap-2 text-xs text-slate-500 font-medium">
@@ -602,6 +619,11 @@
         if (!input) return;
         input.value = val;
 
+        const manualInput = document.getElementById('manual_' + key);
+        if (manualInput && String(manualInput.value) !== String(val)) {
+            manualInput.value = val;
+        }
+
         const row = document.getElementById('row_' + key);
         if (!row) return;
 
@@ -626,11 +648,18 @@
         recalculateGrandTotal();
     }
 
+    function onManualScoreInput(key, rawVal, maxVal) {
+        let num = parseInt(rawVal, 10);
+        if (isNaN(num) || num < 0) num = 0;
+        if (num > maxVal) num = maxVal;
+        selectScoreOption(key, num);
+    }
+
     // Hitung Ulang Subtotal Bagian & Total Nilai Akhir
     function recalculateGrandTotal() {
         let grandTotal = 0;
 
-        for (let sec = 1; sec <= 10; sec++) {
+        for (let sec = 1; sec <= 11; sec++) {
             let secTotal = 0;
             document.querySelectorAll(`input.rubric-input[data-section="${sec}"]`).forEach(inp => {
                 secTotal += parseInt(inp.value || 0);
@@ -650,7 +679,7 @@
         document.getElementById('grand-total-row').textContent = grandTotal;
 
         // Update Percentage Badge
-        const pct = ((grandTotal / 680) * 100).toFixed(1);
+        const pct = ((grandTotal / 830) * 100).toFixed(1);
         const badge = document.getElementById('score-percentage-badge');
         if (badge) {
             badge.textContent = `${pct}% &bull; ` + (pct >= 85 ? 'Sangat Baik' : (pct >= 70 ? 'Baik' : 'Cukup'));
