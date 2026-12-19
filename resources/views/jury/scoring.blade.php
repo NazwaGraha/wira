@@ -1469,13 +1469,22 @@
                                         @endforeach
                                     </div>
                                     @if(!empty($item['allow_manual']))
-                                        <div class="mt-2 flex items-center justify-between gap-2 bg-black/40 border border-slate-800 rounded-xl px-2.5 py-1.5">
-                                            <span class="text-[10px] font-bold text-slate-400">Ketik Nilai Manual (0 - {{ $item['max'] }}):</span>
-                                            <div class="flex items-center gap-1.5">
-                                                <input type="number" id="manual_pp_{{ $itemKey }}" min="0" max="{{ $item['max'] }}" value="{{ $currVal !== null ? $currVal : $item['options'][0] }}"
-                                                    oninput="onManualPpInput('{{ $itemKey }}', this.value, {{ $item['max'] }}, {{ $secNum }})"
-                                                    class="w-16 bg-slate-900 border border-slate-600 rounded-lg py-1 text-center font-mono font-black text-xs text-white focus:border-emerald-400 focus:outline-none">
-                                                <span class="text-[10px] font-mono text-slate-400">/ {{ $item['max'] }}</span>
+                                        @php
+                                            $currAnswer = $existingRubric[$itemKey . '_answer'] ?? '';
+                                        @endphp
+                                        <div class="mt-2 space-y-2 bg-black/40 border border-slate-800 rounded-xl p-2.5">
+                                            <div>
+                                                <label class="block text-[10px] font-bold text-slate-400 mb-1">Jawaban yang tepat:</label>
+                                                <textarea name="rubric[{{ $itemKey }}_answer]" rows="2" placeholder="Tuliskan catatan / jawaban tepat peserta..." class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white focus:border-emerald-400 focus:outline-none">{{ $currAnswer }}</textarea>
+                                            </div>
+                                            <div class="flex items-center justify-between gap-2">
+                                                <span class="text-[10px] font-bold text-slate-400">Nilai (Max: {{ $item['max'] }}):</span>
+                                                <div class="flex items-center gap-1.5">
+                                                    <input type="number" id="manual_pp_{{ $itemKey }}" min="0" max="{{ $item['max'] }}" value="{{ $currVal !== null ? $currVal : $item['options'][0] }}"
+                                                        oninput="onManualPpInput('{{ $itemKey }}', this.value, {{ $item['max'] }}, {{ $secNum }})"
+                                                        class="w-16 bg-slate-900 border border-slate-600 rounded-lg py-1 text-center font-mono font-black text-xs text-white focus:border-emerald-400 focus:outline-none">
+                                                    <span class="text-[10px] font-mono text-slate-400">/ {{ $item['max'] }}</span>
+                                                </div>
                                             </div>
                                         </div>
                                     @endif

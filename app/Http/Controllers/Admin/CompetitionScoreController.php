@@ -1430,6 +1430,9 @@ class CompetitionScoreController extends Controller
         if ($isLKTR) {
             $technicalScore = 0;
             foreach ($rubric as $k => $v) {
+                if (str_ends_with((string) $k, '_answer')) {
+                    continue;
+                }
                 $technicalScore += intval($v);
             }
             $timeScore = self::calculateLktrTimeScore($category->level ?? 'Madya', $timeRecorded);
@@ -1452,6 +1455,9 @@ class CompetitionScoreController extends Controller
         } else {
             $totalScore = 0;
             foreach ($rubric as $k => $v) {
+                if (str_ends_with((string) $k, '_answer')) {
+                    continue;
+                }
                 $totalScore += intval($v);
             }
 

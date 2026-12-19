@@ -467,14 +467,14 @@
                             '10_b' => ['label' => 'Kerjasama tim', 'options' => [0, 5, 10]],
                         ]
                     ],
-                    11 => [
-                        'title' => 'SOAL PENGETAHUAN MADYA',
-                        'max' => 150,
-                        'items' => [
-                            '11_a' => ['label' => '1. Pengertian Pingsan adalah (Nilai Max: 50)', 'options' => [0, 25, 50], 'allow_manual' => true, 'max' => 50],
-                            '11_b' => ['label' => '2. Definisi luka, klasifikasi luka dan jenis-jenis luka min 5 (Nilai Max: 100)', 'options' => [0, 50, 100], 'allow_manual' => true, 'max' => 100],
-                        ]
-                    ],
+                ];
+
+                $knowledgeSectionNum = 11;
+                $knowledgeTitle = '11. SOAL PENGETAHUAN MADYA';
+                $knowledgeMax = 150;
+                $knowledgeItems = [
+                    '11_a' => ['no' => '1.', 'question' => 'Pengertian Pingsan adalah', 'max' => 50],
+                    '11_b' => ['no' => '2.', 'question' => 'Definisi luka, klasifikasi luka dan jenis-jenis luka min 5', 'max' => 100],
                 ];
             @endphp
 
@@ -543,20 +543,64 @@
                             @endforeach
                         @endforeach
                     </tbody>
-                    <tfoot>
-                        <tr class="bg-slate-900 text-white font-black text-sm">
-                            <td colspan="2" class="py-4 px-6 uppercase tracking-wider text-blue-300">
-                                TOTAL AKUMULASI NILAI PRAKTIK PERTOLONGAN PERTAMA MADYA
-                            </td>
-                            <td class="py-4 px-6 text-center text-xs text-slate-400 font-bold">
-                                Waktu Tempuh Tercatat: <span id="bottom-time-display" class="text-white font-mono font-bold text-sm">{{ $score?->time_recorded ?: '00:00' }}</span>
-                            </td>
-                            <td class="py-4 px-4 text-center bg-blue-600 text-white font-mono-num font-black text-xl">
-                                <span id="grand-total-row">0</span> <span class="text-xs font-sans font-bold text-blue-200">/ 910</span>
-                            </td>
-                        </tr>
-                    </tfoot>
                 </table>
+            </div>
+
+            <!-- BAGIAN TAMBAHAN: SOAL PENGETAHUAN MADYA (Format Persis Lembar Soal Resmi) -->
+            <div class="border-t-2 border-blue-600/30 bg-blue-50/20">
+                <div class="bg-blue-700 text-white px-6 py-3 flex items-center justify-between">
+                    <span class="font-black text-xs uppercase tracking-wider">{{ $knowledgeTitle }}</span>
+                    <span class="font-mono-num font-black text-xs bg-blue-900/70 px-3 py-1 rounded-lg">
+                        Subtotal: <span id="subtotal-display-{{ $knowledgeSectionNum }}">0</span> / {{ $knowledgeMax }}
+                    </span>
+                </div>
+                <input type="hidden" name="subtotals[{{ $knowledgeSectionNum }}]" id="subtotal-input-{{ $knowledgeSectionNum }}" value="0">
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-xs border-collapse">
+                        <thead>
+                            <tr class="bg-slate-900 text-white uppercase text-[11px] tracking-wider font-black">
+                                <th class="py-3 px-4 w-14 text-center border-r border-slate-800">NO</th>
+                                <th class="py-3 px-5 w-1/3 border-r border-slate-800">PERTANYAAN</th>
+                                <th class="py-3 px-5 border-r border-slate-800">JAWABAN YANG TEPAT</th>
+                                <th class="py-3 px-4 w-32 text-center bg-black">NILAI MAX</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-200 bg-white">
+                            @foreach($knowledgeItems as $kKey => $kItem)
+                                @php
+                                    $kScore = isset($existingRubric[$kKey]) ? (int) $existingRubric[$kKey] : 0;
+                                    $kAnswer = $existingRubric[$kKey . '_answer'] ?? '';
+                                @endphp
+                                <tr class="hover:bg-slate-50/70 transition">
+                                    <td class="py-3 px-4 text-center font-bold text-slate-700 align-top">{{ $kItem['no'] }}</td>
+                                    <td class="py-3 px-5 font-bold text-slate-900 align-top leading-relaxed">{{ $kItem['question'] }}</td>
+                                    <td class="py-3 px-5 align-top">
+                                        <textarea name="rubric[{{ $kKey }}_answer]" rows="2" placeholder="Tuliskan catatan / jawaban tepat peserta..." class="w-full rounded-xl border border-slate-300 bg-slate-50 focus:bg-white px-3 py-2 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500">{{ $kAnswer }}</textarea>
+                                    </td>
+                                    <td class="py-3 px-4 text-center align-top bg-slate-50/60">
+                                        <input type="number" name="rubric[{{ $kKey }}]" id="input_{{ $kKey }}" data-section="{{ $knowledgeSectionNum }}" min="0" max="{{ $kItem['max'] }}" value="{{ $kScore }}"
+                                            oninput="onKnowledgeScoreInput(this, {{ $kItem['max'] }})"
+                                            class="rubric-input w-20 px-2 py-2 rounded-xl border-2 border-blue-400 bg-white text-center font-mono-num font-black text-sm text-blue-800 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                        <div class="text-[10px] font-bold text-slate-500 mt-1">Max: {{ $kItem['max'] }}</div>
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                        <tfoot>
+                            <tr class="bg-slate-900 text-white font-black text-sm">
+                                <td colspan="2" class="py-4 px-6 uppercase tracking-wider text-blue-300">
+                                    TOTAL AKUMULASI NILAI PERTOLONGAN PERTAMA MADYA (PRAKTIK + PENGETAHUAN)
+                                </td>
+                                <td class="py-4 px-6 text-center text-xs text-slate-400 font-bold">
+                                    Waktu Tempuh Tercatat: <span id="bottom-time-display" class="text-white font-mono font-bold text-sm">{{ $score?->time_recorded ?: '00:00' }}</span>
+                                </td>
+                                <td class="py-4 px-4 text-center bg-blue-600 text-white font-mono-num font-black text-xl">
+                                    <span id="grand-total-row">0</span> <span class="text-xs font-sans font-bold text-blue-200">/ 910</span>
+                                </td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
             </div>
 
             <!-- Sticky Bottom Action Footer -->
@@ -662,6 +706,16 @@
         if (isNaN(num) || num < 0) num = 0;
         if (num > maxVal) num = maxVal;
         selectScoreOption(itemKey, num);
+    }
+
+    function onKnowledgeScoreInput(el, maxVal) {
+        let num = parseInt(el.value, 10);
+        if (isNaN(num) || num < 0) num = 0;
+        if (num > maxVal) {
+            num = maxVal;
+            el.value = maxVal;
+        }
+        recalculateGrandTotal();
     }
 
     // Recalculate Subtotals and Grand Total

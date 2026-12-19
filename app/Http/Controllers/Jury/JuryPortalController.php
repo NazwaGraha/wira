@@ -530,7 +530,26 @@ class JuryPortalController extends Controller
             'seconds' => ['nullable', 'integer', 'min:0', 'max:59'],
             'notes' => ['nullable', 'string', 'max:1000'],
             'rubric' => ['nullable', 'array'],
-            'rubric.*' => ['nullable', 'numeric'],
+            'rubric.*' => [
+                'nullable',
+                function (string $attribute, mixed $value, \Closure $fail): void {
+                    if ($value === null || $value === '') {
+                        return;
+                    }
+
+                    if (str_ends_with($attribute, '_answer')) {
+                        if (! is_string($value) || mb_strlen($value) > 2000) {
+                            $fail('Jawaban soal pengetahuan maksimal 2000 karakter.');
+                        }
+
+                        return;
+                    }
+
+                    if (! is_numeric($value)) {
+                        $fail('Nilai rubrik harus berupa angka.');
+                    }
+                },
+            ],
             'subtotals' => ['nullable', 'array'],
             'subtotals.*' => ['nullable', 'numeric'],
             'fallback_score' => ['nullable', 'numeric', 'min:0', 'max:'.$maxFinalScore],
@@ -606,7 +625,10 @@ class JuryPortalController extends Controller
 
             if ($isLKTR) {
                 $techScore = 0;
-                foreach ($rubric as $v) {
+                foreach ($rubric as $k => $v) {
+                    if (str_ends_with((string) $k, '_answer')) {
+                        continue;
+                    }
                     $techScore += (float) $v;
                 }
                 $timeScore = CompetitionScoreController::calculateLktrTimeScore($category->level ?? 'Madya', $timeRecorded);
@@ -640,7 +662,10 @@ class JuryPortalController extends Controller
                 $timeRecorded = null;
             } else {
                 $sumScore = 0;
-                foreach ($rubric as $v) {
+                foreach ($rubric as $k => $v) {
+                    if (str_ends_with((string) $k, '_answer')) {
+                        continue;
+                    }
                     $sumScore += (float) $v;
                 }
                 if ($isMewarnai) {
@@ -778,6 +803,7 @@ class JuryPortalController extends Controller
     {
         $numericDetails = [];
         $nestedNumericDetails = [];
+        $nestedTextDetails = [];
 
         foreach ($juryScores as $juryScore) {
             foreach ($juryScore->score_details ?? [] as $key => $value) {
@@ -789,6 +815,11 @@ class JuryPortalController extends Controller
 
                 if (in_array($key, ['grid_rubric', 'subtotals'], true) && is_array($value)) {
                     foreach ($value as $nestedKey => $nestedValue) {
+                        if ($key === 'grid_rubric' && str_ends_with((string) $nestedKey, '_answer') && is_string($nestedValue) && trim($nestedValue) !== '') {
+                            $nestedTextDetails[$nestedKey] = $nestedValue;
+
+                            continue;
+                        }
                         if (is_numeric($nestedValue)) {
                             $nestedNumericDetails[$key][$nestedKey][] = (float) $nestedValue;
                         }
@@ -810,6 +841,10 @@ class JuryPortalController extends Controller
             foreach ($items as $itemKey => $values) {
                 $scoreDetails[$key][$itemKey] = round(array_sum($values) / count($values), 2);
             }
+        }
+
+        foreach ($nestedTextDetails as $itemKey => $textValue) {
+            $scoreDetails['grid_rubric'][$itemKey] = $textValue;
         }
 
         return $scoreDetails;
