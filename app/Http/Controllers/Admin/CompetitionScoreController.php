@@ -214,7 +214,11 @@ class CompetitionScoreController extends Controller
                         ->orWhere('round_name', 'like', '%Babak 2%');
                 })
                 ->where('is_disqualified', false)
-                ->get();
+                ->orderByDesc('updated_at')
+                ->orderByDesc('id')
+                ->get()
+                ->unique('competition_participant_team_id')
+                ->values();
 
             // === OPSI A: Juara Masing-Masing Termin (Termin 1, 2, 3) ===
             $byTermin = $semiScores->groupBy(function ($s) {
@@ -227,7 +231,7 @@ class CompetitionScoreController extends Controller
                     $winnerScore = $tGroup->where('rank', 1)->first()
                         ?? $tGroup->sortByDesc('final_score')->first();
 
-                    if ($winnerScore && ($winnerScore->final_score > 0 || ! empty($winnerScore->score_details['score']) || $winnerScore->rank == 1)) {
+                    if ($winnerScore && ($winnerScore->final_score != 0 || isset($winnerScore->score_details['total']) || ! empty($winnerScore->score_details['score']) || $winnerScore->rank == 1)) {
                         $tModel = $teams->firstWhere('id', $winnerScore->competition_participant_team_id);
                         if ($tModel) {
                             $f = clone $tModel;
@@ -244,7 +248,7 @@ class CompetitionScoreController extends Controller
 
             // === OPSI B: Top 3 Nilai Tertinggi Seluruh Semifinal ===
             $sortedSemi = $semiScores->filter(function ($s) {
-                return $s->final_score > 0 || ! empty($s->score_details['score']);
+                return $s->final_score != 0 || isset($s->score_details['total']) || ! empty($s->score_details['score']);
             })->sort(function ($a, $b) {
                 if ($a->final_score != $b->final_score) {
                     return $b->final_score <=> $a->final_score;
@@ -2258,6 +2262,15 @@ class CompetitionScoreController extends Controller
                     $scoreData['jury_user_id'] = $juryUserId;
                 }
 
+                // Bersihkan duplikat nama babak penyisihan lama agar tidak ganda di rekap
+                CompetitionScore::where('competition_category_id', $category->id)
+                    ->where('competition_participant_team_id', $teamId)
+                    ->where(function ($q) {
+                        $q->where('round_name', 'like', '%Babak 1%')
+                            ->orWhere('round_name', 'Utama');
+                    })
+                    ->delete();
+
                 CompetitionScore::updateOrCreate(
                     [
                         'competition_category_id' => $category->id,
@@ -2471,6 +2484,16 @@ class CompetitionScoreController extends Controller
                     $semiData['jury_user_id'] = $juryUserId;
                 }
 
+                // Bersihkan duplikat nama babak semifinal lama agar tidak ganda di rekap
+                CompetitionScore::where('competition_category_id', $category->id)
+                    ->where('competition_participant_team_id', $teamId)
+                    ->where('round_name', '!=', 'Semi Final')
+                    ->where(function ($q) {
+                        $q->where('round_name', 'like', '%Semi%')
+                            ->orWhere('round_name', 'like', '%Babak 2%');
+                    })
+                    ->delete();
+
                 $sc = CompetitionScore::updateOrCreate(
                     [
                         'competition_category_id' => $category->id,
@@ -2586,6 +2609,17 @@ class CompetitionScoreController extends Controller
                 if (Schema::hasColumn('competition_scores', 'jury_user_id')) {
                     $finalData['jury_user_id'] = $juryUserId;
                 }
+
+                // Bersihkan duplikat nama babak final lama agar tidak ganda di rekap
+                CompetitionScore::where('competition_category_id', $category->id)
+                    ->where('competition_participant_team_id', $teamId)
+                    ->where('round_name', '!=', 'Final')
+                    ->where('round_name', 'not like', '%Semi%')
+                    ->where(function ($q) {
+                        $q->where('round_name', 'like', '%Final%')
+                            ->orWhere('round_name', 'like', '%Babak 3%');
+                    })
+                    ->delete();
 
                 $sc = CompetitionScore::updateOrCreate(
                     [
@@ -3423,6 +3457,16 @@ class CompetitionScoreController extends Controller
                     $semiData['jury_user_id'] = $juryUserId;
                 }
 
+                // Bersihkan duplikat nama babak semifinal lama agar tidak ganda di rekap
+                CompetitionScore::where('competition_category_id', $category->id)
+                    ->where('competition_participant_team_id', $teamId)
+                    ->where('round_name', '!=', 'Semi Final')
+                    ->where(function ($q) {
+                        $q->where('round_name', 'like', '%Semi%')
+                            ->orWhere('round_name', 'like', '%Babak 2%');
+                    })
+                    ->delete();
+
                 $sc = CompetitionScore::updateOrCreate(
                     [
                         'competition_category_id' => $category->id,
@@ -3520,6 +3564,17 @@ class CompetitionScoreController extends Controller
                 if (Schema::hasColumn('competition_scores', 'jury_user_id')) {
                     $finalData['jury_user_id'] = $juryUserId;
                 }
+
+                // Bersihkan duplikat nama babak final lama agar tidak ganda di rekap
+                CompetitionScore::where('competition_category_id', $category->id)
+                    ->where('competition_participant_team_id', $teamId)
+                    ->where('round_name', '!=', 'Final')
+                    ->where('round_name', 'not like', '%Semi%')
+                    ->where(function ($q) {
+                        $q->where('round_name', 'like', '%Final%')
+                            ->orWhere('round_name', 'like', '%Babak 3%');
+                    })
+                    ->delete();
 
                 $sc = CompetitionScore::updateOrCreate(
                     [

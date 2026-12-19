@@ -332,5 +332,13 @@ class LctHarapanWinnersTest extends TestCase
         $this->assertSame(8, $category->getPointsForRank(3));
         $this->assertSame(6, $category->getPointsForRank(4));
         $this->assertSame(4, $category->getPointsForRank(5));
+
+        // Simulasikan duplikat nama babak lama ('Babak 3 - Final' & 'Babak 2 - Semi Final') -> tidak boleh dobel regu!
+        CompetitionScore::create(['competition_category_id' => $category->id, 'competition_participant_team_id' => $teams[2]->id, 'round_name' => 'Babak 3 - Final', 'final_score' => 1150, 'rank' => 1, 'score_details' => ['total' => 1150]]);
+        CompetitionScore::create(['competition_category_id' => $category->id, 'competition_participant_team_id' => $teams[5]->id, 'round_name' => 'Babak 2 - Semi Final', 'final_score' => 680, 'rank' => 2, 'score_details' => ['termin' => 2, 'total' => 680]]);
+
+        $dedupWinners = $category->getWinners();
+        $this->assertCount(5, $dedupWinners);
+        $this->assertCount(5, $dedupWinners->pluck('competition_participant_team_id')->unique());
     }
 }

@@ -438,7 +438,7 @@ class CompetitionCategory extends Model
                 ->unique('competition_participant_team_id')
                 ->keyBy('competition_participant_team_id');
 
-            // Ambil semua skor babak Semifinal
+            // Ambil semua skor babak Semifinal (deduplikasi per regu agar tidak dobel antara 'Semi Final' & 'Babak 2 - Semi Final')
             $allSemiScores = CompetitionScore::where('competition_category_id', $this->id)
                 ->where(function ($q) {
                     $q->where('round_name', 'like', '%Semi Final%')
@@ -447,7 +447,11 @@ class CompetitionCategory extends Model
                 })
                 ->where('is_disqualified', false)
                 ->with('team.registration')
-                ->get();
+                ->orderByDesc('updated_at')
+                ->orderByDesc('id')
+                ->get()
+                ->unique('competition_participant_team_id')
+                ->values();
 
             $semiByTeam = $allSemiScores->keyBy('competition_participant_team_id');
 
@@ -482,7 +486,7 @@ class CompetitionCategory extends Model
                 return $secA <=> $secB;
             };
 
-            // 1. Ambil Finalis dari Babak Final (hanya sahkan Juara 1-3 bila Final benar-benar sudah dinilai)
+            // 1. Ambil Finalis dari Babak Final (deduplikasi per regu & hanya sahkan Juara 1-3 bila Final benar-benar sudah dinilai)
             $finalScores = CompetitionScore::where('competition_category_id', $this->id)
                 ->where(function ($q) {
                     $q->where('round_name', 'like', '%Final%')
@@ -491,7 +495,10 @@ class CompetitionCategory extends Model
                 ->where('round_name', 'not like', '%Semi%')
                 ->where('is_disqualified', false)
                 ->with('team.registration')
+                ->orderByDesc('updated_at')
+                ->orderByDesc('id')
                 ->get()
+                ->unique('competition_participant_team_id')
                 ->sort(fn (CompetitionScore $a, CompetitionScore $b): int => $compareWithTieBreakers($a, $b, true))
                 ->values();
 
