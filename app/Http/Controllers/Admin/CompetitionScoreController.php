@@ -2599,10 +2599,32 @@ class CompetitionScoreController extends Controller
                 $finalScores[] = $sc;
             }
 
-            // Tentukan Juara 1, Juara 2, Juara 3 (Berdasarkan Skor Tertinggi)
-            usort($finalScores, fn ($a, $b) => floatval($b->final_score) <=> floatval($a->final_score));
+            // Tentukan Juara 1, Juara 2, Juara 3 (Skor Final DESC -> Tie-breaker Skor Semi-Final DESC)
+            $semiLookup = CompetitionScore::where('competition_category_id', $category->id)
+                ->where('round_name', 'Semi Final')
+                ->pluck('final_score', 'competition_participant_team_id');
+
+            usort($finalScores, function ($a, $b) use ($semiLookup): int {
+                if ((float) $a->final_score !== (float) $b->final_score) {
+                    return (float) $b->final_score <=> (float) $a->final_score;
+                }
+
+                return (float) ($semiLookup[$b->competition_participant_team_id] ?? 0)
+                    <=> (float) ($semiLookup[$a->competition_participant_team_id] ?? 0);
+            });
             foreach ($finalScores as $idx => $sc) {
-                $sc->rank = $idx + 1;
+                $curRank = $idx + 1;
+                $sc->rank = $curRank;
+                $details = is_array($sc->score_details) ? $sc->score_details : (json_decode($sc->score_details ?? '', true) ?? []);
+                $title = match ($curRank) {
+                    1 => 'Juara 1',
+                    2 => 'Juara 2',
+                    3 => 'Juara 3',
+                    default => "Peringkat {$curRank}",
+                };
+                $details['award_title'] = $title;
+                $details['predicate'] = $title;
+                $sc->score_details = $details;
                 $sc->save();
             }
 

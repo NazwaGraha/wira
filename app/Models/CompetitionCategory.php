@@ -416,37 +416,27 @@ class CompetitionCategory extends Model
                     ->orWhere('round_name', 'like', '%Babak 2%')
                     ->orWhere('round_name', 'like', '%Babak 3%');
             })
-            ->where('final_score', '>', 0)
+            ->where(function ($q) {
+                $q->where('final_score', '!=', 0)
+                    ->orWhereNotNull('rank');
+            })
             ->exists();
 
         if ($hasLctKnockoutScores) {
             $winners = collect();
 
-            // 1. Ambil Finalis dari Babak Final
-            $finalScores = CompetitionScore::where('competition_category_id', $this->id)
+            // Ambil skor Penyisihan sebagai tie-breaker deterministik (Skor Penyisihan DESC -> Waktu Tercepat ASC)
+            $prelimMap = CompetitionScore::where('competition_category_id', $this->id)
                 ->where(function ($q) {
-                    $q->where('round_name', 'like', '%Final%')
-                        ->orWhere('round_name', 'like', '%Babak 3%');
+                    $q->where('round_name', 'like', '%Penyisihan%')
+                        ->orWhere('round_name', 'like', '%Babak 1%')
+                        ->orWhere('round_name', 'Utama');
                 })
-                ->where('round_name', 'not like', '%Semi%')
                 ->where('is_disqualified', false)
-                ->with('team.registration')
-                ->orderBy('final_score', 'desc')
-                ->get();
-
-            $finalistTeamIds = [];
-            foreach ($finalScores->take(3) as $fIdx => $fScore) {
-                $rank = $fIdx + 1;
-                $fScore->official_rank = $rank;
-                $fScore->award_title = match ($rank) {
-                    1 => 'Juara 1',
-                    2 => 'Juara 2',
-                    3 => 'Juara 3',
-                    default => "Peringkat {$rank}",
-                };
-                $finalistTeamIds[] = $fScore->competition_participant_team_id;
-                $winners->push($fScore);
-            }
+                ->orderByRaw("CASE WHEN round_name = 'Utama' THEN 1 ELSE 0 END ASC")
+                ->get()
+                ->unique('competition_participant_team_id')
+                ->keyBy('competition_participant_team_id');
 
             // Ambil semua skor babak Semifinal
             $allSemiScores = CompetitionScore::where('competition_category_id', $this->id)
@@ -459,6 +449,72 @@ class CompetitionCategory extends Model
                 ->with('team.registration')
                 ->get();
 
+            $semiByTeam = $allSemiScores->keyBy('competition_participant_team_id');
+
+            $compareWithTieBreakers = function (CompetitionScore $a, CompetitionScore $b, bool $useSemiTieBreaker = false) use ($prelimMap, $semiByTeam): int {
+                if ((float) $a->final_score !== (float) $b->final_score) {
+                    return (float) $b->final_score <=> (float) $a->final_score;
+                }
+
+                if ($useSemiTieBreaker) {
+                    $semiA = (float) ($semiByTeam->get($a->competition_participant_team_id)?->final_score ?? -999999);
+                    $semiB = (float) ($semiByTeam->get($b->competition_participant_team_id)?->final_score ?? -999999);
+                    if ($semiA !== $semiB) {
+                        return $semiB <=> $semiA;
+                    }
+                }
+
+                $preA = $prelimMap->get($a->competition_participant_team_id);
+                $preB = $prelimMap->get($b->competition_participant_team_id);
+                $preScoreA = (float) ($preA?->final_score ?? -999999);
+                $preScoreB = (float) ($preB?->final_score ?? -999999);
+                if ($preScoreA !== $preScoreB) {
+                    return $preScoreB <=> $preScoreA;
+                }
+
+                $secA = $preA?->score_details['time_seconds']
+                    ?? CompetitionScoreController::parseTimeToSeconds($preA?->time_recorded)
+                    ?? ($a->score_details['time_seconds'] ?? 999999);
+                $secB = $preB?->score_details['time_seconds']
+                    ?? CompetitionScoreController::parseTimeToSeconds($preB?->time_recorded)
+                    ?? ($b->score_details['time_seconds'] ?? 999999);
+
+                return $secA <=> $secB;
+            };
+
+            // 1. Ambil Finalis dari Babak Final (hanya sahkan Juara 1-3 bila Final benar-benar sudah dinilai)
+            $finalScores = CompetitionScore::where('competition_category_id', $this->id)
+                ->where(function ($q) {
+                    $q->where('round_name', 'like', '%Final%')
+                        ->orWhere('round_name', 'like', '%Babak 3%');
+                })
+                ->where('round_name', 'not like', '%Semi%')
+                ->where('is_disqualified', false)
+                ->with('team.registration')
+                ->get()
+                ->sort(fn (CompetitionScore $a, CompetitionScore $b): int => $compareWithTieBreakers($a, $b, true))
+                ->values();
+
+            $hasScoredFinal = $finalScores->contains(fn (CompetitionScore $s): bool => (float) $s->final_score != 0.0
+                || isset($s->score_details['total'])
+                || $s->rank !== null
+            );
+
+            $finalistTeamIds = $finalScores->pluck('competition_participant_team_id')->all();
+            if ($hasScoredFinal) {
+                foreach ($finalScores->take(3) as $fIdx => $fScore) {
+                    $rank = $fIdx + 1;
+                    $fScore->official_rank = $rank;
+                    $fScore->award_title = match ($rank) {
+                        1 => 'Juara 1',
+                        2 => 'Juara 2',
+                        3 => 'Juara 3',
+                        default => "Peringkat {$rank}",
+                    };
+                    $winners->push($fScore);
+                }
+            }
+
             // Pemenang masing-masing termin (Termin 1, 2, 3) adalah tim yang lolos ke Final.
             // Pastikan mereka selalu dikecualikan dari perebutan Juara Harapan 1 & 2.
             $byTermin = $allSemiScores->groupBy(fn ($s) => $s->score_details['termin'] ?? null);
@@ -466,9 +522,9 @@ class CompetitionCategory extends Model
                 $tGroup = $byTermin->get($tNum, collect());
                 if ($tGroup->isNotEmpty()) {
                     $winnerScore = $tGroup->where('rank', 1)->first()
-                        ?? $tGroup->sortByDesc('final_score')->first();
+                        ?? $tGroup->sort(fn (CompetitionScore $a, CompetitionScore $b): int => $compareWithTieBreakers($a, $b, false))->first();
 
-                    if ($winnerScore && ($winnerScore->final_score > 0 || ! empty($winnerScore->score_details['score']) || $winnerScore->rank == 1)) {
+                    if ($winnerScore && ($winnerScore->final_score != 0 || isset($winnerScore->score_details['total']) || ! empty($winnerScore->score_details['score']) || $winnerScore->rank == 1)) {
                         $finalistTeamIds[] = $winnerScore->competition_participant_team_id;
                     }
                 }
@@ -476,19 +532,11 @@ class CompetitionCategory extends Model
             $finalistTeamIds = array_unique(array_filter($finalistTeamIds));
 
             // 2. Juara Harapan 1 dan 2 diambil dari NILAI TERTINGGI di semi-final dari semua termin
-            // (bukan regu atau tim yang masuk ke final)
+            // (bukan regu atau tim yang masuk ke final), dengan tie-breaker nilai & waktu Penyisihan
             $semiScores = $allSemiScores
                 ->whereNotIn('competition_participant_team_id', $finalistTeamIds)
                 ->filter(fn ($s) => $s->final_score !== null && ($s->final_score != 0 || isset($s->score_details['total']) || ! empty($s->score_details['score']) || $s->rank !== null))
-                ->sort(function ($a, $b) {
-                    if ((float) $a->final_score !== (float) $b->final_score) {
-                        return (float) $b->final_score <=> (float) $a->final_score;
-                    }
-                    $secA = $a->score_details['time_seconds'] ?? 999999;
-                    $secB = $b->score_details['time_seconds'] ?? 999999;
-
-                    return $secA <=> $secB;
-                })
+                ->sort(fn (CompetitionScore $a, CompetitionScore $b): int => $compareWithTieBreakers($a, $b, false))
                 ->values();
 
             // Fallback ke Babak Penyisihan jika non-finalis di Semi-Final kurang dari 2 regu
@@ -499,26 +547,10 @@ class CompetitionCategory extends Model
                     $harapanCandidates->pluck('competition_participant_team_id')->all()
                 ));
 
-                $prelimFallback = CompetitionScore::where('competition_category_id', $this->id)
-                    ->where(function ($q) {
-                        $q->where('round_name', 'like', '%Penyisihan%')
-                            ->orWhere('round_name', 'like', '%Babak 1%')
-                            ->orWhere('round_name', 'Utama');
-                    })
-                    ->where('is_disqualified', false)
-                    ->whereNotIn('competition_participant_team_id', $excludedIds)
-                    ->with('team.registration')
-                    ->get()
-                    ->filter(fn ($s) => $s->final_score !== null)
-                    ->sort(function ($a, $b) {
-                        if ((float) $a->final_score !== (float) $b->final_score) {
-                            return (float) $b->final_score <=> (float) $a->final_score;
-                        }
-                        $secA = $a->score_details['time_seconds'] ?? 999999;
-                        $secB = $b->score_details['time_seconds'] ?? 999999;
-
-                        return $secA <=> $secB;
-                    })
+                $prelimFallback = $prelimMap
+                    ->reject(fn (CompetitionScore $s) => in_array($s->competition_participant_team_id, $excludedIds, true))
+                    ->filter(fn (CompetitionScore $s) => $s->final_score !== null)
+                    ->sort(fn (CompetitionScore $a, CompetitionScore $b): int => $compareWithTieBreakers($a, $b, false))
                     ->values();
 
                 $harapanCandidates = $harapanCandidates->concat($prelimFallback)->values();
@@ -536,12 +568,6 @@ class CompetitionCategory extends Model
                     $h2->official_rank = 5;
                     $h2->award_title = 'Juara Harapan 2';
                     $winners->push($h2);
-                }
-                if (isset($harapanCandidates[2])) {
-                    $h3 = $harapanCandidates[2];
-                    $h3->official_rank = 6;
-                    $h3->award_title = 'Juara Harapan 3';
-                    $winners->push($h3);
                 }
             }
 

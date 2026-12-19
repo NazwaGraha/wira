@@ -243,4 +243,94 @@ class LctHarapanWinnersTest extends TestCase
         $this->assertSame($teams[4]->id, $winners->firstWhere('official_rank', 4)?->competition_participant_team_id);
         $this->assertSame($teams[5]->id, $winners->firstWhere('official_rank', 5)?->competition_participant_team_id);
     }
+
+    public function test_lct_end_to_end_scoring_tie_breakers_and_juara_umum_points_from_juara_1_to_harapan_2(): void
+    {
+        $event = CompetitionEvent::create([
+            'title' => 'Sua Bhakti Berkarya IV',
+            'slug' => 'sbb-iv-lct-e2e',
+            'is_active' => true,
+        ]);
+
+        $category = CompetitionCategory::create([
+            'competition_event_id' => $event->id,
+            'name' => 'Lomba Cepat Tepat (LCT)',
+            'code' => 'LCT-E2E',
+            'level' => 'Madya',
+            'gender_category' => 'Umum',
+            'scoring_type' => 'rubric_time',
+            'point_tier' => 'tier_1',
+            'is_active' => true,
+        ]);
+
+        $teams = [];
+        for ($i = 1; $i <= 6; $i++) {
+            $reg = CompetitionRegistration::create([
+                'competition_event_id' => $event->id,
+                'registration_code' => 'SBB-E2E-00'.$i,
+                'school_name' => "SMPN {$i} E2E",
+                'level' => 'Madya',
+                'advisor_name' => 'Pembina '.$i,
+                'advisor_phone' => '08129999000'.$i,
+                'status' => 'verified',
+            ]);
+            $teams[$i] = CompetitionParticipantTeam::create([
+                'competition_registration_id' => $reg->id,
+                'competition_category_id' => $category->id,
+                'team_name' => "SMPN {$i} E2E Regu A",
+                'team_label' => 'Regu A',
+                'order_number' => sprintf('A-%03d', $i),
+                'is_active' => true,
+            ]);
+
+            // Penyisihan: Tim 4 & Tim 5 sama-sama skor 80, tapi Tim 5 lebih cepat (08:00 vs 09:30)
+            CompetitionScore::create([
+                'competition_category_id' => $category->id,
+                'competition_participant_team_id' => $teams[$i]->id,
+                'round_name' => 'Penyisihan',
+                'final_score' => $i <= 3 ? 90 : 80,
+                'time_recorded' => $i === 5 ? '08:00' : '09:30',
+                'score_details' => ['score' => $i <= 3 ? 90 : 80, 'time_seconds' => $i === 5 ? 480 : 570],
+            ]);
+        }
+
+        // Semi-Final: Tim 1 (950), Tim 2 (1000), Tim 3 (850) juara termin;
+        // Non-finalis: Tim 4 (700) & Tim 5 (700) seri -> Tim 5 menang tie-breaker waktu Penyisihan (Harapan 1), Tim 4 (Harapan 2)
+        CompetitionScore::create(['competition_category_id' => $category->id, 'competition_participant_team_id' => $teams[1]->id, 'round_name' => 'Semi Final', 'final_score' => 950, 'rank' => 1, 'score_details' => ['termin' => 1, 'total' => 950]]);
+        CompetitionScore::create(['competition_category_id' => $category->id, 'competition_participant_team_id' => $teams[4]->id, 'round_name' => 'Semi Final', 'final_score' => 700, 'rank' => 2, 'score_details' => ['termin' => 1, 'total' => 700]]);
+        CompetitionScore::create(['competition_category_id' => $category->id, 'competition_participant_team_id' => $teams[2]->id, 'round_name' => 'Semi Final', 'final_score' => 1000, 'rank' => 1, 'score_details' => ['termin' => 2, 'total' => 1000]]);
+        CompetitionScore::create(['competition_category_id' => $category->id, 'competition_participant_team_id' => $teams[5]->id, 'round_name' => 'Semi Final', 'final_score' => 700, 'rank' => 2, 'score_details' => ['termin' => 2, 'total' => 700]]);
+        CompetitionScore::create(['competition_category_id' => $category->id, 'competition_participant_team_id' => $teams[3]->id, 'round_name' => 'Semi Final', 'final_score' => 850, 'rank' => 1, 'score_details' => ['termin' => 3, 'total' => 850]]);
+        CompetitionScore::create(['competition_category_id' => $category->id, 'competition_participant_team_id' => $teams[6]->id, 'round_name' => 'Semi Final', 'final_score' => 500, 'rank' => 2, 'score_details' => ['termin' => 3, 'total' => 500]]);
+
+        // Placeholder Final (belum dinilai: final_score = 0, rank = null) -> Juara 1-3 belum boleh disahkan!
+        foreach ([1, 2, 3] as $fIdx) {
+            CompetitionScore::create(['competition_category_id' => $category->id, 'competition_participant_team_id' => $teams[$fIdx]->id, 'round_name' => 'Final', 'final_score' => 0, 'score_details' => ['soal_amplop' => 0]]);
+        }
+
+        $beforeFinal = $category->getWinners();
+        $this->assertNull($beforeFinal->firstWhere('official_rank', 1));
+        $this->assertSame($teams[5]->id, $beforeFinal->firstWhere('official_rank', 4)?->competition_participant_team_id);
+        $this->assertSame($teams[4]->id, $beforeFinal->firstWhere('official_rank', 5)?->competition_participant_team_id);
+
+        // Grand Final: Tim 1 (1200) & Tim 2 (1200) seri -> Tim 2 menang tie-breaker skor Semi-Final (1000 vs 950), Tim 3 (900) Juara 3
+        CompetitionScore::where('competition_participant_team_id', $teams[1]->id)->where('round_name', 'Final')->update(['final_score' => 1200, 'rank' => 2, 'score_details' => ['total' => 1200]]);
+        CompetitionScore::where('competition_participant_team_id', $teams[2]->id)->where('round_name', 'Final')->update(['final_score' => 1200, 'rank' => 1, 'score_details' => ['total' => 1200]]);
+        CompetitionScore::where('competition_participant_team_id', $teams[3]->id)->where('round_name', 'Final')->update(['final_score' => 900, 'rank' => 3, 'score_details' => ['total' => 900]]);
+
+        $finalWinners = $category->getWinners();
+        $this->assertCount(5, $finalWinners);
+        $this->assertSame($teams[2]->id, $finalWinners->firstWhere('official_rank', 1)?->competition_participant_team_id);
+        $this->assertSame($teams[1]->id, $finalWinners->firstWhere('official_rank', 2)?->competition_participant_team_id);
+        $this->assertSame($teams[3]->id, $finalWinners->firstWhere('official_rank', 3)?->competition_participant_team_id);
+        $this->assertSame($teams[5]->id, $finalWinners->firstWhere('official_rank', 4)?->competition_participant_team_id);
+        $this->assertSame($teams[4]->id, $finalWinners->firstWhere('official_rank', 5)?->competition_participant_team_id);
+
+        // Poin Juara Umum (Tier 1: 12, 10, 8, 6, 4)
+        $this->assertSame(12, $category->getPointsForRank(1));
+        $this->assertSame(10, $category->getPointsForRank(2));
+        $this->assertSame(8, $category->getPointsForRank(3));
+        $this->assertSame(6, $category->getPointsForRank(4));
+        $this->assertSame(4, $category->getPointsForRank(5));
+    }
 }
