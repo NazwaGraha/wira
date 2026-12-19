@@ -496,28 +496,8 @@ class CompetitionWinnerDecreeService
             ];
         }
 
-        $pages = [];
-        $currentPage = [];
-        $currentUnits = 0.0;
-        $firstPageLimit = 26.0; // Halaman Lampiran pertama punya judul "LAMPIRAN SURAT KEPUTUSAN"
-        $nextPageLimit = 29.0;
-
-        foreach ($blocks as $block) {
-            $limit = empty($pages) ? $firstPageLimit : $nextPageLimit;
-            if (! empty($currentPage) && ($currentUnits + $block['units']) > $limit) {
-                $pages[] = $currentPage;
-                $currentPage = [];
-                $currentUnits = 0.0;
-            }
-            $currentPage[] = $block;
-            $currentUnits += $block['units'];
-        }
-
-        if (! empty($currentPage)) {
-            $pages[] = $currentPage;
-        }
-
-        return $pages;
+        // Pastikan setiap halaman lampiran berisi tepat 2 tabel mata lomba (atau rekap)
+        return array_chunk($blocks, 2);
     }
 
     /**
@@ -730,93 +710,82 @@ class CompetitionWinnerDecreeService
             .'<w:top w:val="none"/><w:left w:val="none"/><w:bottom w:val="none"/><w:right w:val="none"/><w:insideH w:val="none"/><w:insideV w:val="none"/>'
             .'</w:tblBorders></w:tblPr><w:tr>'.$sigCells.'</w:tr></w:tbl>';
 
-        // PAGE BREAK ke Lampiran
-        $body .= '<w:p><w:r><w:br w:type="page"/></w:r></w:p>';
-        $body .= $p('LAMPIRAN SURAT KEPUTUSAN', true, 'center', 25, 40);
-        $body .= $p('Nomor: '.$config['sk_number'], true, 'center', 20, 180);
+        // PAGE BREAK ke Lampiran (tepat 2 tabel per halaman A4)
+        $attachmentPages = $data['attachment_pages'] ?? [];
+        foreach ($attachmentPages as $pageIndex => $pageBlocks) {
+            $body .= '<w:p><w:r><w:br w:type="page"/></w:r></w:p>';
+            if ($pageIndex === 0) {
+                $body .= $p('LAMPIRAN SURAT KEPUTUSAN', true, 'center', 25, 40);
+                $body .= $p('Nomor: '.$config['sk_number'], true, 'center', 20, 160);
+            }
 
-        foreach ($data['sections'] as $section) {
-            $body .= $p($section['number'].'. '.$section['title'], true, 'left', 22, 80);
-            foreach ($section['tables'] as $sub) {
-                $body .= $p($sub['level'], true, 'left', 20, 60);
-                if ($config['show_members']) {
-                    $rowsXml = '<w:tr><w:trPr><w:tblHeader/><w:cantSplit/></w:trPr>'
-                        .$cell(['No'], 700, true, 'center', true)
-                        .$cell(['Peringkat'], 1500, true, 'center', true)
-                        .$cell(['Nama Sekolah'], 3400, true, 'left', true)
-                        .$cell(['Nama Peserta'], 4000, true, 'left', true)
-                        .'</w:tr>';
-                } else {
-                    $rowsXml = '<w:tr><w:trPr><w:tblHeader/><w:cantSplit/></w:trPr>'
-                        .$cell(['No'], 800, true, 'center', true)
-                        .$cell(['Peringkat'], 2200, true, 'center', true)
-                        .$cell(['Nama Sekolah'], 6600, true, 'left', true)
-                        .'</w:tr>';
-                }
-
-                foreach ($sub['rows'] as $row) {
-                    $schoolLines = [$row['school_name']];
-                    if (! empty($row['team_label'])) {
-                        $schoolLines[] = $row['team_label'];
+            foreach ($pageBlocks as $block) {
+                if (($block['type'] ?? 'category') === 'category') {
+                    if (! empty($block['section_title'])) {
+                        $body .= $p((string) $block['section_title'], true, 'left', 22, 60);
                     }
+                    $body .= $p((string) ($block['level'] ?? ''), true, 'left', 20, 50);
 
                     if ($config['show_members']) {
-                        $memberLines = ! empty($row['members'])
-                            ? array_map(fn ($name, $idx) => ($idx + 1).'. '.$name, $row['members'], array_keys($row['members']))
-                            : ['-'];
-
-                        $rowsXml .= '<w:tr><w:trPr><w:cantSplit/></w:trPr>'
-                            .$cell([$row['no'].'.'], 700, false, 'center', false)
-                            .$cell([$row['rank_label']], 1500, true, 'center', false)
-                            .$cell($schoolLines, 3400, false, 'left', false)
-                            .$cell($memberLines, 4000, false, 'left', false)
+                        $rowsXml = '<w:tr><w:trPr><w:tblHeader/><w:cantSplit/></w:trPr>'
+                            .$cell(['No'], 700, true, 'center', true)
+                            .$cell(['Peringkat'], 1500, true, 'center', true)
+                            .$cell(['Nama Sekolah'], 3400, true, 'left', true)
+                            .$cell(['Nama Peserta'], 4000, true, 'left', true)
                             .'</w:tr>';
                     } else {
-                        $rowsXml .= '<w:tr><w:trPr><w:cantSplit/></w:trPr>'
-                            .$cell([$row['no'].'.'], 800, false, 'center', false)
-                            .$cell([$row['rank_label']], 2200, true, 'center', false)
-                            .$cell($schoolLines, 6600, false, 'left', false)
+                        $rowsXml = '<w:tr><w:trPr><w:tblHeader/><w:cantSplit/></w:trPr>'
+                            .$cell(['No'], 800, true, 'center', true)
+                            .$cell(['Peringkat'], 2200, true, 'center', true)
+                            .$cell(['Nama Sekolah'], 6600, true, 'left', true)
                             .'</w:tr>';
                     }
+
+                    foreach ($block['rows'] as $row) {
+                        $schoolLines = [$row['school_name']];
+                        if (! empty($row['team_label'])) {
+                            $schoolLines[] = $row['team_label'];
+                        }
+
+                        if ($config['show_members']) {
+                            $memberLines = ! empty($row['members'])
+                                ? array_map(fn ($name, $idx) => ($idx + 1).'. '.$name, $row['members'], array_keys($row['members']))
+                                : ['-'];
+
+                            $rowsXml .= '<w:tr><w:trPr><w:cantSplit/></w:trPr>'
+                                .$cell([$row['no'].'.'], 700, false, 'center', false)
+                                .$cell([$row['rank_label']], 1500, true, 'center', false)
+                                .$cell($schoolLines, 3400, false, 'left', false)
+                                .$cell($memberLines, 4000, false, 'left', false)
+                                .'</w:tr>';
+                        } else {
+                            $rowsXml .= '<w:tr><w:trPr><w:cantSplit/></w:trPr>'
+                                .$cell([$row['no'].'.'], 800, false, 'center', false)
+                                .$cell([$row['rank_label']], 2200, true, 'center', false)
+                                .$cell($schoolLines, 6600, false, 'left', false)
+                                .'</w:tr>';
+                        }
+                    }
+                    $body .= $tableWrap($rowsXml);
+                    $body .= $p('', false, 'left', 16, 80);
+                } else {
+                    $body .= $p((string) ($block['title'] ?? ''), true, 'left', 22, 60);
+                    $sumRowsXml = '<w:tr><w:trPr><w:tblHeader/><w:cantSplit/></w:trPr>'
+                        .$cell(['No'], 800, true, 'center', true)
+                        .$cell(['Tingkatan'], 2400, true, 'center', true)
+                        .$cell(['Nama Sekolah'], 6400, true, 'left', true)
+                        .'</w:tr>';
+                    foreach ($block['rows'] as $sumRow) {
+                        $sumRowsXml .= '<w:tr><w:trPr><w:cantSplit/></w:trPr>'
+                            .$cell([$sumRow['no'].'.'], 800, false, 'center', false)
+                            .$cell([$sumRow['level']], 2400, true, 'center', false)
+                            .$cell([$sumRow['school_name']], 6400, false, 'left', false)
+                            .'</w:tr>';
+                    }
+                    $body .= $tableWrap($sumRowsXml);
+                    $body .= $p('', false, 'left', 16, 80);
                 }
-                $body .= $tableWrap($rowsXml);
-                $body .= $p('', false, 'left', 16, 100);
             }
-        }
-
-        if ($config['show_pmr_favorite']) {
-            $body .= $p('PMR FAVORIT', true, 'left', 22, 80);
-            $favRowsXml = '<w:tr><w:trPr><w:tblHeader/><w:cantSplit/></w:trPr>'
-                .$cell(['No'], 800, true, 'center', true)
-                .$cell(['Tingkatan'], 2400, true, 'center', true)
-                .$cell(['Nama Sekolah'], 6400, true, 'left', true)
-                .'</w:tr>';
-            foreach ($data['pmr_favorite'] as $fav) {
-                $favRowsXml .= '<w:tr><w:trPr><w:cantSplit/></w:trPr>'
-                    .$cell([$fav['no'].'.'], 800, false, 'center', false)
-                    .$cell([$fav['level']], 2400, true, 'center', false)
-                    .$cell([$fav['school_name']], 6400, false, 'left', false)
-                    .'</w:tr>';
-            }
-            $body .= $tableWrap($favRowsXml);
-            $body .= $p('', false, 'left', 16, 120);
-        }
-
-        if ($config['show_juara_umum']) {
-            $body .= $p('JUARA UMUM', true, 'left', 22, 80);
-            $juRowsXml = '<w:tr><w:trPr><w:tblHeader/><w:cantSplit/></w:trPr>'
-                .$cell(['No'], 800, true, 'center', true)
-                .$cell(['Tingkatan'], 2400, true, 'center', true)
-                .$cell(['Nama Sekolah'], 6400, true, 'left', true)
-                .'</w:tr>';
-            foreach ($data['juara_umum'] as $ju) {
-                $juRowsXml .= '<w:tr><w:trPr><w:cantSplit/></w:trPr>'
-                    .$cell([$ju['no'].'.'], 800, false, 'center', false)
-                    .$cell([$ju['level']], 2400, true, 'center', false)
-                    .$cell([$ju['school_name']], 6400, false, 'left', false)
-                    .'</w:tr>';
-            }
-            $body .= $tableWrap($juRowsXml);
         }
 
         $sectPr = '<w:sectPr><w:headerReference w:type="default" r:id="'.$e($headerRefId).'"/>'
