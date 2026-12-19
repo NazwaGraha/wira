@@ -293,7 +293,7 @@
                             $score = $team->scores->first();
 
                             $details = is_array($score?->score_details) ? $score->score_details : (json_decode($score?->score_details ?? '', true) ?? []);
-                            $practicalScore = $details['practical_score'] ?? ($details['technical_score'] ?? ($details['score'] ?? ($score?->final_score !== null && $score?->final_score > 0 ? $score->final_score : null)));
+                            $practicalScore = $details['practical_score'] ?? ($details['technical_score'] ?? ($details['score'] ?? ($score?->final_score !== null ? $score->final_score : null)));
                             $timeRecorded = $score?->time_recorded ?: null;
                             $finalScore = $score?->final_score;
 

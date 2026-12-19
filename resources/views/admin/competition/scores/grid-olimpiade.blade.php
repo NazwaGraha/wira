@@ -303,7 +303,7 @@
                     <div class="flex items-center justify-between text-[11px] text-slate-500 font-medium flex-wrap gap-2">
                         <span class="flex items-center gap-1.5">
                             <i class="fa-solid fa-circle-check text-emerald-500"></i>
-                            Input Benar, Salah, Kosong mendukung 3 digit (contoh: 200) &bull; Waktu otomatis ([MM]:SS)
+                            Input Benar, Salah, Kosong &amp; Nilai Akhir mendukung angka minus (contoh: -34) &amp; 3 digit &bull; Waktu otomatis ([MM]:SS)
                         </span>
                         <div class="flex items-center gap-1.5">
                             <span class="text-[10px] text-slate-400 font-semibold">Pilihan Formula:</span>
@@ -354,7 +354,7 @@
                             <div class="text-2xl font-black font-mono text-slate-900">
                                 <span id="stat-avg-score">{{ $avgScore }}</span> <span class="text-xs font-semibold text-slate-500">Poin</span>
                             </div>
-                            <div class="text-[10.5px] text-slate-500 font-semibold mt-0.5">Skala Nilai 0 &minus; 100</div>
+                            <div class="text-[10.5px] text-slate-500 font-semibold mt-0.5">Mendukung Nilai Minus &minus; 100+</div>
                         </div>
                     </div>
 

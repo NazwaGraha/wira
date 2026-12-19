@@ -187,7 +187,7 @@ class CompetitionSpreadsheetService
             $score = $team->scores->first();
 
             $details = is_array($score?->score_details) ? $score->score_details : (json_decode($score?->score_details ?? '', true) ?? []);
-            $practicalScore = $details['practical_score'] ?? ($details['technical_score'] ?? ($details['score'] ?? ($score?->final_score !== null && $score?->final_score > 0 ? (string) $score->final_score : '-')));
+            $practicalScore = $details['practical_score'] ?? ($details['technical_score'] ?? ($details['score'] ?? ($score?->final_score !== null ? (string) $score->final_score : '-')));
             $timeRecorded = $score?->time_recorded ?: '-';
             $finalScore = $score?->final_score !== null ? (string) $score->final_score : '-';
 
