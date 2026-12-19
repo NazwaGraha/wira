@@ -701,7 +701,7 @@
                                 ],
                                 [
                                     'key' => 'penampilan_atribut',
-                                    'label' => 'Atribut sesuai dengan CID PMI' . ($isWira ? ' (WIRA)' : ' (MADYA)'),
+                                    'label' => 'Atribut sesuai dengan CID PMI' . ($isWira ? ' (WIRA: 20-80)' : ' (MADYA: 20-80)'),
                                     'options' => $optsAtributPrs,
                                     'max' => $maxAtributPrs,
                                     'has_empty_first' => false,
@@ -2106,7 +2106,10 @@
         const sub = document.getElementById('bottom-bar-subtitle');
         if (sub) sub.innerText = `BENAR: ${b} • SALAH: ${s} • KOSONG: ${k}`;
         const scEl = document.getElementById('bottom-bar-score');
-        if (scEl) scEl.innerText = totalScore;
+        if (scEl) {
+            scEl.innerText = totalScore;
+            scEl.classList.toggle('text-rose-400', totalScore < 0);
+        }
         const maxEl = document.getElementById('bottom-bar-max');
         if (maxEl) maxEl.innerText = 'POIN';
     }

@@ -167,6 +167,15 @@ class LctHarapanWinnersTest extends TestCase
                 ->assertSee('SMPN 4 BOGOR')
                 ->assertSee('SMPN 5 BOGOR');
         }
+
+        // 5. Cek halaman Mobile Portal Juri LCT (stage 1, 2, dan 3) juga menampilkan Harapan 1 & Harapan 2
+        foreach ([1, 2, 3] as $st) {
+            $this->actingAs($admin)
+                ->get(route('jury.scoring', ['category' => $category->id, 'stage' => $st]))
+                ->assertOk()
+                ->assertSee('SMPN 4 BOGOR')
+                ->assertSee('SMPN 5 BOGOR');
+        }
     }
 
     public function test_lct_falls_back_to_penyisihan_for_harapan_1_and_2_when_semifinal_non_finalists_missing(): void

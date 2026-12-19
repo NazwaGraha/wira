@@ -1217,19 +1217,7 @@ class JuryPortalController extends Controller
             $terminTeams[3]->first(),
         ])->filter()->values();
 
-        $nonFinalists = collect();
-        foreach ([1, 2, 3] as $tNum) {
-            foreach ($terminTeams[$tNum] as $t) {
-                if (($t->termin_rank ?? 0) > 1) {
-                    $nonFinalists->push($t);
-                }
-            }
-        }
-        $sortedNonFinalists = $nonFinalists->sortByDesc('total_score')->values();
-        $harapan1Team = $sortedNonFinalists->get(0);
-        $harapan2Team = $sortedNonFinalists->get(1);
-
-        // Tahap 3: Grand Final
+        // Tahap 3: Grand Final (ambil lebih dulu agar finalis pasti dikecualikan dari Harapan 1 & 2)
         $finalScores = CompetitionScore::where('competition_category_id', $category->id)
             ->where(function ($q) {
                 $q->where('round_name', 'Final')
@@ -1239,17 +1227,68 @@ class JuryPortalController extends Controller
             ->get()
             ->keyBy('competition_participant_team_id');
 
+        $nonFinalists = collect();
+        foreach ([1, 2, 3] as $tNum) {
+            foreach ($terminTeams[$tNum] as $t) {
+                if (($t->termin_rank ?? 0) > 1) {
+                    $nonFinalists->push($t);
+                }
+            }
+        }
+        $sortedNonFinalists = $nonFinalists->sortByDesc('total_score')->values();
+
+        // Fallback ke Penyisihan jika non-finalis di Semi-Final kurang dari 2 regu
+        if ($sortedNonFinalists->count() < 2) {
+            $usedIds = $finalistsList->pluck('id')
+                ->merge($finalScores->keys())
+                ->merge($sortedNonFinalists->pluck('id'))
+                ->unique()
+                ->all();
+
+            $prelimFallback = $teams
+                ->filter(fn ($t) => ! in_array($t->id, $usedIds, true) && $prelimScores->has($t->id))
+                ->map(function ($t) use ($prelimScores) {
+                    $sc = $prelimScores->get($t->id);
+                    $c = clone $t;
+                    $c->total_score = (float) ($sc?->final_score ?? 0);
+                    $c->termin = 'Penyisihan';
+
+                    return $c;
+                })
+                ->sortByDesc('total_score')
+                ->values();
+
+            $sortedNonFinalists = $sortedNonFinalists->concat($prelimFallback)->values();
+        }
+
+        $harapan1Team = $sortedNonFinalists->get(0);
+        $harapan2Team = $sortedNonFinalists->get(1);
+
         $finalGrandTeams = collect();
-        foreach ($finalistsList as $fTeam) {
-            $sc = $finalScores->get($fTeam->id);
-            $details = is_array($sc?->score_details) ? $sc->score_details : (json_decode($sc?->score_details ?? '', true) ?? []);
-            $fObj = clone $fTeam;
-            $fObj->soal_amplop = (float) ($details['soal_amplop'] ?? 0);
-            $fObj->rebutan_bertingkat = (float) ($details['rebutan_bertingkat'] ?? 0);
-            $fObj->taruh_nilai = (float) ($details['taruh_nilai'] ?? 0);
-            $fObj->total_score = (float) ($sc?->final_score ?? 0);
-            $fObj->grand_rank = $sc?->rank ?? null;
-            $finalGrandTeams->push($fObj);
+        if ($finalistsList->isNotEmpty()) {
+            foreach ($finalistsList as $fTeam) {
+                $sc = $finalScores->get($fTeam->id);
+                $details = is_array($sc?->score_details) ? $sc->score_details : (json_decode($sc?->score_details ?? '', true) ?? []);
+                $fObj = clone $fTeam;
+                $fObj->soal_amplop = (float) ($details['soal_amplop'] ?? 0);
+                $fObj->rebutan_bertingkat = (float) ($details['rebutan_bertingkat'] ?? 0);
+                $fObj->taruh_nilai = (float) ($details['taruh_nilai'] ?? 0);
+                $fObj->total_score = (float) ($sc?->final_score ?? 0);
+                $fObj->grand_rank = $sc?->rank ?? null;
+                $finalGrandTeams->push($fObj);
+            }
+        } elseif ($finalScores->isNotEmpty()) {
+            foreach ($teams->whereIn('id', $finalScores->keys()) as $fTeam) {
+                $sc = $finalScores->get($fTeam->id);
+                $details = is_array($sc?->score_details) ? $sc->score_details : (json_decode($sc?->score_details ?? '', true) ?? []);
+                $fObj = clone $fTeam;
+                $fObj->soal_amplop = (float) ($details['soal_amplop'] ?? 0);
+                $fObj->rebutan_bertingkat = (float) ($details['rebutan_bertingkat'] ?? 0);
+                $fObj->taruh_nilai = (float) ($details['taruh_nilai'] ?? 0);
+                $fObj->total_score = (float) ($sc?->final_score ?? 0);
+                $fObj->grand_rank = $sc?->rank ?? null;
+                $finalGrandTeams->push($fObj);
+            }
         }
 
         $hasFinalResults = $finalGrandTeams->where('total_score', '>', 0)->isNotEmpty();

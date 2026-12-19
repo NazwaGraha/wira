@@ -158,6 +158,20 @@
         </div>
     @endif
 
+    @if(($harapan1Team || $harapan2Team) && $activeStage === 1)
+        <div class="mx-3 mt-3 p-3 rounded-2xl bg-slate-900 border border-sky-500/40 space-y-1">
+            <div class="text-[10px] font-extrabold text-sky-300 uppercase tracking-wider">
+                <i class="fa-solid fa-award mr-1"></i> Juara Harapan LCT Saat Ini
+            </div>
+            <div class="text-[11px] text-slate-200 font-bold">
+                &bull; Harapan 1 (+6 pt): {{ $harapan1Team ? (($harapan1Team->registration?->school_name ?: $harapan1Team->team_name) . ' (' . number_format($harapan1Team->total_score, 0) . ')') : '-' }}
+            </div>
+            <div class="text-[11px] text-slate-200 font-bold">
+                &bull; Harapan 2 (+4 pt): {{ $harapan2Team ? (($harapan2Team->registration?->school_name ?: $harapan2Team->team_name) . ' (' . number_format($harapan2Team->total_score, 0) . ')') : '-' }}
+            </div>
+        </div>
+    @endif
+
     {{-- ===================================================================== --}}
     {{-- STAGE 1: PENYISIHAN (GRID 5 KOLOM + INPUT NILAI & WAKTU)              --}}
     {{-- ===================================================================== --}}
@@ -418,10 +432,10 @@
                         Non-Finalis Tertinggi (Otomatis Juara Harapan):
                     </div>
                     <div class="text-xs text-slate-200 font-bold">
-                        &bull; Harapan 1 (+6 pt): {{ $harapan1Team ? ($harapan1Team->school_name . ' (' . number_format($harapan1Team->total_score, 0) . ')') : 'Menunggu nilai termin' }}
+                        &bull; Harapan 1 (+6 pt): {{ $harapan1Team ? (($harapan1Team->registration?->school_name ?: $harapan1Team->team_name) . ' (' . number_format($harapan1Team->total_score, 0) . ')') : 'Menunggu nilai termin' }}
                     </div>
                     <div class="text-xs text-slate-200 font-bold">
-                        &bull; Harapan 2 (+4 pt): {{ $harapan2Team ? ($harapan2Team->school_name . ' (' . number_format($harapan2Team->total_score, 0) . ')') : 'Menunggu nilai termin' }}
+                        &bull; Harapan 2 (+4 pt): {{ $harapan2Team ? (($harapan2Team->registration?->school_name ?: $harapan2Team->team_name) . ' (' . number_format($harapan2Team->total_score, 0) . ')') : 'Menunggu nilai termin' }}
                     </div>
                 </div>
 
@@ -510,9 +524,10 @@
                     <div class="text-[10px] font-extrabold text-emerald-400 uppercase tracking-wider">
                         Sinkron Otomatis ke Klasemen Juara Umum:
                     </div>
-                    <div class="text-[11px] text-slate-300">
-                        &bull; <strong>Juara 1–3</strong> dari hasil Grand Final di atas.<br>
-                        &bull; <strong>Harapan 1:</strong> {{ $harapan1Team?->school_name ?? '-' }} &bull; <strong>Harapan 2:</strong> {{ $harapan2Team?->school_name ?? '-' }} (dari Tahap 2).
+                    <div class="text-[11px] text-slate-300 space-y-1">
+                        <div>&bull; <strong>Juara 1–3</strong> dari hasil Grand Final di atas.</div>
+                        <div>&bull; <strong>Harapan 1 (+6 pt):</strong> {{ $harapan1Team ? (($harapan1Team->registration?->school_name ?: $harapan1Team->team_name) . ' (' . number_format($harapan1Team->total_score, 0) . ' Poin)') : '-' }}</div>
+                        <div>&bull; <strong>Harapan 2 (+4 pt):</strong> {{ $harapan2Team ? (($harapan2Team->registration?->school_name ?: $harapan2Team->team_name) . ' (' . number_format($harapan2Team->total_score, 0) . ' Poin)') : '-' }}</div>
                     </div>
                 </div>
 
