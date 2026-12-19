@@ -2091,20 +2091,33 @@ class CompetitionScoreController extends Controller
             }
         }
 
+        // 3. DATA SESI 3: GRAND FINAL (ambil lebih dulu agar finalis pasti dikecualikan dari Harapan 1 & 2)
+        $finalScores = CompetitionScore::where('competition_category_id', $category->id)
+            ->where(function ($q) {
+                $q->where('round_name', 'Final')
+                    ->orWhere('round_name', 'like', '%Babak 3%')
+                    ->orWhere('round_name', 'like', '%Grand Final%');
+            })
+            ->get()
+            ->keyBy('competition_participant_team_id');
+
         $sortedNonFinalists = $nonFinalists->sortByDesc('total_score')->values();
 
         // Fallback ke Penyisihan jika non-finalis di Semi-Final kurang dari 2 regu agar Harapan 1 & 2 tetap terisi
         if ($sortedNonFinalists->count() < 2) {
             $usedIds = $finalistsList->pluck('id')
+                ->merge($finalScores->keys())
                 ->merge($sortedNonFinalists->pluck('id'))
                 ->unique()
                 ->all();
 
-            $prelimHarapanFallback = $sortedPrelimTeams
-                ->filter(fn ($t) => ! in_array($t->id, $usedIds, true) && $t->has_score)
+            $prelimHarapanFallback = $sortedPrelim
+                ->filter(fn ($t) => ! in_array($t->id, $usedIds, true) && $t->prelim_score !== null)
                 ->map(function ($t) {
                     $c = clone $t;
-                    $c->total_score = (float) ($t->prelim_score ?? 0);
+                    $c->total_score = (float) $t->prelim_score;
+                    $c->termin = 'Penyisihan';
+                    $c->termin_rank = $t->prelim_rank;
 
                     return $c;
                 })
@@ -2122,16 +2135,6 @@ class CompetitionScoreController extends Controller
 
         $harapan1Team = $sortedNonFinalists->firstWhere('is_harapan_1', true);
         $harapan2Team = $sortedNonFinalists->firstWhere('is_harapan_2', true);
-
-        // 3. DATA SESI 3: GRAND FINAL
-        $finalScores = CompetitionScore::where('competition_category_id', $category->id)
-            ->where(function ($q) {
-                $q->where('round_name', 'Final')
-                    ->orWhere('round_name', 'like', '%Babak 3%')
-                    ->orWhere('round_name', 'like', '%Grand Final%');
-            })
-            ->get()
-            ->keyBy('competition_participant_team_id');
 
         $finalGrandTeams = collect();
         if ($finalistsList->isNotEmpty()) {

@@ -194,7 +194,7 @@
                         </div>
                         <div class="min-w-0">
                             <div class="font-black text-xs text-slate-900 uppercase tracking-wider">Tahap 3: Grand Final</div>
-                            <div class="text-[11px] text-slate-600 font-semibold mt-0.5">3 Meja Finalis &bull; Juara 1, 2, dan 3</div>
+                            <div class="text-[11px] text-slate-600 font-semibold mt-0.5">Juara 1, 2, 3 &amp; Harapan 1 – 2</div>
                         </div>
                     </div>
                     <span class="px-2.5 py-1 rounded-full text-[9.5px] font-black uppercase tracking-wider shrink-0 {{ $hasFinalResults ? 'bg-emerald-600 text-white' : 'bg-amber-500 text-slate-950' }}">
@@ -220,6 +220,54 @@
         </div>
     </div>
 
+    @php
+        $summaryJ1 = $finalGrandTeams->firstWhere('grand_rank', 1);
+        $summaryJ2 = $finalGrandTeams->firstWhere('grand_rank', 2);
+        $summaryJ3 = $finalGrandTeams->firstWhere('grand_rank', 3);
+        $hasAnyOfficialPodium = ($summaryJ1 && $summaryJ1->total_score > 0) || $harapan1Team || $harapan2Team;
+    @endphp
+    @if($hasAnyOfficialPodium && $activeStage !== 3)
+        <div class="bg-white rounded-3xl p-4 sm:p-5 shadow-sm border border-slate-200 space-y-3">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+                <div class="flex items-center gap-2">
+                    <i class="fa-solid fa-trophy text-amber-500"></i>
+                    <span class="font-black text-xs sm:text-sm text-slate-900 uppercase tracking-wide">
+                        Ringkasan Pemenang LCT (Juara 1 – 3 &amp; Harapan 1 – 2)
+                    </span>
+                </div>
+                <span class="text-[11px] font-semibold text-slate-500">
+                    Juara 1–3 dari Grand Final &bull; Harapan 1–2 dari Non-Finalis Tertinggi
+                </span>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+                <div class="rounded-2xl border border-amber-300 bg-amber-50/70 p-3 text-center">
+                    <div class="text-[10px] font-black uppercase text-amber-900">🥇 Juara 1</div>
+                    <div class="font-black text-xs text-slate-900 truncate mt-1">{{ $summaryJ1?->registration?->school_name ?? $summaryJ1?->team_name ?? '-' }}</div>
+                    <div class="text-[11px] font-mono font-bold text-amber-800 mt-0.5">{{ $summaryJ1 && $summaryJ1->total_score > 0 ? number_format($summaryJ1->total_score, 0, ',', '.') . ' Poin' : 'Menunggu Final' }}</div>
+                </div>
+                <div class="rounded-2xl border border-slate-300 bg-slate-50 p-3 text-center">
+                    <div class="text-[10px] font-black uppercase text-slate-700">🥈 Juara 2</div>
+                    <div class="font-black text-xs text-slate-900 truncate mt-1">{{ $summaryJ2?->registration?->school_name ?? $summaryJ2?->team_name ?? '-' }}</div>
+                    <div class="text-[11px] font-mono font-bold text-slate-700 mt-0.5">{{ $summaryJ2 && $summaryJ2->total_score > 0 ? number_format($summaryJ2->total_score, 0, ',', '.') . ' Poin' : 'Menunggu Final' }}</div>
+                </div>
+                <div class="rounded-2xl border border-amber-600/50 bg-amber-50/40 p-3 text-center">
+                    <div class="text-[10px] font-black uppercase text-amber-950">🥉 Juara 3</div>
+                    <div class="font-black text-xs text-slate-900 truncate mt-1">{{ $summaryJ3?->registration?->school_name ?? $summaryJ3?->team_name ?? '-' }}</div>
+                    <div class="text-[11px] font-mono font-bold text-amber-900 mt-0.5">{{ $summaryJ3 && $summaryJ3->total_score > 0 ? number_format($summaryJ3->total_score, 0, ',', '.') . ' Poin' : 'Menunggu Final' }}</div>
+                </div>
+                <div class="rounded-2xl border border-sky-300 bg-sky-50/70 p-3 text-center">
+                    <div class="text-[10px] font-black uppercase text-sky-900">🏆 Juara Harapan 1</div>
+                    <div class="font-black text-xs text-slate-900 truncate mt-1">{{ $harapan1Team?->registration?->school_name ?? $harapan1Team?->team_name ?? '-' }}</div>
+                    <div class="text-[11px] font-mono font-bold text-sky-800 mt-0.5">{{ $harapan1Team ? number_format($harapan1Team->total_score, 0, ',', '.') . ' Poin' : '-' }}</div>
+                </div>
+                <div class="rounded-2xl border border-indigo-300 bg-indigo-50/70 p-3 text-center">
+                    <div class="text-[10px] font-black uppercase text-indigo-900">🎖️ Juara Harapan 2</div>
+                    <div class="font-black text-xs text-slate-900 truncate mt-1">{{ $harapan2Team?->registration?->school_name ?? $harapan2Team?->team_name ?? '-' }}</div>
+                    <div class="text-[11px] font-mono font-bold text-indigo-800 mt-0.5">{{ $harapan2Team ? number_format($harapan2Team->total_score, 0, ',', '.') . ' Poin' : '-' }}</div>
+                </div>
+            </div>
+        </div>
+    @endif
 
     {{-- ========================================================================= --}}
     {{-- STAGE 1: TAHAP PENYISIHAN                                                 --}}
@@ -883,25 +931,31 @@
                     </div>
 
                     <!-- Juara Harapan 1 -->
-                    <div class="bg-gradient-to-b from-yellow-50 via-white to-white border-2 border-yellow-300 rounded-2xl p-4 text-center space-y-2 shadow-xs">
+                    <div class="bg-gradient-to-b from-sky-50 via-white to-white border-2 border-sky-300 rounded-2xl p-4 text-center space-y-2 shadow-xs">
                         <div class="text-3xl">🏆</div>
-                        <div class="text-xs font-black uppercase tracking-wider text-amber-900">JUARA HARAPAN 1</div>
-                        <div class="font-black text-slate-900 text-sm truncate" title="{{ $harapan1Team?->team_name ?? '-' }}">
-                            {{ $harapan1Team?->team_name ?? '-' }}
+                        <div class="text-xs font-black uppercase tracking-wider text-sky-900">JUARA HARAPAN 1</div>
+                        <div class="font-black text-slate-900 text-sm truncate" title="{{ $harapan1Team?->registration?->school_name ?? $harapan1Team?->team_name ?? '-' }}">
+                            {{ $harapan1Team?->registration?->school_name ?? $harapan1Team?->team_name ?? '-' }}
                         </div>
-                        <div class="text-xs font-mono font-black text-amber-800">
+                        @if($harapan1Team?->team_label)
+                            <div class="text-[10px] font-semibold text-slate-500 truncate">{{ $harapan1Team->team_label }}</div>
+                        @endif
+                        <div class="text-xs font-mono font-black text-sky-800">
                             {{ $harapan1Team ? number_format($harapan1Team->total_score, 0, ',', '.') . ' Poin' : '-' }}
                         </div>
                     </div>
 
                     <!-- Juara Harapan 2 -->
-                    <div class="bg-gradient-to-b from-amber-50 via-white to-white border-2 border-amber-200 rounded-2xl p-4 text-center space-y-2 shadow-xs">
+                    <div class="bg-gradient-to-b from-indigo-50 via-white to-white border-2 border-indigo-300 rounded-2xl p-4 text-center space-y-2 shadow-xs">
                         <div class="text-3xl">🎖️</div>
-                        <div class="text-xs font-black uppercase tracking-wider text-amber-900">JUARA HARAPAN 2</div>
-                        <div class="font-black text-slate-900 text-sm truncate" title="{{ $harapan2Team?->team_name ?? '-' }}">
-                            {{ $harapan2Team?->team_name ?? '-' }}
+                        <div class="text-xs font-black uppercase tracking-wider text-indigo-900">JUARA HARAPAN 2</div>
+                        <div class="font-black text-slate-900 text-sm truncate" title="{{ $harapan2Team?->registration?->school_name ?? $harapan2Team?->team_name ?? '-' }}">
+                            {{ $harapan2Team?->registration?->school_name ?? $harapan2Team?->team_name ?? '-' }}
                         </div>
-                        <div class="text-xs font-mono font-black text-amber-800">
+                        @if($harapan2Team?->team_label)
+                            <div class="text-[10px] font-semibold text-slate-500 truncate">{{ $harapan2Team->team_label }}</div>
+                        @endif
+                        <div class="text-xs font-mono font-black text-indigo-800">
                             {{ $harapan2Team ? number_format($harapan2Team->total_score, 0, ',', '.') . ' Poin' : '-' }}
                         </div>
                     </div>
