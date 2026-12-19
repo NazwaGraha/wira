@@ -1764,9 +1764,25 @@ class CompetitionScoreController extends Controller
         // Hitung statistik ringkasan
         $totalTeams = $teams->count();
         $scoredTeams = $teams->filter(function ($t) {
-            return $t->scores->where('final_score', '>', 0)->isNotEmpty();
+            return $t->scores->whereNotNull('final_score')->isNotEmpty();
         })->count();
         $unscoredTeams = $totalTeams - $scoredTeams;
+
+        // Sinkronisasi peringkat resmi LCT (Juara 1, 2, 3, Harapan 1, Harapan 2) untuk Lembar Skor Utama
+        $lctOfficialByTeam = [];
+        $lctCategoriesInView = $teams->pluck('category')->filter()->unique('id')
+            ->filter(fn (CompetitionCategory $c): bool => $c->isMultiStageLct());
+        foreach ($lctCategoriesInView as $lctCat) {
+            foreach ($lctCat->getWinners() as $winScore) {
+                $lctOfficialByTeam[$winScore->competition_participant_team_id] = [
+                    'rank' => (int) ($winScore->official_rank ?? $winScore->rank ?? 0),
+                    'award_title' => $winScore->award_title ?? null,
+                    'final_score' => (float) $winScore->final_score,
+                    'round_name' => $winScore->round_name,
+                    'score' => $winScore,
+                ];
+            }
+        }
 
         return view('admin.competition.scores.master-sheet', compact(
             'event',
@@ -1782,7 +1798,8 @@ class CompetitionScoreController extends Controller
             'teams',
             'totalTeams',
             'scoredTeams',
-            'unscoredTeams'
+            'unscoredTeams',
+            'lctOfficialByTeam'
         ));
     }
 
@@ -2075,6 +2092,27 @@ class CompetitionScoreController extends Controller
         }
 
         $sortedNonFinalists = $nonFinalists->sortByDesc('total_score')->values();
+
+        // Fallback ke Penyisihan jika non-finalis di Semi-Final kurang dari 2 regu agar Harapan 1 & 2 tetap terisi
+        if ($sortedNonFinalists->count() < 2) {
+            $usedIds = $finalistsList->pluck('id')
+                ->merge($sortedNonFinalists->pluck('id'))
+                ->unique()
+                ->all();
+
+            $prelimHarapanFallback = $sortedPrelimTeams
+                ->filter(fn ($t) => ! in_array($t->id, $usedIds, true) && $t->has_score)
+                ->map(function ($t) {
+                    $c = clone $t;
+                    $c->total_score = (float) ($t->prelim_score ?? 0);
+
+                    return $c;
+                })
+                ->values();
+
+            $sortedNonFinalists = $sortedNonFinalists->concat($prelimHarapanFallback)->values();
+        }
+
         $sortedNonFinalists->each(function ($t, $idx) {
             $t->harapan_rank = $idx + 1;
             $t->overall_rank = $idx + 4; // Juara 1-3 untuk finalis, maka 4, 5, 6, 7, 8, 9
@@ -2568,7 +2606,7 @@ class CompetitionScoreController extends Controller
             DB::commit();
 
             return redirect()->route('admin.competition-scores.lct', ['category' => $category->id, 'stage' => 3])
-                ->with('success', 'Nilai Grand Final Berhasil Disimpan! Juara 1, Juara 2, dan Juara 3 telah resmi ditetapkan.');
+                ->with('success', 'Nilai Grand Final Berhasil Disimpan! Juara 1, Juara 2, Juara 3, Juara Harapan 1, dan Juara Harapan 2 telah resmi ditetapkan.');
         } catch (\Throwable $e) {
             DB::rollBack();
             Log::error('Error in lctSaveFinal: '.$e->getMessage(), ['exception' => $e]);
@@ -2807,12 +2845,18 @@ class CompetitionScoreController extends Controller
             ->sortByDesc('final_score')
             ->values();
 
+        $officialWinners = $category->getWinners();
+        $harapan1Score = $officialWinners->firstWhere('official_rank', 4);
+        $harapan2Score = $officialWinners->firstWhere('official_rank', 5);
+
         return view('admin.competition.scores.lct-live', compact(
             'category',
             'stage',
             'termin',
             'terminTeams',
-            'finalScores'
+            'finalScores',
+            'harapan1Score',
+            'harapan2Score'
         ));
     }
 

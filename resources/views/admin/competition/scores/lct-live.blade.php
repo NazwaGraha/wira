@@ -256,10 +256,10 @@
                     BABAK PUNCAK &bull; GRAND FINAL
                 </div>
                 <h2 class="text-3xl md:text-5xl font-black text-transparent bg-clip-text bg-gradient-to-r from-amber-300 via-rose-300 to-amber-200 mt-3 tracking-tight">
-                    PEREBUTAN JUARA 1, 2, DAN 3
+                    JUARA 1, 2, 3 &amp; HARAPAN 1 – 2
                 </h2>
                 <p class="text-slate-400 text-sm mt-1 max-w-xl mx-auto">
-                    Pertarungan 3 Juara Termin Semi-Final melalui babak <strong>Soal Amplop</strong>, <strong>Rebutan Bertingkat</strong>, dan <strong>Taruh Nilai</strong>.
+                    Pertarungan 3 Juara Termin Semi-Final melalui babak <strong>Soal Amplop</strong>, <strong>Rebutan Bertingkat</strong>, dan <strong>Taruh Nilai</strong>, dilengkapi penetapan <strong>Juara Harapan 1 &amp; Harapan 2</strong>.
                 </p>
             </div>
 
@@ -308,12 +308,13 @@
                         <div class="bg-slate-950/70 rounded-2xl p-4 border border-slate-800 my-4 space-y-2.5">
                             <div class="flex items-center justify-between text-xs text-slate-300">
                                 <span class="flex items-center gap-1.5"><i class="fa-solid fa-envelope text-amber-400"></i> Soal Amplop</span>
-                                <span class="font-mono font-bold text-sm text-slate-100">{{ $details['amplop'] ?? 0 }}</span>
+                                <span class="font-mono font-bold text-sm text-slate-100">{{ $details['soal_amplop'] ?? $details['amplop'] ?? 0 }}</span>
                             </div>
                             <div class="flex items-center justify-between text-xs text-slate-300">
                                 <span class="flex items-center gap-1.5"><i class="fa-solid fa-layer-group text-sky-400"></i> Rebutan Bertingkat</span>
-                                <span class="font-mono font-bold text-sm {{ ($details['rebutan'] ?? 0) < 0 ? 'text-rose-400' : 'text-slate-100' }}">
-                                    {{ $details['rebutan'] ?? 0 }}
+                                @php $rebVal = $details['rebutan_bertingkat'] ?? $details['rebutan'] ?? 0; @endphp
+                                <span class="font-mono font-bold text-sm {{ $rebVal < 0 ? 'text-rose-400' : 'text-slate-100' }}">
+                                    {{ $rebVal }}
                                 </span>
                             </div>
                             <div class="flex items-center justify-between text-xs text-slate-300">
@@ -343,6 +344,51 @@
                     </div>
                 @endforelse
             </div>
+
+            {{-- Juara Harapan 1 & Harapan 2 (Otomatis dari Non-Finalis Tertinggi) --}}
+            @if(!empty($harapan1Score) || !empty($harapan2Score))
+                <div class="mt-8 grid grid-cols-1 md:grid-cols-2 gap-5">
+                    <div class="rounded-2xl bg-slate-900/80 border border-sky-500/40 p-5 flex items-center justify-between gap-4 shadow-xl">
+                        <div>
+                            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-sky-500/20 border border-sky-400/40 text-sky-300 text-[11px] font-black uppercase tracking-wider">
+                                <i class="fa-solid fa-award"></i> JUARA HARAPAN 1
+                            </span>
+                            <div class="text-lg font-black text-white mt-2">
+                                {{ $harapan1Score?->team?->registration?->school_name ?? $harapan1Score?->team?->team_name ?? '-' }}
+                            </div>
+                            <div class="text-xs text-slate-400">
+                                {{ $harapan1Score?->team?->team_label ?? $harapan1Score?->team?->team_name ?? '-' }}
+                            </div>
+                        </div>
+                        <div class="text-right shrink-0">
+                            <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Skor</div>
+                            <div class="font-mono text-3xl font-black text-sky-300">
+                                {{ $harapan1Score ? number_format((float) $harapan1Score->final_score, 0, ',', '.') : '-' }}
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="rounded-2xl bg-slate-900/80 border border-indigo-500/40 p-5 flex items-center justify-between gap-4 shadow-xl">
+                        <div>
+                            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-500/20 border border-indigo-400/40 text-indigo-300 text-[11px] font-black uppercase tracking-wider">
+                                <i class="fa-solid fa-award"></i> JUARA HARAPAN 2
+                            </span>
+                            <div class="text-lg font-black text-white mt-2">
+                                {{ $harapan2Score?->team?->registration?->school_name ?? $harapan2Score?->team?->team_name ?? '-' }}
+                            </div>
+                            <div class="text-xs text-slate-400">
+                                {{ $harapan2Score?->team?->team_label ?? $harapan2Score?->team?->team_name ?? '-' }}
+                            </div>
+                        </div>
+                        <div class="text-right shrink-0">
+                            <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Skor</div>
+                            <div class="font-mono text-3xl font-black text-indigo-300">
+                                {{ $harapan2Score ? number_format((float) $harapan2Score->final_score, 0, ',', '.') : '-' }}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            @endif
         @endif
 
     </main>

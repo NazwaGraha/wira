@@ -64,8 +64,8 @@ class CompetitionScore extends Model
         return $this->score_details['predicate'] ?? $this->score_details['award_title'] ?? null;
     }
 
-    public function getAwardTitleAttribute(): ?string
+    public function getAwardTitleAttribute(?string $value = null): ?string
     {
-        return $this->score_details['award_title'] ?? $this->score_details['predicate'] ?? null;
+        return $value ?? $this->score_details['award_title'] ?? $this->score_details['predicate'] ?? null;
     }
 }

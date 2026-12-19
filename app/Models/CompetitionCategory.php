@@ -479,10 +479,10 @@ class CompetitionCategory extends Model
             // (bukan regu atau tim yang masuk ke final)
             $semiScores = $allSemiScores
                 ->whereNotIn('competition_participant_team_id', $finalistTeamIds)
-                ->filter(fn ($s) => $s->final_score > 0 || ! empty($s->score_details['score']))
+                ->filter(fn ($s) => $s->final_score !== null && ($s->final_score != 0 || isset($s->score_details['total']) || ! empty($s->score_details['score']) || $s->rank !== null))
                 ->sort(function ($a, $b) {
-                    if ($a->final_score != $b->final_score) {
-                        return $b->final_score <=> $a->final_score;
+                    if ((float) $a->final_score !== (float) $b->final_score) {
+                        return (float) $b->final_score <=> (float) $a->final_score;
                     }
                     $secA = $a->score_details['time_seconds'] ?? 999999;
                     $secB = $b->score_details['time_seconds'] ?? 999999;
@@ -491,21 +491,54 @@ class CompetitionCategory extends Model
                 })
                 ->values();
 
-            if ($semiScores->isNotEmpty()) {
-                if (isset($semiScores[0])) {
-                    $h1 = $semiScores[0];
+            // Fallback ke Babak Penyisihan jika non-finalis di Semi-Final kurang dari 2 regu
+            $harapanCandidates = $semiScores->values();
+            if ($harapanCandidates->count() < 2) {
+                $excludedIds = array_unique(array_merge(
+                    $finalistTeamIds,
+                    $harapanCandidates->pluck('competition_participant_team_id')->all()
+                ));
+
+                $prelimFallback = CompetitionScore::where('competition_category_id', $this->id)
+                    ->where(function ($q) {
+                        $q->where('round_name', 'like', '%Penyisihan%')
+                            ->orWhere('round_name', 'like', '%Babak 1%')
+                            ->orWhere('round_name', 'Utama');
+                    })
+                    ->where('is_disqualified', false)
+                    ->whereNotIn('competition_participant_team_id', $excludedIds)
+                    ->with('team.registration')
+                    ->get()
+                    ->filter(fn ($s) => $s->final_score !== null)
+                    ->sort(function ($a, $b) {
+                        if ((float) $a->final_score !== (float) $b->final_score) {
+                            return (float) $b->final_score <=> (float) $a->final_score;
+                        }
+                        $secA = $a->score_details['time_seconds'] ?? 999999;
+                        $secB = $b->score_details['time_seconds'] ?? 999999;
+
+                        return $secA <=> $secB;
+                    })
+                    ->values();
+
+                $harapanCandidates = $harapanCandidates->concat($prelimFallback)->values();
+            }
+
+            if ($harapanCandidates->isNotEmpty()) {
+                if (isset($harapanCandidates[0])) {
+                    $h1 = $harapanCandidates[0];
                     $h1->official_rank = 4;
                     $h1->award_title = 'Juara Harapan 1';
                     $winners->push($h1);
                 }
-                if (isset($semiScores[1])) {
-                    $h2 = $semiScores[1];
+                if (isset($harapanCandidates[1])) {
+                    $h2 = $harapanCandidates[1];
                     $h2->official_rank = 5;
                     $h2->award_title = 'Juara Harapan 2';
                     $winners->push($h2);
                 }
-                if (isset($semiScores[2])) {
-                    $h3 = $semiScores[2];
+                if (isset($harapanCandidates[2])) {
+                    $h3 = $harapanCandidates[2];
                     $h3->official_rank = 6;
                     $h3->award_title = 'Juara Harapan 3';
                     $winners->push($h3);

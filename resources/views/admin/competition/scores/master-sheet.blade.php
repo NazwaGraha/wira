@@ -290,12 +290,14 @@
                         @php
                             $cat = $team->category;
                             $reg = $team->registration;
-                            $score = $team->scores->first();
+                            $lctOfficial = ($lctOfficialByTeam ?? [])[$team->id] ?? null;
+                            $score = $lctOfficial['score'] ?? $team->scores->first();
+                            $displayRank = $lctOfficial['rank'] ?? $score?->rank;
 
                             $details = is_array($score?->score_details) ? $score->score_details : (json_decode($score?->score_details ?? '', true) ?? []);
                             $practicalScore = $details['practical_score'] ?? ($details['technical_score'] ?? ($details['score'] ?? ($score?->final_score !== null ? $score->final_score : null)));
                             $timeRecorded = $score?->time_recorded ?: null;
-                            $finalScore = $score?->final_score;
+                            $finalScore = $lctOfficial ? $lctOfficial['final_score'] : $score?->final_score;
 
                             $catNameLower = strtolower($cat?->name ?? '');
                             $catCode = strtoupper($cat?->code ?? '');
@@ -317,7 +319,7 @@
                                 default => 'bg-slate-100 text-slate-700 border-slate-200'
                             };
                         @endphp
-                        <tr class="hover:bg-slate-50/90 transition {{ $score?->rank == 1 ? 'bg-yellow-50/70 font-bold' : ($score?->rank == 2 ? 'bg-blue-50/60 font-bold' : ($score?->rank == 3 ? 'bg-emerald-50/50 font-bold' : '')) }}">
+                        <tr class="hover:bg-slate-50/90 transition {{ $displayRank == 1 ? 'bg-yellow-50/70 font-bold' : ($displayRank == 2 ? 'bg-blue-50/60 font-bold' : ($displayRank == 3 ? 'bg-emerald-50/50 font-bold' : '')) }}">
                             <!-- Checkbox Pilih -->
                             <td class="py-3.5 px-3 text-center border-r border-slate-100">
                                 <input type="checkbox" value="{{ $team->id }}" class="master-team-checkbox w-4 h-4 rounded border-slate-300 text-red-600 focus:ring-red-500 cursor-pointer align-middle">
@@ -414,6 +416,8 @@
                             <td class="py-3.5 px-4 text-center font-mono border-r border-slate-100 bg-slate-50/50">
                                 @if($finalScore !== null && $finalScore > 0)
                                     <span class="text-base font-black text-red-600">{{ number_format($finalScore, 2, ',', '.') }}</span>
+                                @elseif($finalScore !== null && $finalScore < 0)
+                                    <span class="text-base font-black text-rose-600">{{ number_format($finalScore, 2, ',', '.') }}</span>
                                 @elseif($finalScore !== null && $finalScore == 0)
                                     <span class="text-xs font-bold text-slate-400">0,00</span>
                                 @else
@@ -427,20 +431,20 @@
                                     <span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 font-black text-[10px] border border-rose-300">
                                         DISKUALIFIKASI
                                     </span>
-                                @elseif($score?->rank)
-                                    @if($score->rank == 1)
+                                @elseif($displayRank)
+                                    @if($displayRank == 1)
                                         <span class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-yellow-400 text-slate-950 font-black text-xs ring-2 ring-yellow-300/80 shadow-sm animate-pulse" title="Juara 1">1</span>
-                                    @elseif($score->rank == 2)
+                                    @elseif($displayRank == 2)
                                         <span class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-blue-600 text-white font-black text-xs ring-2 ring-blue-300/80 shadow-sm animate-pulse" title="Juara 2">2</span>
-                                    @elseif($score->rank == 3)
+                                    @elseif($displayRank == 3)
                                         <span class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-emerald-600 text-white font-black text-xs ring-2 ring-emerald-300/80 shadow-sm animate-pulse" title="Juara 3">3</span>
-                                    @elseif($score->rank == 4)
+                                    @elseif($displayRank == 4)
                                         <span class="inline-flex items-center justify-center px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 font-black text-[10px] border border-blue-200 whitespace-nowrap animate-pulse" title="Juara Harapan 1">Harapan 1</span>
-                                    @elseif($score->rank == 5)
+                                    @elseif($displayRank == 5)
                                         <span class="inline-flex items-center justify-center px-2 py-0.5 rounded-full bg-cyan-100 text-cyan-800 font-black text-[10px] border border-cyan-200 whitespace-nowrap animate-pulse" title="Juara Harapan 2">Harapan 2</span>
                                     @else
                                         <span class="inline-flex items-center justify-center px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 font-bold text-xs border border-slate-200">
-                                            {{ $score->rank }}
+                                            {{ $displayRank }}
                                         </span>
                                     @endif
                                 @else
