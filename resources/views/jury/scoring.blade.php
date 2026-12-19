@@ -1447,19 +1447,29 @@
 
                             @foreach ($sec['items'] as $itemKey => $item)
                                 @php
+                                    $itemOptions = in_array(0, $item['options'], true)
+                                        ? $item['options']
+                                        : array_merge([0], $item['options']);
                                     $currVal = isset($existingRubric[$itemKey]) ? intval($existingRubric[$itemKey]) : null;
+                                    $optGridCols = match (count($itemOptions)) {
+                                        2 => 'grid-cols-2',
+                                        3 => 'grid-cols-3',
+                                        4 => 'grid-cols-4',
+                                        5 => 'grid-cols-5',
+                                        default => 'grid-cols-4',
+                                    };
                                 @endphp
-                                <input type="hidden" name="rubric[{{ $itemKey }}]" id="rubric_{{ $itemKey }}" value="{{ $currVal !== null ? $currVal : $item['options'][0] }}" class="rubric-pp-item" data-section="{{ $secNum }}">
+                                <input type="hidden" name="rubric[{{ $itemKey }}]" id="rubric_{{ $itemKey }}" value="{{ $currVal !== null ? $currVal : $itemOptions[0] }}" class="rubric-pp-item" data-section="{{ $secNum }}">
                                 
                                 <div class="p-2.5 rounded-xl bg-slate-950/60 border border-slate-800/80">
                                     <div class="flex items-center justify-between text-[10.5px] mb-2">
                                         <span class="text-slate-200 font-semibold leading-snug">&bull; {{ $item['label'] }}</span>
                                         <span id="display_{{ $itemKey }}" class="font-mono-num font-black text-xs {{ $subtotalTextColor }} shrink-0 ml-2">
-                                            {{ $currVal !== null ? $currVal : $item['options'][0] }}
+                                            {{ $currVal !== null ? $currVal : $itemOptions[0] }}
                                         </span>
                                     </div>
-                                    <div class="grid grid-cols-{{ count($item['options']) }} gap-1.5">
-                                        @foreach ($item['options'] as $opt)
+                                    <div class="grid {{ $optGridCols }} gap-1.5">
+                                        @foreach ($itemOptions as $opt)
                                             @php
                                                 $isSelected = ($currVal !== null) ? ($currVal == $opt) : ($loop->first);
                                             @endphp
@@ -1480,7 +1490,7 @@
                                             <div class="flex items-center justify-between gap-2">
                                                 <span class="text-[10px] font-bold text-slate-400">Nilai (Max: {{ $item['max'] }}):</span>
                                                 <div class="flex items-center gap-1.5">
-                                                    <input type="number" id="manual_pp_{{ $itemKey }}" min="0" max="{{ $item['max'] }}" value="{{ $currVal !== null ? $currVal : $item['options'][0] }}"
+                                                    <input type="number" id="manual_pp_{{ $itemKey }}" min="0" max="{{ $item['max'] }}" value="{{ $currVal !== null ? $currVal : $itemOptions[0] }}"
                                                         oninput="onManualPpInput('{{ $itemKey }}', this.value, {{ $item['max'] }}, {{ $secNum }})"
                                                         class="w-16 bg-slate-900 border border-slate-600 rounded-lg py-1 text-center font-mono font-black text-xs text-white focus:border-emerald-400 focus:outline-none">
                                                     <span class="text-[10px] font-mono text-slate-400">/ {{ $item['max'] }}</span>

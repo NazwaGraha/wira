@@ -484,7 +484,7 @@
                         <tr class="bg-slate-900 text-white uppercase text-[11px] tracking-wider font-black">
                             <th class="py-3.5 px-4 w-14 text-center border-r border-slate-800">NO</th>
                             <th class="py-3.5 px-6 border-r border-slate-800">URAIAN KEGIATAN PERTOLONGAN PERTAMA</th>
-                            <th class="py-3.5 px-6 text-center border-r border-slate-800 w-64">
+                            <th class="py-3.5 px-6 text-center border-r border-slate-800 w-72">
                                 PILIHAN NILAI CHECKLIST<br>
                                 <span class="text-[9px] font-normal text-slate-300 tracking-normal">(Klik tombol angka yang sesuai)</span>
                             </th>
@@ -506,18 +506,21 @@
                             <!-- Item Rows -->
                             @foreach ($sec['items'] as $itemKey => $item)
                                 @php
+                                    $itemOptions = in_array(0, $item['options'], true)
+                                        ? $item['options']
+                                        : array_merge([0], $item['options']);
                                     $currVal = isset($existingRubric[$itemKey]) ? (int)$existingRubric[$itemKey] : null;
-                                    $maxOption = end($item['options']);
+                                    $maxOption = end($itemOptions);
                                 @endphp
                                 <tr id="row_{{ $itemKey }}" class="hover:bg-slate-50 transition" data-key="{{ $itemKey }}" data-section="{{ $secNum }}" data-max="{{ $maxOption }}">
                                     <td class="py-3 px-4 text-center text-slate-400 font-mono">&bull;</td>
                                     <td class="py-3 px-6 font-bold text-slate-800 leading-relaxed">{{ $item['label'] }}</td>
                                     <td class="py-3 px-6 text-center">
-                                        <input type="hidden" name="rubric[{{ $itemKey }}]" id="input_{{ $itemKey }}" class="rubric-input" data-section="{{ $secNum }}" value="{{ $currVal !== null ? $currVal : $item['options'][0] }}">
+                                        <input type="hidden" name="rubric[{{ $itemKey }}]" id="input_{{ $itemKey }}" class="rubric-input" data-section="{{ $secNum }}" value="{{ $currVal !== null ? $currVal : $itemOptions[0] }}">
 
                                         <div class="inline-flex items-center justify-center gap-1.5 flex-wrap">
                                             <div class="inline-flex items-center justify-center gap-1.5 p-1 bg-slate-100/70 rounded-xl border border-slate-200">
-                                                @foreach ($item['options'] as $opt)
+                                                @foreach ($itemOptions as $opt)
                                                     @php
                                                         $isActive = ($currVal !== null && $currVal === $opt);
                                                     @endphp
@@ -527,7 +530,7 @@
                                                 @endforeach
                                             </div>
                                             @if(!empty($item['allow_manual']))
-                                                <input type="number" id="manual_{{ $itemKey }}" min="0" max="{{ $item['max'] ?? $maxOption }}" value="{{ $currVal !== null ? $currVal : $item['options'][0] }}"
+                                                <input type="number" id="manual_{{ $itemKey }}" min="0" max="{{ $item['max'] ?? $maxOption }}" value="{{ $currVal !== null ? $currVal : $itemOptions[0] }}"
                                                     oninput="onManualScoreInput('{{ $itemKey }}', this.value, {{ $item['max'] ?? $maxOption }})"
                                                     class="w-16 px-2 py-1.5 rounded-xl border border-amber-400 bg-white text-center font-mono-num font-black text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500"
                                                     title="Ketik nilai manual 0 - {{ $item['max'] ?? $maxOption }}">
@@ -536,7 +539,7 @@
                                     </td>
                                     <td class="py-3 px-4 text-center font-mono-num font-black text-sm text-slate-900 bg-slate-50/60 row-score-cell">
                                         <span id="display_{{ $itemKey }}" class="row-score-display {{ $currVal === null || $currVal === 0 ? 'text-slate-400' : 'text-amber-700' }}">
-                                            {{ $currVal !== null ? $currVal : $item['options'][0] }}
+                                            {{ $currVal !== null ? $currVal : $itemOptions[0] }}
                                         </span>
                                     </td>
                                 </tr>

@@ -78,12 +78,13 @@ class PpKnowledgeRubricAdditionTest extends TestCase
                 'is_active' => true,
             ]);
 
-            // Desktop Grid Admin: existing checklist untouched + 4-column Soal Pengetahuan table
+            // Desktop Grid Admin: existing checklist untouched + 0 option available + 4-column Soal Pengetahuan table
             $this->actingAs($admin)
                 ->get(route('admin.competition-scores.grid', ['category' => $category->id, 'team_id' => $team->id]))
                 ->assertOk()
                 ->assertSee('PELAPORAN &amp; KERJASAMA', false)
                 ->assertSee('PILIHAN NILAI CHECKLIST')
+                ->assertSee("selectScoreOption('5_a', 0)", false)
                 ->assertSee($cfg['section'])
                 ->assertSee('PERTANYAAN')
                 ->assertSee('JAWABAN YANG TEPAT')
@@ -92,11 +93,12 @@ class PpKnowledgeRubricAdditionTest extends TestCase
                 ->assertSee($cfg['q2'], false)
                 ->assertSee($cfg['max']);
 
-            // Mobile Portal Juri: existing checklist untouched + Jawaban yang tepat textarea
+            // Mobile Portal Juri: existing checklist untouched + 0 option available + Jawaban yang tepat textarea
             $this->actingAs($admin)
                 ->get(route('jury.scoring', ['category' => $category->id, 'team_id' => $team->id]))
                 ->assertOk()
                 ->assertSee('PELAPORAN &amp; KERJASAMA', false)
+                ->assertSee("setPpScore('5_a', 0, 5, this)", false)
                 ->assertSee($cfg['section'])
                 ->assertSee('Jawaban yang tepat')
                 ->assertSee($cfg['q1'])
