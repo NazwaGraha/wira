@@ -290,14 +290,15 @@
                         @php
                             $cat = $team->category;
                             $reg = $team->registration;
-                            $lctOfficial = ($lctOfficialByTeam ?? [])[$team->id] ?? null;
-                            $score = $lctOfficial['score'] ?? $team->scores->first();
-                            $displayRank = $lctOfficial['rank'] ?? $score?->rank;
+                            $hasLctOfficial = array_key_exists($team->id, $lctOfficialByTeam ?? []);
+                            $lctOfficial = $hasLctOfficial ? $lctOfficialByTeam[$team->id] : null;
+                            $score = $hasLctOfficial ? ($lctOfficial['score'] ?? null) : $team->scores->first();
+                            $displayRank = $hasLctOfficial ? ($lctOfficial['rank'] ?? null) : $score?->rank;
 
                             $details = is_array($score?->score_details) ? $score->score_details : (json_decode($score?->score_details ?? '', true) ?? []);
                             $practicalScore = $details['practical_score'] ?? ($details['technical_score'] ?? ($details['score'] ?? ($score?->final_score !== null ? $score->final_score : null)));
                             $timeRecorded = $score?->time_recorded ?: null;
-                            $finalScore = $lctOfficial ? $lctOfficial['final_score'] : $score?->final_score;
+                            $finalScore = $hasLctOfficial ? ($lctOfficial['final_score'] ?? null) : $score?->final_score;
 
                             $catNameLower = strtolower($cat?->name ?? '');
                             $catCode = strtoupper($cat?->code ?? '');

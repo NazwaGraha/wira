@@ -143,12 +143,27 @@ class LctHarapanWinnersTest extends TestCase
         $this->assertSame($teams[5]->id, $winners->firstWhere('official_rank', 5)?->competition_participant_team_id);
         $this->assertSame('Juara Harapan 2', $winners->firstWhere('official_rank', 5)?->award_title);
 
-        // 2. Cek Master Sheet menampilkan badge Harapan 1 & Harapan 2 untuk LCT
-        $this->actingAs($admin)
+        // 2. Cek Master Sheet menampilkan TEPAT 1 badge untuk masing-masing Juara 1, 2, 3, Harapan 1, dan Harapan 2 (tidak boleh dobel!)
+        // Tambahkan skor Penyisihan dengan rank=4 untuk Tim 6 (non-juara) agar dipastikan tidak memunculkan Harapan 1 kedua!
+        CompetitionScore::create([
+            'competition_category_id' => $category->id,
+            'competition_participant_team_id' => $teams[6]->id,
+            'round_name' => 'Penyisihan',
+            'final_score' => 80,
+            'rank' => 4,
+            'score_details' => ['score' => 80],
+        ]);
+
+        $masterHtml = $this->actingAs($admin)
             ->get(route('admin.competition-scores.master-sheet', ['category_id' => $category->id]))
             ->assertOk()
-            ->assertSee('Harapan 1')
-            ->assertSee('Harapan 2');
+            ->getContent();
+
+        $this->assertSame(1, substr_count($masterHtml, 'title="Juara 1"'));
+        $this->assertSame(1, substr_count($masterHtml, 'title="Juara 2"'));
+        $this->assertSame(1, substr_count($masterHtml, 'title="Juara 3"'));
+        $this->assertSame(1, substr_count($masterHtml, 'title="Juara Harapan 1"'));
+        $this->assertSame(1, substr_count($masterHtml, 'title="Juara Harapan 2"'));
 
         // 3. Cek Layar Live Final LCT menampilkan Juara Harapan 1 & Juara Harapan 2
         $this->actingAs($admin)

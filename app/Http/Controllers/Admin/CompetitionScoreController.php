@@ -1772,18 +1772,79 @@ class CompetitionScoreController extends Controller
         })->count();
         $unscoredTeams = $totalTeams - $scoredTeams;
 
-        // Sinkronisasi peringkat resmi LCT (Juara 1, 2, 3, Harapan 1, Harapan 2) untuk Lembar Skor Utama
+        // Sinkronisasi peringkat resmi LCT untuk SELURUH regu (Juara 1–3, Harapan 1–2 unik, non-juara mulai peringkat 6+)
+        // Mencegah regu non-juara menampilkan peringkat Penyisihan/Termin 1–5 yang menyebabkan duplikasi Juara/Harapan di Lembar Skor Utama
         $lctOfficialByTeam = [];
         $lctCategoriesInView = $teams->pluck('category')->filter()->unique('id')
             ->filter(fn (CompetitionCategory $c): bool => $c->isMultiStageLct());
         foreach ($lctCategoriesInView as $lctCat) {
+            $winnerTeamIds = [];
+            $maxWinnerRank = 0;
+
             foreach ($lctCat->getWinners() as $winScore) {
-                $lctOfficialByTeam[$winScore->competition_participant_team_id] = [
-                    'rank' => (int) ($winScore->official_rank ?? $winScore->rank ?? 0),
-                    'award_title' => $winScore->award_title ?? null,
-                    'final_score' => (float) $winScore->final_score,
-                    'round_name' => $winScore->round_name,
-                    'score' => $winScore,
+                $wRank = (int) ($winScore->official_rank ?? $winScore->rank ?? 0);
+                if ($wRank >= 1 && $wRank <= 5 && ! isset($winnerTeamIds[$winScore->competition_participant_team_id])) {
+                    $winnerTeamIds[$winScore->competition_participant_team_id] = true;
+                    $maxWinnerRank = max($maxWinnerRank, $wRank);
+                    $lctOfficialByTeam[$winScore->competition_participant_team_id] = [
+                        'rank' => $wRank,
+                        'award_title' => $winScore->award_title ?? null,
+                        'final_score' => (float) $winScore->final_score,
+                        'round_name' => $winScore->round_name,
+                        'score' => $winScore,
+                    ];
+                }
+            }
+
+            // Peringkat 6+ untuk regu LCT lainnya (berdasarkan tahap tertinggi: Semi Final > Penyisihan)
+            $remainingEntries = [];
+            foreach ($teams->where('competition_category_id', $lctCat->id) as $lctTeam) {
+                if (isset($winnerTeamIds[$lctTeam->id])) {
+                    continue;
+                }
+
+                $semiScore = $lctTeam->scores->first(fn ($s) => stripos((string) $s->round_name, 'semi') !== false || stripos((string) $s->round_name, 'babak 2') !== false);
+                $prelimScore = $lctTeam->scores->first(fn ($s) => stripos((string) $s->round_name, 'penyisihan') !== false || stripos((string) $s->round_name, 'babak 1') !== false || $s->round_name === 'Utama');
+                $pickedScore = $semiScore ?? $prelimScore ?? $lctTeam->scores->first();
+
+                if ($pickedScore && $pickedScore->final_score !== null && ! $pickedScore->is_disqualified) {
+                    $remainingEntries[] = [
+                        'team_id' => $lctTeam->id,
+                        'stage_priority' => $semiScore ? 2 : 1,
+                        'final_score' => (float) $pickedScore->final_score,
+                        'time_seconds' => $pickedScore->score_details['time_seconds'] ?? self::parseTimeToSeconds($pickedScore->time_recorded) ?? 999999,
+                        'score' => $pickedScore,
+                    ];
+                } else {
+                    $lctOfficialByTeam[$lctTeam->id] = [
+                        'rank' => null,
+                        'award_title' => null,
+                        'final_score' => $pickedScore?->final_score,
+                        'round_name' => $pickedScore?->round_name,
+                        'score' => $pickedScore,
+                    ];
+                }
+            }
+
+            usort($remainingEntries, function (array $a, array $b): int {
+                if ($a['stage_priority'] !== $b['stage_priority']) {
+                    return $b['stage_priority'] <=> $a['stage_priority'];
+                }
+                if ($a['final_score'] !== $b['final_score']) {
+                    return $b['final_score'] <=> $a['final_score'];
+                }
+
+                return $a['time_seconds'] <=> $b['time_seconds'];
+            });
+
+            $nextRank = max(6, $maxWinnerRank + 1);
+            foreach ($remainingEntries as $entry) {
+                $lctOfficialByTeam[$entry['team_id']] = [
+                    'rank' => $nextRank++,
+                    'award_title' => null,
+                    'final_score' => $entry['final_score'],
+                    'round_name' => $entry['score']->round_name,
+                    'score' => $entry['score'],
                 ];
             }
         }
