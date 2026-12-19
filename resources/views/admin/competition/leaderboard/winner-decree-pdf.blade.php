@@ -156,7 +156,12 @@
                             <tr>
                                 <td class="center">{{ $row['no'] }}.</td>
                                 <td class="center bold">{{ $row['rank_label'] }}</td>
-                                <td class="bold">{{ $row['school_name'] }}</td>
+                                <td class="bold">
+                                    <div>{{ $row['school_name'] }}</div>
+                                    @if(!empty($row['team_label']))
+                                        <div style="font-size: 8.5pt; font-weight: normal; color: #334155; margin-top: 2px;">{{ $row['team_label'] }}</div>
+                                    @endif
+                                </td>
                                 @if($config['show_members'])
                                     <td>
                                         @if(!empty($row['members']))

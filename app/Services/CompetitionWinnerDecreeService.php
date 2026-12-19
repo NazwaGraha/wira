@@ -189,15 +189,30 @@ class CompetitionWinnerDecreeService
                 ->values();
 
             $topRanked = $officialScores
-                ->filter(fn ($score) => $score->rank !== null && (int) $score->rank >= 1 && (int) $score->rank <= $maxRank)
+                ->filter(function ($score) use ($maxRank): bool {
+                    $resolvedRank = (int) ($score->official_rank ?? $score->rank ?? 0);
+
+                    return $resolvedRank >= 1 && $resolvedRank <= $maxRank;
+                })
                 ->take($maxRank)
                 ->values();
 
             $rows = [];
             for ($r = 1; $r <= $maxRank; $r++) {
-                $score = $topRanked->firstWhere('rank', $r);
+                $score = $topRanked->first(fn ($s) => (int) ($s->official_rank ?? $s->rank ?? 0) === $r);
                 $team = $score?->team;
-                $schoolName = $team?->registration?->school_name ?: ($team?->team_name ?: '');
+                $schoolName = trim((string) ($team?->registration?->school_name ?: ($team?->team_name ?: '')));
+                $teamLabel = trim((string) ($team?->team_label ?? ''));
+                if ($teamLabel === '' && $team) {
+                    $rawTeamName = trim((string) ($team->team_name ?? ''));
+                    if ($rawTeamName !== '' && strcasecmp($rawTeamName, $schoolName) !== 0) {
+                        if ($schoolName !== '' && stripos($rawTeamName, $schoolName) === 0) {
+                            $teamLabel = trim(ltrim(substr($rawTeamName, strlen($schoolName)), ' -–—•|/()'));
+                        } else {
+                            $teamLabel = $rawTeamName;
+                        }
+                    }
+                }
                 $members = ($team && $config['show_members']) ? $this->extractMemberNames($team) : [];
 
                 $rows[] = [
@@ -212,7 +227,7 @@ class CompetitionWinnerDecreeService
                         default => 'Peringkat '.$r,
                     },
                     'school_name' => $schoolName !== '' ? $schoolName : '-',
-                    'team_label' => $team?->team_label ?: '',
+                    'team_label' => $teamLabel,
                     'members' => $members,
                     'final_score' => $score?->final_score,
                 ];
@@ -740,6 +755,11 @@ class CompetitionWinnerDecreeService
                 }
 
                 foreach ($sub['rows'] as $row) {
+                    $schoolLines = [$row['school_name']];
+                    if (! empty($row['team_label'])) {
+                        $schoolLines[] = $row['team_label'];
+                    }
+
                     if ($config['show_members']) {
                         $memberLines = ! empty($row['members'])
                             ? array_map(fn ($name, $idx) => ($idx + 1).'. '.$name, $row['members'], array_keys($row['members']))
@@ -748,14 +768,14 @@ class CompetitionWinnerDecreeService
                         $rowsXml .= '<w:tr><w:trPr><w:cantSplit/></w:trPr>'
                             .$cell([$row['no'].'.'], 700, false, 'center', false)
                             .$cell([$row['rank_label']], 1500, true, 'center', false)
-                            .$cell([$row['school_name']], 3400, false, 'left', false)
+                            .$cell($schoolLines, 3400, false, 'left', false)
                             .$cell($memberLines, 4000, false, 'left', false)
                             .'</w:tr>';
                     } else {
                         $rowsXml .= '<w:tr><w:trPr><w:cantSplit/></w:trPr>'
                             .$cell([$row['no'].'.'], 800, false, 'center', false)
                             .$cell([$row['rank_label']], 2200, true, 'center', false)
-                            .$cell([$row['school_name']], 6600, false, 'left', false)
+                            .$cell($schoolLines, 6600, false, 'left', false)
                             .'</w:tr>';
                     }
                 }

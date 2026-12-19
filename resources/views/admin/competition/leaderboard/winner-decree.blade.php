@@ -421,7 +421,12 @@
                                                 <tr>
                                                     <td class="border border-slate-400 px-2.5 py-1.5 text-center align-top">{{ $row['no'] }}.</td>
                                                     <td class="border border-slate-400 px-2.5 py-1.5 text-center font-bold align-top">{{ $row['rank_label'] }}</td>
-                                                    <td class="border border-slate-400 px-3 py-1.5 font-bold align-top">{{ $row['school_name'] }}</td>
+                                                    <td class="border border-slate-400 px-3 py-1.5 font-bold align-top">
+                                                        <div>{{ $row['school_name'] }}</div>
+                                                        @if(!empty($row['team_label']))
+                                                            <div class="text-[11px] font-medium text-slate-600 mt-0.5">{{ $row['team_label'] }}</div>
+                                                        @endif
+                                                    </td>
                                                     @if($config['show_members'])
                                                         <td class="border border-slate-400 px-3 py-1.5 align-top">
                                                             @if(!empty($row['members']))
