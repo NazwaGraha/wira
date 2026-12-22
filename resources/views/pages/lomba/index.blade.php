@@ -86,11 +86,6 @@
                                 <span>Papan Skor & Klasemen Akhir</span>
                             </a>
 
-                            <a href="{{ route('lomba.status') }}" class="w-full sm:w-auto bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 hover:text-white px-6 py-3 rounded-xl font-bold transition flex items-center justify-center gap-2 text-xs sm:text-sm">
-                                <i class="fa-solid fa-id-card text-rose-400"></i>
-                                <span>Cek Status & Unduh Sertifikat</span>
-                            </a>
-
                             <button type="button" onclick="openInfoModal()" class="w-full sm:w-auto bg-slate-800/80 hover:bg-slate-700 border border-slate-700 text-slate-300 hover:text-white px-5 py-3 rounded-xl font-bold transition flex items-center justify-center gap-2 text-xs sm:text-sm cursor-pointer">
                                 <i class="fa-solid fa-folder-open text-blue-400"></i>
                                 <span>Arsip Informasi</span>
