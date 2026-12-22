@@ -70,6 +70,9 @@ class WiraKnowledgeSyncService
         // 11. Info Lomba PMR (Sua Bhakti Berkarya & Cabang Lomba)
         $topics[] = $this->buildCompetitionTopic();
 
+        // 11b. Hasil Resmi Pemenang & Juara Umum Lomba PMR (Langsung dari Database)
+        $topics[] = $this->buildCompetitionWinnersTopic();
+
         // 12. Layanan Donor Darah Sukarela & Stok Darah
         $topics[] = $this->buildBloodDonationTopic();
 
@@ -589,25 +592,45 @@ class WiraKnowledgeSyncService
      */
     protected function buildCompetitionTopic(): array
     {
-        $title = 'Lomba Ketangkasan PMR Wira Tingkat Jawa Barat (Sua Bhakti Berkarya)';
-        $feeInfo = 'Rp 150.000 / Regu';
+        $title = 'Lomba PMR Sua Bhakti Berkarya — PMR Wira SMAN 1 Ciawi';
         $location = 'Kampus SMA Negeri 1 Ciawi, Bogor';
-        $categoriesList = 'Pertolongan Pertama (PP), Pasang Tandu Darurat Cepat, Traveling Kepalangmerahan, Video & Poster Kemanusiaan.';
+        $dateRange = '-';
+        $statusText = 'Lihat informasi terbaru di https://pmrwirasmanic.or.id/lomba';
+        $categoriesSummary = [];
 
         try {
             if (Schema::hasTable('competition_events')) {
-                $event = CompetitionEvent::where('is_active', true)->first() ?: CompetitionEvent::first();
+                $event = CompetitionEvent::where('is_active', true)->first() ?: CompetitionEvent::latest('id')->first();
                 if ($event) {
                     $title = $event->title;
                     $location = $event->location ?: $location;
-                    if ($event->registration_fee > 0) {
-                        $feeInfo = 'Rp '.number_format($event->registration_fee, 0, ',', '.').' / Regu';
+                    if ($event->start_date) {
+                        $dateRange = $event->start_date->translatedFormat('d F Y');
+                        if ($event->end_date && ! $event->end_date->isSameDay($event->start_date)) {
+                            $dateRange .= ' s.d. '.$event->end_date->translatedFormat('d F Y');
+                        }
                     }
 
+                    $displayState = $event->getDisplayState();
+                    $statusText = match ($displayState) {
+                        'active' => $event->is_registration_open ? 'Event Aktif & Pendaftaran Sedang Dibuka' : 'Event Aktif (Pendaftaran Ditutup)',
+                        'teaser' => 'Segera Hadir (Coming Soon)',
+                        default => 'Event Telah Selesai — Hasil Resmi & Pengumuman Pemenang Tersedia di /lomba/pengumuman-juara',
+                    };
+
                     if (Schema::hasTable('competition_categories')) {
-                        $cats = CompetitionCategory::where('competition_event_id', $event->id)->where('is_active', true)->get();
-                        if ($cats->isNotEmpty()) {
-                            $categoriesList = $cats->pluck('name')->implode(', ');
+                        $cats = CompetitionCategory::where('competition_event_id', $event->id)
+                            ->where('is_active', true)
+                            ->orderBy('level')
+                            ->orderBy('order_position')
+                            ->get()
+                            ->groupBy('level');
+
+                        foreach (['Mula', 'Madya', 'Wira'] as $lvl) {
+                            if ($cats->has($lvl)) {
+                                $names = $cats->get($lvl)->map(fn ($c) => $c->name.($c->gender_category && $c->gender_category !== 'Umum' ? " ({$c->gender_category})" : ''))->implode(', ');
+                                $categoriesSummary[] = "  • Tingkat {$lvl}: {$names}";
+                            }
                         }
                     }
                 }
@@ -615,33 +638,116 @@ class WiraKnowledgeSyncService
         } catch (\Throwable $e) {
         }
 
-        $content = "INFORMASI LOMBA PMR: {$title}\n"
+        $catText = ! empty($categoriesSummary)
+            ? implode("\n", $categoriesSummary)
+            : '  • Cabang lomba dapat dilihat pada halaman resmi https://pmrwirasmanic.or.id/lomba';
+
+        $content = "INFORMASI LOMBA PMR TERBARU: {$title}\n"
+            ."• Status Event: {$statusText}\n"
+            ."• Tanggal Pelaksanaan: {$dateRange}\n"
             ."• Lokasi: {$location}\n"
-            ."• Biaya Registrasi: {$feeInfo}\n"
-            ."• Tingkatan Peserta yang Dipertandingkan:\n"
-            ."  1. Tingkat PMR Madya: Jenjang SMP / MTs sederajat.\n"
-            ."  2. Tingkat PMR Wira: Jenjang SMA / SMK / MA sederajat (wilayah Jawa Barat & Jabodetabek).\n"
-            ."• Cabang Lomba yang Dipertandingkan (7 Cabang Lomba Utama):\n"
-            ."  1. Lomba Pertolongan Pertama (LPP) Putra & Putri (Simulasi kasus medis gawat darurat, penanganan fraktur, pendarahan, evakuasi, dan kompresi).\n"
-            ."  2. Lomba Ketangkasan Tandu Reguler (LKTR) Putra & Putri (Kecepatan, kerapian simpul jangkar, kekuatan, dan presisi perakitan tandu darurat).\n"
-            ."  3. Lomba Ketangkasan Tandu Tutup Mata (LKTTM) (Uji kekompakan dan ketelitian membuat tandu darurat dalam kondisi mata tertutup blindfold).\n"
-            ."  4. Lomba Cepat Tepat Kepalangmerahan (LCT) (Adu wawasan seputar 7 Prinsip Palang Merah, Hukum Humaniter Internasional, dan sejarah kepalangmerahan).\n"
-            ."  5. Olimpiade Teori Medis & Kepalangmerahan (Ujian komprehensif tertulis materi medis P3K dasar, anatomi tubuh, dan penanganan bencana).\n"
-            ."  6. Mading Kreasi 3D & Desain Poster Digital Kemanusiaan (Kreativitas kampanye donor darah sukarela dan edukasi mitigasi kebencanaan).\n"
-            ."  7. Kontingen & Regu Terfavorit / Relawan Teladan (Penilaian sportivitas regu, yel-yel, dan kedisiplinan korsa selama ajang kompetisi).\n"
-            ."• Syarat & Ketentuan Peserta:\n"
-            ."  1. Anggota aktif PMR Madya (SMP/MTs) atau PMR Wira (SMA/SMK/MA).\n"
-            ."  2. Membawa Surat Tugas/Mandat resmi dari Kepala Sekolah / Pembina.\n"
-            ."  3. Melampirkan Kartu Pelajar atau Surat Keterangan Siswa.\n"
-            ."  4. Pas foto 3x4 berseragam PMR lengkap syal (Madya syal biru, Wira syal kuning).\n"
-            ."  5. Mendaftar online di menu Lomba PMR website https://pmrwirasmanic.or.id/lomba.\n"
-            .'  6. Melunasi administrasi dan membawa perlengkapan teknis mandiri.';
+            ."• Cabang Lomba Resmi (Mula, Madya, Wira):\n{$catText}\n"
+            .'• Halaman Resmi: https://pmrwirasmanic.or.id/lomba & Pengumuman Pemenang: https://pmrwirasmanic.or.id/lomba/pengumuman-juara';
 
         return [
             'id' => 'lomba_pmr_info',
             'category' => 'lomba',
-            'title' => 'Informasi Lomba PMR, Cabang Lomba & Tingkatan Peserta',
-            'keywords' => ['lomba', 'sua bhakti', 'syarat lomba', 'daftar lomba', 'kategori lomba', 'cabang lomba', 'tingkatan', 'madya', 'wira', 'biaya lomba', 'juklak', 'juknis', 'kompetisi'],
+            'title' => 'Informasi Resmi Lomba PMR & Cabang Lomba (Data Database Aktual)',
+            'keywords' => ['lomba', 'sua bhakti', 'syarat lomba', 'daftar lomba', 'kategori lomba', 'cabang lomba', 'tingkatan', 'mula', 'madya', 'wira', 'biaya lomba', 'juklak', 'juknis', 'kompetisi'],
+            'content' => $content,
+        ];
+    }
+
+    /**
+     * Topik 11b: Hasil Resmi Pemenang & Juara Umum Lomba PMR (Sinkron Langsung dari Database)
+     */
+    protected function buildCompetitionWinnersTopic(): array
+    {
+        $lines = [];
+        $eventTitle = 'Sua Bhakti Berkarya';
+
+        try {
+            if (Schema::hasTable('competition_events') && Schema::hasTable('competition_categories')) {
+                $event = CompetitionEvent::where('is_active', true)->first() ?: CompetitionEvent::latest('id')->first();
+                if ($event) {
+                    $eventTitle = $event->title.($event->start_date ? ' ('.$event->start_date->format('Y').')' : '');
+                    $lines[] = "HASIL RESMI PEMENANG & JUARA UMUM {$eventTitle}:";
+
+                    foreach (['Mula', 'Madya', 'Wira'] as $lvl) {
+                        $cats = CompetitionCategory::where('competition_event_id', $event->id)
+                            ->where('level', $lvl)
+                            ->where('is_active', true)
+                            ->orderBy('order_position')
+                            ->get();
+
+                        $schoolPoints = [];
+                        $catSummaries = [];
+
+                        foreach ($cats as $cat) {
+                            $winners = $cat->getWinners()->take(5)->values();
+                            if ($winners->isEmpty()) {
+                                continue;
+                            }
+
+                            $wParts = [];
+                            foreach ($winners as $w) {
+                                $r = (int) ($w->official_rank ?? $w->rank ?? 0);
+                                if ($r < 1 || $r > 5) {
+                                    continue;
+                                }
+                                $school = trim((string) preg_replace('/\s*\([A-Za-z0-9\s]+\)$/', '', $w->team?->registration?->school_name ?? $w->team?->team_name ?? '-'));
+                                $pts = $cat->getPointsForRank($r);
+                                $schoolPoints[$school] = ($schoolPoints[$school] ?? 0) + $pts;
+
+                                $rLbl = match ($r) {
+                                    1 => 'J1',
+                                    2 => 'J2',
+                                    3 => 'J3',
+                                    4 => 'H1',
+                                    5 => 'H2',
+                                    default => "R{$r}",
+                                };
+                                $wParts[] = "{$rLbl}: {$school}";
+                            }
+
+                            if (! empty($wParts)) {
+                                $cLabel = $cat->name.($cat->gender_category && $cat->gender_category !== 'Umum' ? " {$cat->gender_category}" : '');
+                                $catSummaries[] = "    - {$cLabel}: ".implode(' | ', $wParts);
+                            }
+                        }
+
+                        arsort($schoolPoints);
+                        $topOverall = array_slice($schoolPoints, 0, 3, true);
+                        if (! empty($topOverall) || ! empty($catSummaries)) {
+                            $lines[] = "• TINGKAT {$lvl}:";
+                            if (! empty($topOverall)) {
+                                $juStr = [];
+                                $rankNo = 1;
+                                foreach ($topOverall as $sch => $pts) {
+                                    $juStr[] = "Juara Umum {$rankNo}: {$sch} ({$pts} poin)";
+                                    $rankNo++;
+                                }
+                                $lines[] = '  - '.implode('; ', $juStr);
+                            }
+                            foreach ($catSummaries as $cs) {
+                                $lines[] = $cs;
+                            }
+                        }
+                    }
+                }
+            }
+        } catch (\Throwable $e) {
+        }
+
+        $content = count($lines) > 1
+            ? implode("\n", $lines)."\n• Rujukan resmi lengkap: https://pmrwirasmanic.or.id/lomba/pengumuman-juara"
+            : 'Hasil pemenang lomba resmi akan ditampilkan otomatis setelah dewan juri menyelesaikan penilaian pada https://pmrwirasmanic.or.id/lomba/pengumuman-juara.';
+
+        return [
+            'id' => 'hasil_pemenang_lomba_resmi',
+            'category' => 'lomba',
+            'title' => "Hasil Resmi Pemenang & Juara Umum {$eventTitle}",
+            'keywords' => ['pemenang', 'juara umum', 'hasil lomba', 'pengumuman pemenang', 'siapa juara', 'juara 1', 'juara 2', 'juara 3', 'harapan 1', 'harapan 2', 'sua bhakti berkarya'],
             'content' => $content,
         ];
     }
@@ -782,6 +888,20 @@ class WiraKnowledgeSyncService
                 'title' => 'Pertolongan Pertama Pasien Pingsan (Sinkop) & Posisi Syok',
                 'keywords' => ['pingsan', 'syok', 'sinkop', 'upacara', 'tidak sadar', 'shock position'],
                 'content' => "Penanganan Pasien Pingsan (Sinkop) Saat Upacara:\n1. Bawa ke tempat teduh dan berventilasi baik (Ruang UKS).\n2. Baringkan terlentang di permukaan datar.\n3. Longgarkan pakaian, dasi, ikat pinggang, dan kaus kaki.\n4. Tinggikan kedua kaki setinggi 20-30 cm (posisi syok) agar suplai darah kembali ke otak.\n5. Pastikan jalan napas terbuka dan beri minum manis hangat saat sadar penuh.\n🚨 Penting: Segera hubungi tim medis, ruang UKS, atau fasilitas kesehatan terdekat selagi langkah pertolongan pertama ini dilakukan.",
+            ],
+            [
+                'id' => 'kesehatan_umum_demam_dehidrasi_mimisan',
+                'category' => 'kesehatan_umum',
+                'title' => 'Penanganan Kesehatan Umum: Demam, Dehidrasi, Mimisan & Luka Terbuka',
+                'keywords' => ['demam', 'panas', 'dehidrasi', 'oralit', 'mimisan', 'epistaksis', 'luka terbuka', 'perdarahan', 'tet', 'kesehatan umum', 'diare'],
+                'content' => "Panduan Kesehatan Umum Standar PMI/WHO:\n• Demam (Suhu > 37,5°C): Istirahat cukup, minum air putih lebih banyak, kompres hangat di dahi/ketiak/lipatan paha, kenakan pakaian tipis. Segera ke dokter jika demam > 3 hari atau > 39°C.\n• Mimisan (Epistaksis): Duduk tegak dengan kepala sedikit menunduk ke depan (JANGAN mendongak agar darah tidak masuk tenggorokan), pencet cuping hidung lunak 10–15 menit, bernapas lewat mulut, kompres dingin pangkal hidung.\n• Luka Terbuka & Perdarahan: Terapkan TET (Tekan langsung dengan kassa steril, Elevasi/tinggikan anggota tubuh bila tidak patah, Titik tekan arteri bila perdarahan hebat). Bersihkan sekitar luka dengan air mengalir & antiseptik.\n• Dehidrasi & Diare: Berikan cairan oralit / air putih sedikit demi sedikit namun sering untuk mengganti cairan dan elektrolit tubuh.\n🚨 Penting: Segera hubungi tim medis, ruang UKS (0838-7250-6817), atau fasilitas kesehatan terdekat bila gejala memburuk.",
+            ],
+            [
+                'id' => 'kesehatan_remaja_gizi_anemia_phbs',
+                'category' => 'kesehatan_umum',
+                'title' => 'Kesehatan Remaja (RSPS): Gizi Seimbang, Anemia, TTD & 6 Langkah Cuci Tangan WHO',
+                'keywords' => ['gizi seimbang', 'isi piringku', 'anemia', 'ttd', 'tablet tambah darah', 'phbs', 'cuci tangan', 'who', 'kesehatan remaja', 'rsps', 'kesehatan mental'],
+                'content' => "Edukasi Kesehatan Remaja & PHBS (Standar Kemenkes & PMI):\n• Gizi Seimbang (Isi Piringku): 1/3 makanan pokok (karbohidrat), 1/3 sayuran, 1/6 lauk pauk (protein), dan 1/6 buah-buahan, ditambah minum air putih minimal 8 gelas/hari.\n• Pencegahan Anemia Remaja Putri: Konsumsi 1 Tablet Tambah Darah (TTD) setiap minggu bersama air putih/vitamin C (hindari minum bersamaan dengan teh/kopi/susu).\n• 6 Langkah Cuci Tangan Pakai Sabun (WHO): Telapak tangan → Punggung tangan → Sela-sela jari → Buku-buku jari mengunci → Ibu jari memutar → Ujung kuku di telapak tangan (minimal 20–40 detik).\n• Kesehatan Mental Remaja: Tidur 7–9 jam/malam, olahraga teratur, kelola stres secara sehat, dan terbuka bercerita kepada guru BK/pembina/orang tua bila merasa tertekan.",
             ],
             [
                 'id' => 'p3k_kejang_kejang',

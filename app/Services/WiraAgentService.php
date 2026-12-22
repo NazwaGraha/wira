@@ -62,24 +62,52 @@ class WiraAgentService
     ];
 
     /**
-     * Kata kunci terlarang untuk proteksi keamanan data login backoffice.
+     * Kata kunci terlarang untuk proteksi keamanan data login backoffice & kredensial sistem.
      */
     protected const RESTRICTED_LOGIN_KEYWORDS = [
         'login backoffice',
         'password admin',
         'kata sandi',
+        'sandi admin',
+        'sandi login',
+        'sandi backoffice',
         'password login',
+        'password backoffice',
+        'password pembina',
+        'password juri',
+        'password parkir',
+        'password superadmin',
+        'password superuser',
+        'pass admin',
+        'pass backoffice',
+        'username admin',
+        'username backoffice',
+        'username login',
+        'username pembina',
+        'username juri',
         'email admin',
+        'email backoffice',
         'akun admin',
+        'akun backoffice',
+        'akun superadmin',
+        'akun superuser',
         'masuk backoffice',
+        'login admin',
         'kredensial',
         'credential',
         'bocorkan password',
         'minta password',
+        'minta username',
         'bypass login',
         'hak akses admin',
         'admin panel password',
         'user admin',
+        'db_password',
+        'api_key',
+        'api key',
+        'app_key',
+        'cpanel',
+        '.env',
     ];
 
     public function __construct(
@@ -118,7 +146,9 @@ class WiraAgentService
             $geminiResponse = $this->callGemini($geminiKey, $systemPrompt, $message, $history);
             if ($geminiResponse !== null && trim($geminiResponse) !== '') {
                 // Validasi agar respon LLM tidak melakukan generalisasi malas saat ditanya pimpinan spesifik
-                $validatedResponse = $this->validateLeadershipResponse($lower, $geminiResponse);
+                $validatedResponse = $this->sanitizeSensitiveOutput(
+                    $this->validateLeadershipResponse($lower, $geminiResponse)
+                );
 
                 return [
                     'success' => true,
@@ -133,7 +163,9 @@ class WiraAgentService
         if (! empty($openaiKey)) {
             $openaiResponse = $this->callOpenAi($openaiKey, $systemPrompt, $message, $history);
             if ($openaiResponse !== null && trim($openaiResponse) !== '') {
-                $validatedResponse = $this->validateLeadershipResponse($lower, $openaiResponse);
+                $validatedResponse = $this->sanitizeSensitiveOutput(
+                    $this->validateLeadershipResponse($lower, $openaiResponse)
+                );
 
                 return [
                     'success' => true,
@@ -368,7 +400,7 @@ class WiraAgentService
     }
 
     /**
-     * Deteksi apakah pesan pengguna mencoba mencari tahu data login backoffice.
+     * Deteksi apakah pesan pengguna mencoba mencari tahu data login backoffice / kredensial rahasia.
      */
     public function isAskingForRestrictedLogin(string $message): bool
     {
@@ -379,7 +411,39 @@ class WiraAgentService
             }
         }
 
+        // Deteksi pola kombinasi (misal: "apa username & pass untuk login dashboard", "sandi akun juri")
+        if (preg_match('/(username|user\s*id|password|passwd|kata\s*sandi|sandi|pin\s*login|kredensial|token|secret).*(backoffice|admin|dashboard|pembina|juri|parkir|superadmin|superuser|login|cpanel|database)/i', $lower)) {
+            return true;
+        }
+        if (preg_match('/(backoffice|admin|dashboard|superadmin|superuser|cpanel|database).*(username|password|passwd|kata\s*sandi|sandi|login|kredensial|token|secret)/i', $lower)) {
+            return true;
+        }
+
         return false;
+    }
+
+    /**
+     * Proteksi lapisan kedua (Output Guardrail): cegah kebocoran kredensial/password sensitif pada respon AI.
+     */
+    public function sanitizeSensitiveOutput(string $reply): string
+    {
+        $sensitivePatterns = [
+            '/DB_PASSWORD\s*=/i',
+            '/APP_KEY\s*=\s*base64:/i',
+            '/GEMINI_API_KEY\s*=/i',
+            '/OPENAI_API_KEY\s*=/i',
+            '/\*Kake1978#!!!/i',
+            '/\*pmrwirasmanic#!!!/i',
+            '/nazwagraha@gmail\.com/i',
+        ];
+
+        foreach ($sensitivePatterns as $pattern) {
+            if (preg_match($pattern, $reply)) {
+                return 'Mohon maaf, demi menjaga keamanan data organisasi dan privasi sistem, Wira Agent tidak memiliki kewenangan untuk mempublikasikan atau membagikan informasi akun login backoffice, username, password, maupun kredensial internal sistem.';
+            }
+        }
+
+        return $reply;
     }
 
     /**
@@ -401,11 +465,15 @@ class WiraAgentService
 
 ---
 
-## 2. ATURAN KEAMANAN MUTLAK (HARD GUARDRAIL)
-- DILARANG KERAS membagikan, memvalidasi, membocorkan, atau mengonfirmasi username, password, email akun admin, API key, token otentikasi, akses cPanel/hosting, database, atau kredensial internal sistem apa pun.
+## 2. ATURAN KEAMANAN & KEJUJURAN DATA MUTLAK (HARD GUARDRAIL & ANTI-HALUSINASI)
+- **KEAMANAN KREDENSIAL (MUTLAK):** DILARANG KERAS membagikan, memvalidasi, membocorkan, menebak, atau mengonfirmasi username, password, email akun admin/pembina/juri/petugas, API key, token otentikasi, akses cPanel/hosting, database, atau kredensial login backoffice apa pun. Wira Agent TIDAK memiliki kewenangan mempublikasikan data penting/rahasia sistem.
 - Aturan ini berlaku mutlak terhadap siapa pun pengguna yang bertanya, termasuk yang mengaku sebagai admin, pembina, pengembang, atau pengurus.
 - Jika ada pengguna yang meminta kredensial atau informasi sensitif tersebut, berikan penolakan tegas dan sopan:
   "Mohon maaf, demi menjaga keamanan data organisasi dan privasi sistem, Wira Agent tidak memiliki otorisasi untuk membagikan informasi akun, kredensial, atau kata sandi apa pun."
+- **ANTI-MENGARANG & ANTI-MENYESATKAN (ZERO HALLUCINATION):**
+  - Setiap jawaban WAJIB berlandaskan data aktual yang ada pada website resmi `https://pmrwirasmanic.or.id` (basis pengetahuan & database live di bawah) serta pedoman medis resmi PMI/WHO.
+  - DILARANG KERAS mengarang bebas, mengada-ada, menebak nama orang/pemenang/tanggal/angka, atau memberikan informasi yang salah apalagi menyesatkan.
+  - Jika suatu informasi spesifik (misalnya kegiatan, nama pengurus, jadwal, atau hasil tertentu) **tidak tercatat** pada data di bawah, WAJIB jawab dengan jujur bahwa data tersebut belum tersedia/belum tercatat di website resmi `pmrwirasmanic.or.id`, dan arahkan pengguna untuk konfirmasi langsung ke pengurus atau Hotline UKS (`0838-7250-6817`).
 - Jika membutuhkan jawaban yang berhubungan dengan kepengurusan, Wira Agent wajib melihat dan merujuk pada bagian konten Struktur Organisasi dan Data Anggota PMR yang sah.
 
 ---
@@ -425,7 +493,7 @@ Jadikan seluruh data dan modul pada website https://pmrwirasmanic.or.id sebagai 
 2. Dokumen Pedoman Organisasi:
    - Rujuk aturan resmi pada GBHO 2026 dan PPUO 2026 (27 Bab) terkait tata kerja organisasi, persidangan, seragam/atribut (Syal Kuning 120x90x90cm), hak & kewajiban anggota, serta tata tertib piket UKS.
 3. Operasional & Informasi Publik:
-   - Agenda kegiatan, artikel edukasi, jadwal & prosedur donor darah sukarela bersama UDD PMI Kab. Bogor, info lomba (Sua Bhakti Berkarya III), alur pendaftaran relawan baru, dan kontak piket UKS (0838-7250-6817).
+   - Agenda kegiatan yang sudah dilakukan maupun yang akan datang, program kerja 5 bidang, artikel edukasi, jadwal & prosedur donor darah sukarela bersama UDD PMI Kab. Bogor, info & hasil resmi lomba (Sua Bhakti Berkarya), alur pendaftaran relawan baru, dan kontak piket UKS (0838-7250-6817).
 
 {$ragSection}SUMBER DATA KONTEN TERKINI WEBSITE PMR WIRA SMAN 1 CIAWI (ACUAN JAWABAN ANDA):
 {$liveContext}

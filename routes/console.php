@@ -16,5 +16,6 @@ Artisan::command('inspire', function () {
 Schedule::command('wira:sync-knowledge')
     ->dailyAt('00:00')
     ->timezone('Asia/Jakarta')
+    ->withoutOverlapping()
     ->appendOutputTo(storage_path('logs/wira-knowledge-sync.log'))
     ->runInBackground();
