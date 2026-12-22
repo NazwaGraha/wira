@@ -32,20 +32,20 @@
 
             <!-- Hero Card diapit oleh Maskot Harimau Putih PMR Wira SMANIC -->
             <div class="max-w-5xl mx-auto relative px-2 sm:px-4">
-                <!-- Mascot Kiri (Putri / Siswi PMR) - Desktop -->
+                <!-- Mascot Kiri (Putra / Siswa PMR) - Desktop -->
                 <div class="hidden lg:block absolute -left-12 xl:-left-16 bottom-0 z-20 pointer-events-none select-none transition-transform hover:scale-105 duration-300">
-                    <img src="{{ $mascotLeft }}" alt="Maskot PMR Putri" fetchpriority="high" decoding="sync" class="h-64 xl:h-76 w-auto drop-shadow-[0_15px_30px_rgba(0,0,0,0.7)] object-contain">
+                    <img src="{{ $mascotRight }}" alt="Maskot PMR Putra" fetchpriority="high" decoding="sync" class="h-64 xl:h-76 w-auto drop-shadow-[0_15px_30px_rgba(0,0,0,0.7)] object-contain">
                 </div>
 
-                <!-- Mascot Kanan (Putra / Siswa PMR) - Desktop -->
+                <!-- Mascot Kanan (Putri / Siswi PMR) - Desktop -->
                 <div class="hidden lg:block absolute -right-12 xl:-right-16 bottom-0 z-20 pointer-events-none select-none transition-transform hover:scale-105 duration-300">
-                    <img src="{{ $mascotRight }}" alt="Maskot PMR Putra" fetchpriority="high" decoding="sync" class="h-64 xl:h-76 w-auto drop-shadow-[0_15px_30px_rgba(0,0,0,0.7)] object-contain">
+                    <img src="{{ $mascotLeft }}" alt="Maskot PMR Putri" fetchpriority="high" decoding="sync" class="h-64 xl:h-76 w-auto drop-shadow-[0_15px_30px_rgba(0,0,0,0.7)] object-contain">
                 </div>
 
                 <!-- Mascots Mobile & Tablet (Tampil di Kiri & Kanan Atas Kartu) -->
                 <div class="flex lg:hidden items-end justify-between px-4 sm:px-6 -mb-4 relative z-20 pointer-events-none">
-                    <img src="{{ $mascotLeft }}" alt="Maskot PMR Putri" class="w-16 sm:w-20 h-auto drop-shadow-[0_10px_20px_rgba(0,0,0,0.6)] object-contain -rotate-3">
-                    <img src="{{ $mascotRight }}" alt="Maskot PMR Putra" class="w-16 sm:w-20 h-auto drop-shadow-[0_10px_20px_rgba(0,0,0,0.6)] object-contain rotate-3">
+                    <img src="{{ $mascotRight }}" alt="Maskot PMR Putra" class="w-16 sm:w-20 h-auto drop-shadow-[0_10px_20px_rgba(0,0,0,0.6)] object-contain -rotate-3">
+                    <img src="{{ $mascotLeft }}" alt="Maskot PMR Putri" class="w-16 sm:w-20 h-auto drop-shadow-[0_10px_20px_rgba(0,0,0,0.6)] object-contain rotate-3">
                 </div>
 
                 <!-- Central Off-Season Status Card -->
@@ -1039,20 +1039,20 @@
                 <div class="mt-10 sm:mt-14 max-w-5xl mx-auto relative px-2 sm:px-4">
 
                     @if($event->isCountdownMascotVisible())
-                        <!-- Mascot Kiri (Gambar 2: Putri / Siswi PMR) - Desktop -->
+                        <!-- Mascot Kiri (Putra / Siswa PMR) - Desktop -->
                         <div class="hidden lg:block absolute -left-12 xl:-left-20 bottom-0 z-20 pointer-events-none select-none transition-transform hover:scale-105 duration-300">
-                            <img src="{{ $event->getCountdownMascotLeftUrl() }}" alt="Maskot PMR Putri" class="h-64 xl:h-72 w-auto drop-shadow-[0_15px_30px_rgba(0,0,0,0.7)] object-contain">
+                            <img src="{{ $event->getCountdownMascotRightUrl() }}" alt="Maskot PMR Putra" class="h-64 xl:h-72 w-auto drop-shadow-[0_15px_30px_rgba(0,0,0,0.7)] object-contain">
                         </div>
 
-                        <!-- Mascot Kanan (Gambar 3: Putra / Siswa PMR) - Desktop -->
+                        <!-- Mascot Kanan (Putri / Siswi PMR) - Desktop -->
                         <div class="hidden lg:block absolute -right-12 xl:-right-20 bottom-0 z-20 pointer-events-none select-none transition-transform hover:scale-105 duration-300">
-                            <img src="{{ $event->getCountdownMascotRightUrl() }}" alt="Maskot PMR Putra" class="h-64 xl:h-72 w-auto drop-shadow-[0_15px_30px_rgba(0,0,0,0.7)] object-contain">
+                            <img src="{{ $event->getCountdownMascotLeftUrl() }}" alt="Maskot PMR Putri" class="h-64 xl:h-72 w-auto drop-shadow-[0_15px_30px_rgba(0,0,0,0.7)] object-contain">
                         </div>
 
                         <!-- Mascots Mobile & Tablet (Tampil di Kiri & Kanan Atas Kartu) -->
                         <div class="flex lg:hidden items-end justify-between px-4 sm:px-6 -mb-4 relative z-20 pointer-events-none">
-                            <img src="{{ $event->getCountdownMascotLeftUrl() }}" alt="Maskot PMR Putri" class="w-16 sm:w-20 h-auto drop-shadow-[0_10px_20px_rgba(0,0,0,0.6)] object-contain -rotate-3">
-                            <img src="{{ $event->getCountdownMascotRightUrl() }}" alt="Maskot PMR Putra" class="w-16 sm:w-20 h-auto drop-shadow-[0_10px_20px_rgba(0,0,0,0.6)] object-contain rotate-3">
+                            <img src="{{ $event->getCountdownMascotRightUrl() }}" alt="Maskot PMR Putra" class="w-16 sm:w-20 h-auto drop-shadow-[0_10px_20px_rgba(0,0,0,0.6)] object-contain -rotate-3">
+                            <img src="{{ $event->getCountdownMascotLeftUrl() }}" alt="Maskot PMR Putri" class="w-16 sm:w-20 h-auto drop-shadow-[0_10px_20px_rgba(0,0,0,0.6)] object-contain rotate-3">
                         </div>
                     @endif
 

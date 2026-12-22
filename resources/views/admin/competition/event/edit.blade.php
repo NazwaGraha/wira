@@ -615,39 +615,39 @@
                     </div>
 
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <!-- Maskot Kiri (Putri) -->
-                        <div class="bg-rose-50/50 border border-rose-200/80 rounded-xl p-3.5 space-y-3">
+                        <!-- Maskot Kiri (Putra) -->
+                        <div class="bg-blue-50/50 border border-blue-200/80 rounded-xl p-3.5 space-y-3">
                             <div class="flex items-center justify-between">
-                                <span class="text-xs font-extrabold text-rose-900 flex items-center gap-1.5">
-                                    <i class="fa-solid fa-venus text-rose-500"></i> Maskot Kiri (Putri)
+                                <span class="text-xs font-extrabold text-blue-900 flex items-center gap-1.5">
+                                    <i class="fa-solid fa-mars text-blue-500"></i> Maskot Kiri (Putra)
                                 </span>
-                                <span class="text-[10px] font-bold text-rose-600 bg-rose-100 px-2 py-0.5 rounded-full">Sisi Kiri</span>
+                                <span class="text-[10px] font-bold text-blue-600 bg-blue-100 px-2 py-0.5 rounded-full">Sisi Kiri</span>
                             </div>
 
                             <div class="flex items-center gap-3">
-                                <img src="{{ $event->getCountdownMascotLeftUrl() }}" alt="Preview Maskot Kiri" class="w-14 h-18 object-contain rounded-lg border border-rose-200 bg-white shadow-2xs p-1">
+                                <img src="{{ $event->getCountdownMascotRightUrl() }}" alt="Preview Maskot Kiri Putra" class="w-14 h-18 object-contain rounded-lg border border-blue-200 bg-white shadow-2xs p-1">
                                 <div class="flex-1 min-w-0">
-                                    <label class="block text-[11px] font-bold text-slate-700 mb-1">Ganti Gambar Kiri</label>
-                                    <input type="file" name="countdown_mascot_left" accept="image/*" class="w-full text-[11px] text-slate-500 file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:text-[11px] file:font-bold file:bg-rose-600 file:text-white hover:file:bg-rose-700 cursor-pointer">
+                                    <label class="block text-[11px] font-bold text-slate-700 mb-1">Ganti Gambar Kiri (Putra)</label>
+                                    <input type="file" name="countdown_mascot_right" accept="image/*" class="w-full text-[11px] text-slate-500 file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:text-[11px] file:font-bold file:bg-blue-600 file:text-white hover:file:bg-blue-700 cursor-pointer">
                                     <p class="text-[10px] text-slate-400 mt-1">PNG transparan direkomendasikan</p>
                                 </div>
                             </div>
                         </div>
 
-                        <!-- Maskot Kanan (Putra) -->
-                        <div class="bg-blue-50/50 border border-blue-200/80 rounded-xl p-3.5 space-y-3">
+                        <!-- Maskot Kanan (Putri) -->
+                        <div class="bg-rose-50/50 border border-rose-200/80 rounded-xl p-3.5 space-y-3">
                             <div class="flex items-center justify-between">
-                                <span class="text-xs font-extrabold text-blue-900 flex items-center gap-1.5">
-                                    <i class="fa-solid fa-mars text-blue-500"></i> Maskot Kanan (Putra)
+                                <span class="text-xs font-extrabold text-rose-900 flex items-center gap-1.5">
+                                    <i class="fa-solid fa-venus text-rose-500"></i> Maskot Kanan (Putri)
                                 </span>
-                                <span class="text-[10px] font-bold text-blue-600 bg-blue-100 px-2 py-0.5 rounded-full">Sisi Kanan</span>
+                                <span class="text-[10px] font-bold text-rose-600 bg-rose-100 px-2 py-0.5 rounded-full">Sisi Kanan</span>
                             </div>
 
                             <div class="flex items-center gap-3">
-                                <img src="{{ $event->getCountdownMascotRightUrl() }}" alt="Preview Maskot Kanan" class="w-14 h-18 object-contain rounded-lg border border-blue-200 bg-white shadow-2xs p-1">
+                                <img src="{{ $event->getCountdownMascotLeftUrl() }}" alt="Preview Maskot Kanan Putri" class="w-14 h-18 object-contain rounded-lg border border-rose-200 bg-white shadow-2xs p-1">
                                 <div class="flex-1 min-w-0">
-                                    <label class="block text-[11px] font-bold text-slate-700 mb-1">Ganti Gambar Kanan</label>
-                                    <input type="file" name="countdown_mascot_right" accept="image/*" class="w-full text-[11px] text-slate-500 file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:text-[11px] file:font-bold file:bg-blue-600 file:text-white hover:file:bg-blue-700 cursor-pointer">
+                                    <label class="block text-[11px] font-bold text-slate-700 mb-1">Ganti Gambar Kanan (Putri)</label>
+                                    <input type="file" name="countdown_mascot_left" accept="image/*" class="w-full text-[11px] text-slate-500 file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:text-[11px] file:font-bold file:bg-rose-600 file:text-white hover:file:bg-rose-700 cursor-pointer">
                                     <p class="text-[10px] text-slate-400 mt-1">PNG transparan direkomendasikan</p>
                                 </div>
                             </div>

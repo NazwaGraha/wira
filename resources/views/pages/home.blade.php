@@ -289,8 +289,8 @@
                     @if(! $compBannerUrl)
                         <div class="relative z-10 text-center py-4 px-2">
                             <div class="flex items-end justify-center gap-2 sm:gap-3 mb-3">
-                                <img src="{{ $compEvent->getCountdownMascotLeftUrl() }}" alt="Maskot Kiri {{ $compEvent->title }}" loading="lazy" decoding="async" class="h-28 sm:h-36 w-auto object-contain drop-shadow-[0_10px_18px_rgba(0,0,0,0.45)] transition-transform duration-300 hover:scale-105">
-                                <img src="{{ $compEvent->getCountdownMascotRightUrl() }}" alt="Maskot Kanan {{ $compEvent->title }}" loading="lazy" decoding="async" class="h-28 sm:h-36 w-auto object-contain drop-shadow-[0_10px_18px_rgba(0,0,0,0.45)] transition-transform duration-300 hover:scale-105">
+                                <img src="{{ $compEvent->getCountdownMascotRightUrl() }}" alt="Maskot Putra {{ $compEvent->title }}" loading="lazy" decoding="async" class="h-28 sm:h-36 w-auto object-contain drop-shadow-[0_10px_18px_rgba(0,0,0,0.45)] transition-transform duration-300 hover:scale-105">
+                                <img src="{{ $compEvent->getCountdownMascotLeftUrl() }}" alt="Maskot Putri {{ $compEvent->title }}" loading="lazy" decoding="async" class="h-28 sm:h-36 w-auto object-contain drop-shadow-[0_10px_18px_rgba(0,0,0,0.45)] transition-transform duration-300 hover:scale-105">
                             </div>
                             <div class="text-[10px] sm:text-[11px] font-bold tracking-[0.2em] uppercase text-red-200 mb-1.5">
                                 PMR Wira SMAN 1 Ciawi
