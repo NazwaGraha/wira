@@ -147,71 +147,87 @@
             </div>
 
             <!-- =================================================================== -->
-            <!-- SELECTOR PILIHAN EDISI / TAHUN LOMBA (ARSHIV KEJUARAAN)            -->
+            <!-- IDENTITAS EDISI LOMBA & SELECTOR ARSIP KEJUARAAN                    -->
             <!-- =================================================================== -->
-            @if(isset($allEvents) && $allEvents->count() > 1)
+            @if($pastEvent)
                 <div class="max-w-4xl mx-auto mb-10 bg-white rounded-3xl p-5 sm:p-6 border border-slate-200 shadow-md">
                     <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
                         <div class="flex items-center gap-3.5">
                             <div class="w-12 h-12 rounded-2xl bg-amber-500/15 border border-amber-500/30 text-amber-600 flex items-center justify-center text-xl font-black shrink-0 shadow-xs">
-                                <i class="fa-solid fa-clock-rotate-left"></i>
+                                <i class="fa-solid fa-trophy"></i>
                             </div>
                             <div>
                                 <div class="flex items-center gap-2 flex-wrap">
-                                    <span class="text-[10px] sm:text-xs font-black uppercase tracking-wider text-slate-400">Arsip Kejuaraan Terpilih:</span>
-                                    @if($pastEvent && $pastEvent->start_date)
+                                    <span class="text-[10px] sm:text-xs font-black uppercase tracking-wider text-slate-400">Edisi Kejuaraan Resmi:</span>
+                                    @if($pastEvent->start_date)
                                         <span class="text-[11px] font-mono font-black text-red-700 bg-red-50 border border-red-200 px-2 py-0.5 rounded-md">
-                                            {{ $pastEvent->start_date->format('Y') }}
+                                            Tahun {{ $pastEvent->start_date->format('Y') }}
                                         </span>
                                     @endif
-                                    @if($pastEvent && $pastEvent->is_active)
-                                        <span class="text-[10px] font-black uppercase tracking-wider text-emerald-800 bg-emerald-100 border border-emerald-200 px-2 py-0.5 rounded-full">
-                                            Edisi Terbaru
-                                        </span>
-                                    @endif
+                                    <span class="text-[10px] font-black uppercase tracking-wider text-emerald-800 bg-emerald-100 border border-emerald-200 px-2 py-0.5 rounded-full">
+                                        Data Hasil Lomba Resmi
+                                    </span>
                                 </div>
                                 <h3 class="text-base sm:text-lg font-black text-slate-900 mt-0.5">
-                                    {{ $pastEvent->title ?? 'SUA BHAKTI BERKARYA' }}
+                                    {{ $pastEvent->title }}
                                 </h3>
-                                @if($pastEvent && $pastEvent->theme)
-                                    <p class="text-xs text-slate-500 italic mt-0.5">&ldquo;{{ $pastEvent->theme }}&rdquo;</p>
-                                @endif
-                            </div>
-                        </div>
-
-                        <!-- Dropdown & Navigasi Edisi Lomba -->
-                        <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full md:w-auto">
-                            <label for="select-edisi-lomba" class="text-xs font-bold text-slate-700 sr-only">Pilih Edisi Lomba</label>
-                            <div class="relative w-full sm:w-auto">
-                                <select id="select-edisi-lomba" onchange="window.location.href = '{{ route('lomba.index') }}?edisi=' + this.value + '#kilas-balik'" class="w-full sm:w-72 bg-slate-50 hover:bg-slate-100 border border-slate-300 text-slate-900 text-xs font-black rounded-xl px-4 py-2.5 pr-8 focus:outline-none focus:ring-2 focus:ring-red-500 cursor-pointer shadow-xs transition appearance-none">
-                                    @foreach($allEvents as $evOption)
-                                        <option value="{{ $evOption->id }}" {{ ($pastEvent && $pastEvent->id === $evOption->id) ? 'selected' : '' }}>
-                                            {{ $evOption->title }} ({{ $evOption->start_date ? $evOption->start_date->format('Y') : '-' }})
-                                        </option>
-                                    @endforeach
-                                </select>
-                                <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-3 text-slate-500">
-                                    <i class="fa-solid fa-chevron-down text-xs"></i>
+                                <div class="text-xs text-slate-500 mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5">
+                                    @if($pastEvent->start_date)
+                                        <span>
+                                            <i class="fa-regular fa-calendar text-red-500 mr-1"></i>
+                                            {{ $pastEvent->start_date->translatedFormat('d F Y') }}@if($pastEvent->end_date && !$pastEvent->end_date->isSameDay($pastEvent->start_date)) &ndash; {{ $pastEvent->end_date->translatedFormat('d F Y') }}@endif
+                                        </span>
+                                    @endif
+                                    @if($pastEvent->location)
+                                        <span><i class="fa-solid fa-location-dot text-red-500 mr-1"></i>{{ $pastEvent->location }}</span>
+                                    @endif
                                 </div>
+                                @if($pastEvent->theme)
+                                    <p class="text-xs text-slate-500 italic mt-1">&ldquo;{{ $pastEvent->theme }}&rdquo;</p>
+                                @endif
                             </div>
+                        </div>
+
+                        <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full md:w-auto">
+                            @if(isset($allEvents) && $allEvents->count() > 1)
+                                <label for="select-edisi-lomba" class="text-xs font-bold text-slate-700 sr-only">Pilih Edisi Lomba</label>
+                                <div class="relative w-full sm:w-auto">
+                                    <select id="select-edisi-lomba" onchange="window.location.href = '{{ route('lomba.index') }}?edisi=' + this.value + '#kilas-balik'" class="w-full sm:w-64 bg-slate-50 hover:bg-slate-100 border border-slate-300 text-slate-900 text-xs font-black rounded-xl px-4 py-2.5 pr-8 focus:outline-none focus:ring-2 focus:ring-red-500 cursor-pointer shadow-xs transition appearance-none">
+                                        @foreach($allEvents as $evOption)
+                                            <option value="{{ $evOption->id }}" {{ ($pastEvent && $pastEvent->id === $evOption->id) ? 'selected' : '' }}>
+                                                {{ $evOption->title }} ({{ $evOption->start_date ? $evOption->start_date->format('Y') : '-' }})
+                                            </option>
+                                        @endforeach
+                                    </select>
+                                    <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-3 text-slate-500">
+                                        <i class="fa-solid fa-chevron-down text-xs"></i>
+                                    </div>
+                                </div>
+                            @endif
+
+                            <a href="{{ route('lomba.winners') }}" class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-black shadow-sm transition whitespace-nowrap">
+                                <i class="fa-solid fa-award text-amber-300"></i>
+                                <span>Buka Pengumuman Resmi</span>
+                            </a>
                         </div>
                     </div>
 
-                    <!-- Quick Switcher Pills -->
-                    <div class="mt-4 pt-3.5 border-t border-slate-100 flex items-center gap-2 overflow-x-auto text-xs pb-1">
-                        <span class="text-slate-400 font-bold shrink-0 text-[11px]">Pintas Edisi:</span>
-                        @foreach($allEvents as $evQuick)
-                            @php
-                                $isActivePill = ($pastEvent && $pastEvent->id === $evQuick->id);
-                            @endphp
-                            <a href="{{ route('lomba.index', ['edisi' => $evQuick->id]) }}#kilas-balik" class="shrink-0 px-3 py-1 rounded-lg text-[11px] font-bold transition flex items-center gap-1.5 {{ $isActivePill ? 'bg-red-600 text-white shadow-xs' : 'bg-slate-100 hover:bg-slate-200 text-slate-700' }}">
-                                <span>{{ $evQuick->title }}</span>
-                                @if($evQuick->start_date)
-                                    <span class="opacity-75 font-mono text-[10px]">({{ $evQuick->start_date->format('Y') }})</span>
-                                @endif
-                            </a>
-                        @endforeach
-                    </div>
+                    @if(isset($allEvents) && $allEvents->count() > 1)
+                        <div class="mt-4 pt-3.5 border-t border-slate-100 flex items-center gap-2 overflow-x-auto text-xs pb-1">
+                            <span class="text-slate-400 font-bold shrink-0 text-[11px]">Pintas Edisi:</span>
+                            @foreach($allEvents as $evQuick)
+                                @php
+                                    $isActivePill = ($pastEvent && $pastEvent->id === $evQuick->id);
+                                @endphp
+                                <a href="{{ route('lomba.index', ['edisi' => $evQuick->id]) }}#kilas-balik" class="shrink-0 px-3 py-1 rounded-lg text-[11px] font-bold transition flex items-center gap-1.5 {{ $isActivePill ? 'bg-red-600 text-white shadow-xs' : 'bg-slate-100 hover:bg-slate-200 text-slate-700' }}">
+                                    <span>{{ $evQuick->title }}</span>
+                                    @if($evQuick->start_date)
+                                        <span class="opacity-75 font-mono text-[10px]">({{ $evQuick->start_date->format('Y') }})</span>
+                                    @endif
+                                </a>
+                            @endforeach
+                        </div>
+                    @endif
                 </div>
             @endif
 
@@ -243,666 +259,242 @@
             </div>
 
             <!-- =================================================================== -->
-            <!-- 1. KONTEN TINGKAT WIRA (SMA / SMK / MA SEDERAJAT)                   -->
+            <!-- KONTEN HALL OF FAME RESMI (100% DATA DATABASE — TANPA DUMMY)        -->
             <!-- =================================================================== -->
-            <div class="hall-of-fame-level-content space-y-12 mb-16" data-level="wira" id="level-section-wira">
-                
-                <!-- PODIUM JUARA UMUM WIRA -->
-                <div class="bg-gradient-to-br from-slate-900 via-red-950/40 to-slate-900 rounded-3xl p-6 sm:p-10 text-white shadow-xl border border-red-500/30 relative overflow-hidden">
-                    <div class="absolute -right-20 -top-20 w-64 h-64 bg-red-600/10 rounded-full blur-3xl pointer-events-none"></div>
-                    <div class="relative z-10">
-                        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-slate-700/80 mb-8">
-                            <div>
-                                <span class="text-red-400 font-black text-xs uppercase tracking-widest flex items-center gap-1.5 mb-1">
-                                    <i class="fa-solid fa-award"></i> TINGKAT WIRA (SMA / SMK / MA)
-                                </span>
-                                <h3 class="text-xl sm:text-3xl font-black text-white">Podium Juara Umum Tingkat Wira</h3>
-                            </div>
-                            <span class="bg-red-500/20 text-red-300 border border-red-500/40 px-3 py-1.5 rounded-xl text-xs font-bold self-start md:self-auto flex items-center gap-1.5">
-                                <i class="fa-solid fa-trophy text-amber-400"></i> Memperebutkan Piala Bergilir PMI Wira
-                            </span>
-                        </div>
+            @php
+                $hofLevelThemes = [
+                    'Wira' => [
+                        'slug' => 'wira',
+                        'subtitle' => 'SMA / SMK / MA',
+                        'podium_bg' => 'from-slate-900 via-red-950/40 to-slate-900 border-red-500/30',
+                        'glow' => 'bg-red-600/10',
+                        'label_text' => 'text-red-400',
+                        'pill' => 'bg-red-500/20 text-red-300 border-red-500/40',
+                        'trophy_label' => 'Piala Bergilir PMI Wira',
+                        'card_accent' => 'from-red-700 to-rose-800',
+                        'badge_text' => 'WIRA',
+                    ],
+                    'Madya' => [
+                        'slug' => 'madya',
+                        'subtitle' => 'SMP / MTs',
+                        'podium_bg' => 'from-slate-900 via-blue-950/50 to-slate-900 border-blue-500/30',
+                        'glow' => 'bg-blue-600/10',
+                        'label_text' => 'text-blue-400',
+                        'pill' => 'bg-blue-500/20 text-blue-300 border-blue-500/40',
+                        'trophy_label' => 'Piala Bergilir PMI Madya',
+                        'card_accent' => 'from-blue-700 to-indigo-800',
+                        'badge_text' => 'MADYA',
+                    ],
+                    'Mula' => [
+                        'slug' => 'mula',
+                        'subtitle' => 'SD / MI',
+                        'podium_bg' => 'from-slate-900 via-emerald-950/50 to-slate-900 border-emerald-500/30',
+                        'glow' => 'bg-emerald-600/10',
+                        'label_text' => 'text-emerald-400',
+                        'pill' => 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40',
+                        'trophy_label' => 'Piala Bergilir PMI Mula',
+                        'card_accent' => 'from-emerald-700 to-teal-800',
+                        'badge_text' => 'MULA',
+                    ],
+                ];
+                $editionTitleText = $pastEvent
+                    ? ($pastEvent->title . ($pastEvent->start_date ? ' (' . $pastEvent->start_date->format('Y') . ')' : ''))
+                    : 'Sua Bhakti Berkarya';
+            @endphp
 
-                        <!-- 3 Posisi Podium (Juara 2 - Juara 1 - Juara 3) -->
-                        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 items-stretch">
-                            <!-- JUARA UMUM 2 WIRA -->
-                            <div class="bg-slate-800/85 rounded-2xl p-6 border border-slate-700 flex flex-col justify-between hover:border-slate-500 transition shadow-lg">
-                                <div>
-                                    <div class="flex items-center justify-between mb-4">
-                                        <span class="px-3 py-1 rounded-full bg-slate-700 text-slate-200 text-xs font-black uppercase tracking-wider">
-                                            🥈 Juara Umum 2
-                                        </span>
-                                        <span class="text-xs font-mono text-slate-400 font-bold">WIRA</span>
-                                    </div>
-                                    <div class="w-16 h-16 rounded-2xl bg-slate-700/50 flex items-center justify-center text-3xl mx-auto mb-3 text-slate-300">
-                                        🥈
-                                    </div>
-                                    <h4 class="text-lg font-black text-white text-center">SMAN 2 CIBINONG</h4>
-                                    <p class="text-xs text-slate-400 text-center mt-1">Piala Tetap & Medali Perak Kejuaraan</p>
-                                </div>
-                                <div class="mt-6 pt-4 border-t border-slate-700/80 flex items-center justify-between text-xs">
-                                    <span class="text-slate-400 font-medium">Akumulasi Skor:</span>
-                                    <span class="font-mono font-black text-slate-200 text-base">1.320 pts</span>
-                                </div>
-                            </div>
-
-                            <!-- JUARA UMUM 1 WIRA (GOLD HIGHLIGHT) -->
-                            <div class="bg-gradient-to-b from-amber-500/20 via-slate-800 to-slate-800 rounded-3xl p-6 sm:p-7 border-2 border-amber-400 text-white flex flex-col justify-between shadow-2xl relative order-first md:order-none">
-                                <div class="absolute -top-3.5 left-1/2 -translate-x-1/2 bg-amber-400 text-slate-950 px-4 py-1 rounded-full text-xs font-black uppercase tracking-widest shadow-md flex items-center gap-1.5 whitespace-nowrap">
-                                    <i class="fa-solid fa-crown text-amber-900"></i> JUARA UMUM BERGILIR WIRA
-                                </div>
-                                <div class="pt-2">
-                                    <div class="flex items-center justify-between mb-4">
-                                        <span class="px-3 py-1 rounded-full bg-amber-400 text-slate-950 text-xs font-black uppercase tracking-wider">
-                                            🥇 Juara Umum 1
-                                        </span>
-                                        <span class="text-xs font-mono text-amber-300 font-bold">Piala Bergilir</span>
-                                    </div>
-                                    <div class="w-20 h-20 rounded-2xl bg-amber-400/20 border border-amber-400/40 flex items-center justify-center text-4xl mx-auto mb-3 text-amber-300 shadow-inner">
-                                        🏆
-                                    </div>
-                                    <h4 class="text-xl font-black text-white text-center tracking-tight">SMAN 1 KOTA BOGOR</h4>
-                                    <p class="text-xs text-amber-200 text-center mt-1">Peraih Piala Bergilir PMI Cabang Kabupaten Bogor (Wira)</p>
-                                </div>
-                                <div class="mt-6 pt-4 border-t border-amber-400/40 flex items-center justify-between text-xs">
-                                    <span class="text-amber-200 font-bold uppercase tracking-wider">Total Skor Juara:</span>
-                                    <span class="font-mono font-black text-amber-300 text-xl">1.450 pts</span>
-                                </div>
-                            </div>
-
-                            <!-- JUARA UMUM 3 WIRA -->
-                            <div class="bg-slate-800/85 rounded-2xl p-6 border border-slate-700 flex flex-col justify-between hover:border-slate-500 transition shadow-lg">
-                                <div>
-                                    <div class="flex items-center justify-between mb-4">
-                                        <span class="px-3 py-1 rounded-full bg-amber-900/40 text-amber-300 text-xs font-black uppercase tracking-wider border border-amber-800">
-                                            🥉 Juara Umum 3
-                                        </span>
-                                        <span class="text-xs font-mono text-slate-400 font-bold">WIRA</span>
-                                    </div>
-                                    <div class="w-16 h-16 rounded-2xl bg-amber-900/30 flex items-center justify-center text-3xl mx-auto mb-3 text-amber-400">
-                                        🥉
-                                    </div>
-                                    <h4 class="text-lg font-black text-white text-center">SMA PLUS PGRI CIBINONG</h4>
-                                    <p class="text-xs text-slate-400 text-center mt-1">Piala Tetap & Medali Perunggu Kejuaraan</p>
-                                </div>
-                                <div class="mt-6 pt-4 border-t border-slate-700/80 flex items-center justify-between text-xs">
-                                    <span class="text-slate-400 font-medium">Akumulasi Skor:</span>
-                                    <span class="font-mono font-black text-amber-400 text-base">1.210 pts</span>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- DAFTAR SELURUH JUARA MATA LOMBA WIRA -->
+            @foreach($hofLevelThemes as $lvlName => $theme)
                 @php
-                    $wiraCats = $categoriesByLevel->get('Wira') ?? collect();
-                    $sampleWiraJuara = [
-                        ['SMAN 1 Kota Bogor', 'SMAN 2 Cibinong', 'SMKN 1 Ciawi', 'SMAN 1 Sukaraja', 'SMA Plus PGRI', 'MAN 2 Kota Bogor'],
-                        ['SMAN 2 Cibinong', 'SMAN 1 Kota Bogor', 'SMA Kosgoro Bogor', 'SMKN 1 Ciomas', 'SMA Bina Bangsa Mandiri', 'SMAN 1 Cisarua'],
-                        ['SMAN 1 Kota Bogor', 'SMA Plus PGRI Cibinong', 'SMAN 1 Megamendung', 'SMAN 1 Dramaga', 'SMAN 3 Kota Bogor', 'SMAIT Ummul Quro'],
-                        ['SMA Plus PGRI Cibinong', 'SMAN 1 Kota Bogor', 'MAN 2 Kota Bogor', 'SMAN 2 Cibinong', 'SMA Dwiwarna', 'SMAN 1 Babakan Madang'],
-                        ['SMAN 1 Megamendung', 'SMAN 1 Kota Bogor', 'SMAN 2 Cibinong', 'SMKN 1 Ciawi', 'SMA Kornita IPB', 'SMA Regina Pacis'],
-                        ['SMKN 1 Ciawi', 'SMAN 1 Ciawi', 'SMA Bina Profesi', 'SMA Plus PGRI Cibinong', 'SMAN 1 Cigombong', 'SMK Wikrama Bogor'],
-                        ['SMAN 1 Kota Bogor', 'SMAN 2 Cibinong', 'SMA Regina Pacis', 'SMAN 1 Caringin', 'SMA IT Al-Madinah', 'SMKN 1 Bogor'],
-                        ['SMAN 2 Cibinong', 'SMAN 1 Megamendung', 'SMA Plus PGRI Cibinong', 'SMAN 1 Kota Bogor', 'SMKN 1 Ciawi', 'SMA Kosgoro Bogor'],
+                    $lvlData = ($hallOfFameByLevel ?? [])[$lvlName] ?? [
+                        'overallStandings' => collect(),
+                        'categoryResults' => [],
+                        'completedCategoriesCount' => 0,
                     ];
-                    $wiraList = $wiraCats->isNotEmpty() ? $wiraCats : collect([
-                        (object)['name' => 'Pertolongan Pertama', 'gender_category' => 'Putra', 'level' => 'Wira', 'code' => 'LPP-WIRA-PA', 'image_url' => asset('mockups/03_kegiatan.jpg')],
-                        (object)['name' => 'Pertolongan Pertama', 'gender_category' => 'Putri', 'level' => 'Wira', 'code' => 'LPP-WIRA-PI', 'image_url' => asset('mockups/03_kegiatan.jpg')],
-                        (object)['name' => 'Ketangkasan Tandu Reguler', 'gender_category' => 'Putra', 'level' => 'Wira', 'code' => 'LKTR-WIRA-PA', 'image_url' => asset('mockups/04_galeri.jpg')],
-                        (object)['name' => 'Ketangkasan Tandu Reguler', 'gender_category' => 'Putri', 'level' => 'Wira', 'code' => 'LKTR-WIRA-PI', 'image_url' => asset('mockups/04_galeri.jpg')],
-                        (object)['name' => 'Lomba Cepat Tepat (LCT)', 'gender_category' => 'Umum', 'level' => 'Wira', 'code' => 'LCT-WIRA', 'image_url' => asset('mockups/07_artikel.jpg')],
-                        (object)['name' => 'Olimpiade Kepalangmerahan', 'gender_category' => 'Umum', 'level' => 'Wira', 'code' => 'OLIM-WIRA', 'image_url' => asset('mockups/07_artikel.jpg')],
-                        (object)['name' => 'Mading Kreasi 3D', 'gender_category' => 'Umum', 'level' => 'Wira', 'code' => 'MADING-WIRA', 'image_url' => asset('mockups/01_home.jpg')],
-                        (object)['name' => 'PMR Favorite (Sosial Media)', 'gender_category' => 'Umum', 'level' => 'Wira', 'code' => 'FAV-WIRA', 'image_url' => asset('mockups/01_home.jpg')],
-                    ]);
+                    $standings = $lvlData['overallStandings'] ?? collect();
+                    $ju1 = $standings->get(0);
+                    $ju2 = $standings->get(1);
+                    $ju3 = $standings->get(2);
+                    $catResults = $lvlData['categoryResults'] ?? [];
                 @endphp
 
-                <div class="space-y-6">
-                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-200">
-                        <div>
-                            <div class="flex items-center gap-2 mb-1">
-                                <h3 class="text-xl sm:text-2xl font-black text-slate-900">Rekapitulasi Seluruh Cabang Lomba Tingkat Wira</h3>
-                                <span class="bg-red-100 text-red-800 text-[11px] font-black px-2.5 py-0.5 rounded-full border border-red-200">
-                                    {{ $wiraList->count() }} Mata Lomba
-                                </span>
-                            </div>
-                            <p class="text-xs sm:text-sm text-slate-500">Daftar pemenang Juara Utama 1, 2, 3 hingga Juara Harapan 1, 2, 3 untuk seluruh mata lomba unit SMA/SMK/MA sederajat.</p>
-                        </div>
-                        <span class="text-xs font-bold text-red-700 bg-red-50 border border-red-200 px-3 py-1.5 rounded-xl self-start sm:self-auto shadow-2xs">
-                            <i class="fa-solid fa-list-check text-red-500 mr-1"></i> Penjurian Resmi Wira
-                        </span>
-                    </div>
-
-                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                        @foreach($wiraList as $index => $cat)
-                            @php
-                                $catWins = method_exists($cat, 'getWinners') ? $cat->getWinners() : collect();
-                                $w1 = $catWins->firstWhere('official_rank', 1) ?? $catWins->firstWhere('rank', 1);
-                                $w2 = $catWins->firstWhere('official_rank', 2) ?? $catWins->firstWhere('rank', 2);
-                                $w3 = $catWins->firstWhere('official_rank', 3) ?? $catWins->firstWhere('rank', 3);
-                                $h1 = $catWins->firstWhere('official_rank', 4) ?? $catWins->firstWhere('rank', 4);
-                                $h2 = $catWins->firstWhere('official_rank', 5) ?? $catWins->firstWhere('rank', 5);
-                                $h3 = $catWins->firstWhere('official_rank', 6) ?? $catWins->firstWhere('rank', 6);
-                                $sample = $sampleWiraJuara[$index % count($sampleWiraJuara)];
-                                $imgUrl = $cat->image_url ?? asset('mockups/03_kegiatan.jpg');
-                            @endphp
-
-                            <div class="bg-white rounded-3xl border border-slate-200 shadow-md overflow-hidden flex flex-col justify-between group hover:border-red-400 transition">
+                <div class="hall-of-fame-level-content space-y-10 mb-16 {{ $theme['slug'] !== 'wira' ? 'hidden' : '' }}" data-level="{{ $theme['slug'] }}" id="level-section-{{ $theme['slug'] }}">
+                    <!-- PODIUM JUARA UMUM RESMI -->
+                    <div class="bg-gradient-to-br {{ $theme['podium_bg'] }} rounded-3xl p-6 sm:p-10 text-white shadow-xl border relative overflow-hidden">
+                        <div class="absolute -right-20 -top-20 w-64 h-64 {{ $theme['glow'] }} rounded-full blur-3xl pointer-events-none"></div>
+                        <div class="relative z-10">
+                            <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-slate-700/80 mb-8">
                                 <div>
-                                    <div class="relative h-44 sm:h-48 bg-slate-900 overflow-hidden">
-                                        <img src="{{ $imgUrl }}" alt="{{ $cat->name }}" loading="lazy" decoding="async" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
-                                        <div class="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-slate-950/30 to-transparent"></div>
-                                        <div class="absolute top-3 left-3 flex items-center gap-1.5 flex-wrap">
-                                            <span class="bg-red-600 text-white text-[10px] font-black uppercase px-2.5 py-1 rounded-lg shadow">
-                                                Wira • {{ $cat->gender_category }}
-                                            </span>
-                                            @if(!empty($cat->code))
-                                                <span class="bg-slate-900/80 backdrop-blur-xs text-slate-300 text-[10px] font-mono font-bold px-2 py-0.5 rounded-lg border border-slate-700">
-                                                    {{ $cat->code }}
+                                    <span class="{{ $theme['label_text'] }} font-black text-xs uppercase tracking-widest flex items-center gap-1.5 mb-1">
+                                        <i class="fa-solid fa-award"></i> TINGKAT {{ strtoupper($lvlName) }} ({{ $theme['subtitle'] }}) &bull; {{ $editionTitleText }}
+                                    </span>
+                                    <h3 class="text-xl sm:text-3xl font-black text-white">Podium Juara Umum Tingkat {{ $lvlName }}</h3>
+                                </div>
+                                <a href="{{ route('lomba.winners', ['level' => $lvlName]) }}" class="{{ $theme['pill'] }} border px-3.5 py-1.5 rounded-xl text-xs font-bold self-start md:self-auto flex items-center gap-1.5 hover:opacity-90 transition">
+                                    <i class="fa-solid fa-trophy text-amber-400"></i> Detail Pengumuman {{ $lvlName }} &rarr;
+                                </a>
+                            </div>
+
+                            @if($standings->isEmpty())
+                                <div class="text-center py-8 bg-slate-900/60 border border-slate-700/70 rounded-2xl text-slate-300 text-sm">
+                                    <i class="fa-solid fa-hourglass-half text-amber-400 text-2xl mb-2 block"></i>
+                                    Hasil klasemen Juara Umum tingkat {{ $lvlName }} untuk edisi <strong>{{ $editionTitleText }}</strong> belum tersedia.
+                                </div>
+                            @else
+                                <div class="grid grid-cols-1 md:grid-cols-3 gap-6 items-stretch">
+                                    <!-- JUARA UMUM 2 -->
+                                    <div class="bg-slate-800/85 rounded-2xl p-6 border border-slate-700 flex flex-col justify-between shadow-lg order-2 md:order-1">
+                                        <div>
+                                            <div class="flex items-center justify-between mb-4">
+                                                <span class="px-3 py-1 rounded-full bg-slate-700 text-slate-200 text-xs font-black uppercase tracking-wider">
+                                                    🥈 Juara Umum 2
                                                 </span>
-                                            @endif
+                                                <span class="text-xs font-mono text-slate-400 font-bold">{{ $theme['badge_text'] }}</span>
+                                            </div>
+                                            <div class="w-16 h-16 rounded-2xl bg-slate-700/50 flex items-center justify-center text-3xl mx-auto mb-3 text-slate-300">🥈</div>
+                                            <h4 class="text-lg font-black text-white text-center">{{ $ju2['school_name'] ?? '-' }}</h4>
                                         </div>
-                                        <div class="absolute bottom-3 left-3 right-3 text-white">
-                                            <h4 class="font-black text-base sm:text-lg">
-                                                {{ $cat->name }} {{ ($cat->gender_category && $cat->gender_category !== 'Umum') ? '('.$cat->gender_category.')' : '' }}
-                                            </h4>
-                                            <p class="text-xs text-slate-200">Ajang Kejuaraan PMR Wira SMAN 1 Ciawi Bogor</p>
+                                        <div class="mt-4 pt-4 border-t border-slate-700/80 text-center">
+                                            <div class="text-xl font-mono font-black text-slate-200">{{ $ju2 ? $ju2['total_points'] . ' Poin' : '-' }}</div>
+                                            @if($ju2)
+                                                <div class="text-[11px] text-slate-400 mt-1">🥇 {{ $ju2['gold'] }} &bull; 🥈 {{ $ju2['silver'] }} &bull; 🥉 {{ $ju2['bronze'] }}</div>
+                                            @endif
                                         </div>
                                     </div>
 
-                                    <div class="p-5 sm:p-6 space-y-2.5">
-                                        <!-- JUARA 1 -->
-                                        <div class="flex items-center justify-between text-xs p-2 rounded-xl bg-amber-50/80 border border-amber-200">
-                                            <div class="flex items-center gap-2 min-w-0">
-                                                <span class="w-6 h-6 rounded-full bg-amber-500 text-white font-black text-xs flex items-center justify-center shrink-0">1</span>
-                                                <span class="font-extrabold text-slate-900 truncate">{{ $w1 ? ($w1->team?->registration?->school_name ?? $w1->team?->team_name) : $sample[0] }}</span>
+                                    <!-- JUARA UMUM 1 -->
+                                    <div class="bg-gradient-to-b from-amber-500/25 via-slate-800/95 to-slate-900 rounded-2xl p-6 border-2 border-amber-400 flex flex-col justify-between shadow-2xl order-1 md:order-2 md:-translate-y-2">
+                                        <div>
+                                            <div class="flex items-center justify-between mb-4">
+                                                <span class="px-3 py-1 rounded-full bg-amber-400 text-slate-950 text-xs font-black uppercase tracking-wider">
+                                                    👑 Juara Umum 1
+                                                </span>
+                                                <span class="text-xs font-mono text-amber-300 font-bold">{{ $theme['badge_text'] }}</span>
                                             </div>
-                                            <span class="font-bold text-amber-800 text-[11px] shrink-0 ml-2">{{ $w1 ? ($w1->award_title ?: 'Juara 1 Utama') : 'Juara 1 Utama' }}</span>
+                                            <div class="w-20 h-20 rounded-2xl bg-amber-400/20 border border-amber-400/50 flex items-center justify-center text-4xl mx-auto mb-3">🏆</div>
+                                            <h4 class="text-xl font-black text-white text-center tracking-tight">{{ $ju1['school_name'] ?? '-' }}</h4>
                                         </div>
-
-                                        <!-- JUARA 2 -->
-                                        <div class="flex items-center justify-between text-xs p-2 rounded-xl bg-slate-50 border border-slate-200">
-                                            <div class="flex items-center gap-2 min-w-0">
-                                                <span class="w-6 h-6 rounded-full bg-slate-400 text-white font-black text-xs flex items-center justify-center shrink-0">2</span>
-                                                <span class="font-bold text-slate-800 truncate">{{ $w2 ? ($w2->team?->registration?->school_name ?? $w2->team?->team_name) : $sample[1] }}</span>
-                                            </div>
-                                            <span class="font-semibold text-slate-600 text-[11px] shrink-0 ml-2">{{ $w2 ? ($w2->award_title ?: 'Juara 2 Utama') : 'Juara 2 Utama' }}</span>
+                                        <div class="mt-4 pt-4 border-t border-amber-400/30 text-center">
+                                            <div class="text-2xl font-mono font-black text-amber-300">{{ $ju1 ? $ju1['total_points'] . ' Poin' : '-' }}</div>
+                                            @if($ju1)
+                                                <div class="text-xs text-amber-200/80 mt-1 font-semibold">🥇 {{ $ju1['gold'] }} Emas &bull; 🥈 {{ $ju1['silver'] }} Perak &bull; 🥉 {{ $ju1['bronze'] }} Perunggu</div>
+                                            @endif
                                         </div>
+                                    </div>
 
-                                        <!-- JUARA 3 -->
-                                        <div class="flex items-center justify-between text-xs p-2 rounded-xl bg-orange-50/60 border border-orange-200">
-                                            <div class="flex items-center gap-2 min-w-0">
-                                                <span class="w-6 h-6 rounded-full bg-orange-400 text-white font-black text-xs flex items-center justify-center shrink-0">3</span>
-                                                <span class="font-bold text-slate-800 truncate">{{ $w3 ? ($w3->team?->registration?->school_name ?? $w3->team?->team_name) : $sample[2] }}</span>
+                                    <!-- JUARA UMUM 3 -->
+                                    <div class="bg-slate-800/85 rounded-2xl p-6 border border-amber-700/60 flex flex-col justify-between shadow-lg order-3">
+                                        <div>
+                                            <div class="flex items-center justify-between mb-4">
+                                                <span class="px-3 py-1 rounded-full bg-amber-800/80 text-amber-100 text-xs font-black uppercase tracking-wider">
+                                                    🥉 Juara Umum 3
+                                                </span>
+                                                <span class="text-xs font-mono text-amber-300/80 font-bold">{{ $theme['badge_text'] }}</span>
                                             </div>
-                                            <span class="font-semibold text-orange-800 text-[11px] shrink-0 ml-2">{{ $w3 ? ($w3->award_title ?: 'Juara 3 Utama') : 'Juara 3 Utama' }}</span>
+                                            <div class="w-16 h-16 rounded-2xl bg-amber-900/40 flex items-center justify-center text-3xl mx-auto mb-3">🥉</div>
+                                            <h4 class="text-lg font-black text-white text-center">{{ $ju3['school_name'] ?? '-' }}</h4>
                                         </div>
-
-                                        <!-- HARAPAN 1, 2, 3 -->
-                                        <div class="pt-2 grid grid-cols-3 gap-2 text-[11px] text-slate-600">
-                                            <div class="p-2 rounded-lg bg-slate-100/80 text-center">
-                                                <span class="block text-[10px] font-bold text-slate-400 uppercase">Harapan 1</span>
-                                                <span class="font-semibold text-slate-800 truncate block">{{ $h1 ? ($h1->team?->registration?->school_name ?? $h1->team?->team_name) : $sample[3] }}</span>
-                                            </div>
-                                            <div class="p-2 rounded-lg bg-slate-100/80 text-center">
-                                                <span class="block text-[10px] font-bold text-slate-400 uppercase">Harapan 2</span>
-                                                <span class="font-semibold text-slate-800 truncate block">{{ $h2 ? ($h2->team?->registration?->school_name ?? $h2->team?->team_name) : $sample[4] }}</span>
-                                            </div>
-                                            <div class="p-2 rounded-lg bg-slate-100/80 text-center">
-                                                <span class="block text-[10px] font-bold text-slate-400 uppercase">Harapan 3</span>
-                                                <span class="font-semibold text-slate-800 truncate block">{{ $h3 ? ($h3->team?->registration?->school_name ?? $h3->team?->team_name) : $sample[5] }}</span>
-                                            </div>
+                                        <div class="mt-4 pt-4 border-t border-slate-700/80 text-center">
+                                            <div class="text-xl font-mono font-black text-amber-200">{{ $ju3 ? $ju3['total_points'] . ' Poin' : '-' }}</div>
+                                            @if($ju3)
+                                                <div class="text-[11px] text-slate-400 mt-1">🥇 {{ $ju3['gold'] }} &bull; 🥈 {{ $ju3['silver'] }} &bull; 🥉 {{ $ju3['bronze'] }}</div>
+                                            @endif
                                         </div>
                                     </div>
                                 </div>
-                            </div>
-                        @endforeach
+                            @endif
+                        </div>
                     </div>
-                </div>
 
-            </div>
-
-            <!-- =================================================================== -->
-            <!-- 2. KONTEN TINGKAT MADYA (SMP / MTS SEDERAJAT)                       -->
-            <!-- =================================================================== -->
-            <div class="hall-of-fame-level-content space-y-12 mb-16 hidden" data-level="madya" id="level-section-madya">
-                
-                <!-- PODIUM JUARA UMUM MADYA -->
-                <div class="bg-gradient-to-br from-slate-900 via-blue-950/40 to-slate-900 rounded-3xl p-6 sm:p-10 text-white shadow-xl border border-blue-500/30 relative overflow-hidden">
-                    <div class="absolute -right-20 -top-20 w-64 h-64 bg-blue-600/10 rounded-full blur-3xl pointer-events-none"></div>
-                    <div class="relative z-10">
-                        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-slate-700/80 mb-8">
+                    <!-- REKAP PEMENANG PER CABANG LOMBA (DATA RESMI DATABASE) -->
+                    <div>
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-5">
                             <div>
-                                <span class="text-blue-400 font-black text-xs uppercase tracking-widest flex items-center gap-1.5 mb-1">
-                                    <i class="fa-solid fa-award"></i> TINGKAT MADYA (SMP / MTS)
-                                </span>
-                                <h3 class="text-xl sm:text-3xl font-black text-white">Podium Juara Umum Tingkat Madya</h3>
+                                <h4 class="text-lg sm:text-xl font-black text-slate-900">
+                                    Daftar Pemenang Cabang Lomba {{ $lvlName }} &mdash; {{ $editionTitleText }}
+                                </h4>
+                                <p class="text-xs text-slate-500">
+                                    Data pemenang resmi yang tersinkronisasi langsung dengan halaman Pengumuman Pemenang Resmi.
+                                </p>
                             </div>
-                            <span class="bg-blue-500/20 text-blue-300 border border-blue-500/40 px-3 py-1.5 rounded-xl text-xs font-bold self-start md:self-auto flex items-center gap-1.5">
-                                <i class="fa-solid fa-trophy text-amber-400"></i> Memperebutkan Piala Bergilir PMI Madya
-                            </span>
+                            <a href="{{ route('lomba.winners', ['level' => $lvlName]) }}" class="text-xs font-black text-red-600 hover:text-red-700 inline-flex items-center gap-1 shrink-0">
+                                Lihat Lengkap &rarr;
+                            </a>
                         </div>
 
-                        <!-- 3 Posisi Podium (Juara 2 - Juara 1 - Juara 3) -->
-                        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 items-stretch">
-                            <!-- JUARA UMUM 2 MADYA -->
-                            <div class="bg-slate-800/85 rounded-2xl p-6 border border-slate-700 flex flex-col justify-between hover:border-slate-500 transition shadow-lg">
-                                <div>
-                                    <div class="flex items-center justify-between mb-4">
-                                        <span class="px-3 py-1 rounded-full bg-slate-700 text-slate-200 text-xs font-black uppercase tracking-wider">
-                                            🥈 Juara Umum 2
-                                        </span>
-                                        <span class="text-xs font-mono text-slate-400 font-bold">MADYA</span>
-                                    </div>
-                                    <div class="w-16 h-16 rounded-2xl bg-slate-700/50 flex items-center justify-center text-3xl mx-auto mb-3 text-slate-300">
-                                        🥈
-                                    </div>
-                                    <h4 class="text-lg font-black text-white text-center">SMPN 1 CIAWI</h4>
-                                    <p class="text-xs text-slate-400 text-center mt-1">Piala Tetap Kepala Sekolah & Piagam</p>
-                                </div>
-                                <div class="mt-6 pt-4 border-t border-slate-700/80 flex items-center justify-between text-xs">
-                                    <span class="text-slate-400 font-medium">Akumulasi Skor:</span>
-                                    <span class="font-mono font-black text-slate-200 text-base">1.290 pts</span>
-                                </div>
-                            </div>
-
-                            <!-- JUARA UMUM 1 MADYA (GOLD HIGHLIGHT) -->
-                            <div class="bg-gradient-to-b from-blue-500/20 via-slate-800 to-slate-800 rounded-3xl p-6 sm:p-7 border-2 border-amber-400 text-white flex flex-col justify-between shadow-2xl relative order-first md:order-none">
-                                <div class="absolute -top-3.5 left-1/2 -translate-x-1/2 bg-amber-400 text-slate-950 px-4 py-1 rounded-full text-xs font-black uppercase tracking-widest shadow-md flex items-center gap-1.5 whitespace-nowrap">
-                                    <i class="fa-solid fa-crown text-amber-900"></i> JUARA UMUM BERGILIR MADYA
-                                </div>
-                                <div class="pt-2">
-                                    <div class="flex items-center justify-between mb-4">
-                                        <span class="px-3 py-1 rounded-full bg-amber-400 text-slate-950 text-xs font-black uppercase tracking-wider">
-                                            🥇 Juara Umum 1
-                                        </span>
-                                        <span class="text-xs font-mono text-amber-300 font-bold">Piala Bergilir</span>
-                                    </div>
-                                    <div class="w-20 h-20 rounded-2xl bg-amber-400/20 border border-amber-400/40 flex items-center justify-center text-4xl mx-auto mb-3 text-amber-300 shadow-inner">
-                                        🏆
-                                    </div>
-                                    <h4 class="text-xl font-black text-white text-center tracking-tight">SMPN 1 CARINGIN</h4>
-                                    <p class="text-xs text-amber-200 text-center mt-1">Peraih Piala Bergilir PMI Cabang Kabupaten Bogor (Madya)</p>
-                                </div>
-                                <div class="mt-6 pt-4 border-t border-amber-400/40 flex items-center justify-between text-xs">
-                                    <span class="text-amber-200 font-bold uppercase tracking-wider">Total Skor Juara:</span>
-                                    <span class="font-mono font-black text-amber-300 text-xl">1.380 pts</span>
-                                </div>
-                            </div>
-
-                            <!-- JUARA UMUM 3 MADYA -->
-                            <div class="bg-slate-800/85 rounded-2xl p-6 border border-slate-700 flex flex-col justify-between hover:border-slate-500 transition shadow-lg">
-                                <div>
-                                    <div class="flex items-center justify-between mb-4">
-                                        <span class="px-3 py-1 rounded-full bg-amber-900/40 text-amber-300 text-xs font-black uppercase tracking-wider border border-amber-800">
-                                            🥉 Juara Umum 3
-                                        </span>
-                                        <span class="text-xs font-mono text-slate-400 font-bold">MADYA</span>
-                                    </div>
-                                    <div class="w-16 h-16 rounded-2xl bg-amber-900/30 flex items-center justify-center text-3xl mx-auto mb-3 text-amber-400">
-                                        🥉
-                                    </div>
-                                    <h4 class="text-lg font-black text-white text-center">SMPN 2 MEGAMENDUNG</h4>
-                                    <p class="text-xs text-slate-400 text-center mt-1">Piala Tetap & Medali Perunggu</p>
-                                </div>
-                                <div class="mt-6 pt-4 border-t border-slate-700/80 flex items-center justify-between text-xs">
-                                    <span class="text-slate-400 font-medium">Akumulasi Skor:</span>
-                                    <span class="font-mono font-black text-amber-400 text-base">1.150 pts</span>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- DAFTAR SELURUH JUARA MATA LOMBA MADYA -->
-                @php
-                    $madyaCats = $categoriesByLevel->get('Madya') ?? collect();
-                    $sampleMadyaJuara = [
-                        ['SMP Bina Insan Mandiri', 'SMPN 1 Caringin', 'SMPN 4 Gunung Putri', 'SMP PGRI 9 Bogor', 'SMPN 2 Ciawi', 'MTs Al-Ikhlas'],
-                        ['SMPN 1 Caringin', 'SMPN 1 Ciawi', 'SMPN 2 Megamendung', 'SMP Al-Azhar Plus', 'MTsN 1 Bogor', 'SMP Amaliah Ciawi'],
-                        ['SMP PGRI 9 Kota Bogor', 'SMP Bina Insan Mandiri', 'SMPN 1 Caringin', 'SMPN 4 Gn. Putri', 'SMPN 1 Megamendung', 'SMP IT Nurul Fikri'],
-                        ['SMPN 2 Megamendung', 'SMP PGRI 9 Kota Bogor', 'SMPN 1 Caringin', 'SMP IT Al-Fityan', 'SMPN 1 Ciawi', 'SMP PGRI Ciawi'],
-                        ['SMPN 1 Caringin', 'SMP Bina Insan Mandiri', 'SMP PGRI 9 Kota Bogor', 'SMPN 2 Ciawi', 'MTsN 1 Bogor', 'SMP Citra Kasih'],
-                        ['SMPN 1 Ciawi', 'SMPN 1 Bogor', 'MTsN 2 Bogor', 'SMP Islam Terpadu', 'SMPN 2 Ciawi', 'SMP IT BBS Bogor'],
-                        ['SMPN 4 Gunung Putri', 'SMP PGRI 9 Kota Bogor', 'SMPN 1 Caringin', 'SMP Bina Insan', 'SMPN 3 Ciawi', 'SMP Al-Azhar Plus'],
-                        ['SMPN 1 Ciawi', 'SMPN 1 Caringin', 'SMPN 2 Megamendung', 'SMP Al-Azhar Plus', 'SMPN 4 Bogor', 'SMP Amaliah Ciawi'],
-                    ];
-                    $madyaList = $madyaCats->isNotEmpty() ? $madyaCats : collect([
-                        (object)['name' => 'Pertolongan Pertama', 'gender_category' => 'Putra', 'level' => 'Madya', 'code' => 'LPP-MADYA-PA', 'image_url' => asset('mockups/03_kegiatan.jpg')],
-                        (object)['name' => 'Pertolongan Pertama', 'gender_category' => 'Putri', 'level' => 'Madya', 'code' => 'LPP-MADYA-PI', 'image_url' => asset('mockups/03_kegiatan.jpg')],
-                        (object)['name' => 'Ketangkasan Tandu Reguler', 'gender_category' => 'Putra', 'level' => 'Madya', 'code' => 'LKTR-MADYA-PA', 'image_url' => asset('mockups/04_galeri.jpg')],
-                        (object)['name' => 'Ketangkasan Tandu Reguler', 'gender_category' => 'Putri', 'level' => 'Madya', 'code' => 'LKTR-MADYA-PI', 'image_url' => asset('mockups/04_galeri.jpg')],
-                        (object)['name' => 'Lomba Cepat Tepat (LCT)', 'gender_category' => 'Umum', 'level' => 'Madya', 'code' => 'LCT-MADYA', 'image_url' => asset('mockups/07_artikel.jpg')],
-                        (object)['name' => 'Olimpiade Kepalangmerahan', 'gender_category' => 'Umum', 'level' => 'Madya', 'code' => 'OLIM-MADYA', 'image_url' => asset('mockups/07_artikel.jpg')],
-                        (object)['name' => 'Pendidikan Remaja Sebaya (PRS)', 'gender_category' => 'Umum', 'level' => 'Madya', 'code' => 'PRS-MADYA', 'image_url' => asset('mockups/01_home.jpg')],
-                        (object)['name' => 'Mading Kreasi', 'gender_category' => 'Umum', 'level' => 'Madya', 'code' => 'MADING-MADYA', 'image_url' => asset('mockups/01_home.jpg')],
-                    ]);
-                @endphp
-
-                <div class="space-y-6">
-                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-200">
-                        <div>
-                            <div class="flex items-center gap-2 mb-1">
-                                <h3 class="text-xl sm:text-2xl font-black text-slate-900">Rekapitulasi Seluruh Cabang Lomba Tingkat Madya</h3>
-                                <span class="bg-blue-100 text-blue-800 text-[11px] font-black px-2.5 py-0.5 rounded-full border border-blue-200">
-                                    {{ $madyaList->count() }} Mata Lomba
-                                </span>
-                            </div>
-                            <p class="text-xs sm:text-sm text-slate-500">Daftar pemenang Juara Utama 1, 2, 3 hingga Juara Harapan 1, 2, 3 untuk unit SMP/MTs sederajat.</p>
-                        </div>
-                        <span class="text-xs font-bold text-blue-700 bg-blue-50 border border-blue-200 px-3 py-1.5 rounded-xl self-start sm:self-auto shadow-2xs">
-                            <i class="fa-solid fa-list-check text-blue-500 mr-1"></i> Penjurian Resmi Madya
-                        </span>
-                    </div>
-
-                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                        @foreach($madyaList as $index => $cat)
-                            @php
-                                $catWins = method_exists($cat, 'getWinners') ? $cat->getWinners() : collect();
-                                $w1 = $catWins->firstWhere('official_rank', 1) ?? $catWins->firstWhere('rank', 1);
-                                $w2 = $catWins->firstWhere('official_rank', 2) ?? $catWins->firstWhere('rank', 2);
-                                $w3 = $catWins->firstWhere('official_rank', 3) ?? $catWins->firstWhere('rank', 3);
-                                $h1 = $catWins->firstWhere('official_rank', 4) ?? $catWins->firstWhere('rank', 4);
-                                $h2 = $catWins->firstWhere('official_rank', 5) ?? $catWins->firstWhere('rank', 5);
-                                $h3 = $catWins->firstWhere('official_rank', 6) ?? $catWins->firstWhere('rank', 6);
-                                $sample = $sampleMadyaJuara[$index % count($sampleMadyaJuara)];
-                                $imgUrl = $cat->image_url ?? asset('mockups/03_kegiatan.jpg');
-                            @endphp
-
-                            <div class="bg-white rounded-3xl border border-slate-200 shadow-md overflow-hidden flex flex-col justify-between group hover:border-blue-400 transition">
-                                <div>
-                                    <div class="relative h-44 sm:h-48 bg-slate-900 overflow-hidden">
-                                        <img src="{{ $imgUrl }}" alt="{{ $cat->name }}" loading="lazy" decoding="async" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
-                                        <div class="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-slate-950/30 to-transparent"></div>
-                                        <div class="absolute top-3 left-3 flex items-center gap-1.5 flex-wrap">
-                                            <span class="bg-blue-600 text-white text-[10px] font-black uppercase px-2.5 py-1 rounded-lg shadow">
-                                                Madya • {{ $cat->gender_category }}
+                        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+                            @forelse($catResults as $catItem)
+                                @php
+                                    $wMap = collect($catItem['winners'] ?? [])->keyBy('rank');
+                                    $w1 = $wMap->get(1);
+                                    $w2 = $wMap->get(2);
+                                    $w3 = $wMap->get(3);
+                                    $h1 = $wMap->get(4);
+                                    $h2 = $wMap->get(5);
+                                @endphp
+                                <div class="bg-white rounded-3xl border border-slate-200 shadow-sm hover:shadow-md transition overflow-hidden flex flex-col">
+                                    <div class="bg-gradient-to-r {{ $theme['card_accent'] }} px-5 py-3.5 text-white">
+                                        <div class="flex items-center justify-between gap-2">
+                                            <span class="text-[10px] font-black uppercase tracking-wider bg-white/20 px-2 py-0.5 rounded-md">
+                                                {{ $catItem['code'] ?: $theme['badge_text'] }}
                                             </span>
-                                            @if(!empty($cat->code))
-                                                <span class="bg-slate-900/80 backdrop-blur-xs text-slate-300 text-[10px] font-mono font-bold px-2 py-0.5 rounded-lg border border-slate-700">
-                                                    {{ $cat->code }}
-                                                </span>
+                                            @if(!empty($catItem['gender']) && $catItem['gender'] !== 'Umum')
+                                                <span class="text-[10px] font-bold bg-black/20 px-2 py-0.5 rounded-md">{{ $catItem['gender'] }}</span>
                                             @endif
                                         </div>
-                                        <div class="absolute bottom-3 left-3 right-3 text-white">
-                                            <h4 class="font-black text-base sm:text-lg">
-                                                {{ $cat->name }} {{ ($cat->gender_category && $cat->gender_category !== 'Umum') ? '('.$cat->gender_category.')' : '' }}
-                                            </h4>
-                                            <p class="text-xs text-slate-200">Ajang Kejuaraan PMR Madya SMAN 1 Ciawi Bogor</p>
-                                        </div>
+                                        <h5 class="font-black text-sm mt-1.5 leading-snug">{{ $catItem['name'] }}</h5>
                                     </div>
 
-                                    <div class="p-5 sm:p-6 space-y-2.5">
-                                        <!-- JUARA 1 -->
-                                        <div class="flex items-center justify-between text-xs p-2 rounded-xl bg-amber-50/80 border border-amber-200">
-                                            <div class="flex items-center gap-2 min-w-0">
-                                                <span class="w-6 h-6 rounded-full bg-amber-500 text-white font-black text-xs flex items-center justify-center shrink-0">1</span>
-                                                <span class="font-extrabold text-slate-900 truncate">{{ $w1 ? ($w1->team?->registration?->school_name ?? $w1->team?->team_name) : $sample[0] }}</span>
+                                    <div class="p-4 space-y-2 flex-1">
+                                        @if(empty($catItem['winners']))
+                                            <div class="py-6 text-center text-xs text-slate-400 italic">
+                                                Belum ada hasil penilaian resmi.
                                             </div>
-                                            <span class="font-bold text-amber-800 text-[11px] shrink-0 ml-2">{{ $w1 ? ($w1->award_title ?: 'Juara 1 Utama') : 'Juara 1 Utama' }}</span>
-                                        </div>
-
-                                        <!-- JUARA 2 -->
-                                        <div class="flex items-center justify-between text-xs p-2 rounded-xl bg-slate-50 border border-slate-200">
-                                            <div class="flex items-center gap-2 min-w-0">
-                                                <span class="w-6 h-6 rounded-full bg-slate-400 text-white font-black text-xs flex items-center justify-center shrink-0">2</span>
-                                                <span class="font-bold text-slate-800 truncate">{{ $w2 ? ($w2->team?->registration?->school_name ?? $w2->team?->team_name) : $sample[1] }}</span>
+                                        @else
+                                            <div class="flex items-center justify-between text-xs p-2 rounded-xl bg-amber-50 border border-amber-200">
+                                                <div class="flex items-center gap-2 min-w-0">
+                                                    <span class="w-6 h-6 rounded-full bg-amber-400 text-slate-950 font-black text-xs flex items-center justify-center shrink-0">1</span>
+                                                    <span class="font-extrabold text-slate-900 truncate">{{ $w1['school_name'] ?? '-' }}</span>
+                                                </div>
+                                                <span class="font-bold text-amber-800 text-[11px] shrink-0 ml-2">Juara 1</span>
                                             </div>
-                                            <span class="font-semibold text-slate-600 text-[11px] shrink-0 ml-2">{{ $w2 ? ($w2->award_title ?: 'Juara 2 Utama') : 'Juara 2 Utama' }}</span>
-                                        </div>
 
-                                        <!-- JUARA 3 -->
-                                        <div class="flex items-center justify-between text-xs p-2 rounded-xl bg-orange-50/60 border border-orange-200">
-                                            <div class="flex items-center gap-2 min-w-0">
-                                                <span class="w-6 h-6 rounded-full bg-orange-400 text-white font-black text-xs flex items-center justify-center shrink-0">3</span>
-                                                <span class="font-bold text-slate-800 truncate">{{ $w3 ? ($w3->team?->registration?->school_name ?? $w3->team?->team_name) : $sample[2] }}</span>
+                                            <div class="flex items-center justify-between text-xs p-2 rounded-xl bg-slate-50 border border-slate-200">
+                                                <div class="flex items-center gap-2 min-w-0">
+                                                    <span class="w-6 h-6 rounded-full bg-slate-400 text-white font-black text-xs flex items-center justify-center shrink-0">2</span>
+                                                    <span class="font-bold text-slate-800 truncate">{{ $w2['school_name'] ?? '-' }}</span>
+                                                </div>
+                                                <span class="font-semibold text-slate-600 text-[11px] shrink-0 ml-2">Juara 2</span>
                                             </div>
-                                            <span class="font-semibold text-orange-800 text-[11px] shrink-0 ml-2">{{ $w3 ? ($w3->award_title ?: 'Juara 3 Utama') : 'Juara 3 Utama' }}</span>
-                                        </div>
 
-                                        <!-- HARAPAN 1, 2, 3 -->
-                                        <div class="pt-2 grid grid-cols-3 gap-2 text-[11px] text-slate-600">
-                                            <div class="p-2 rounded-lg bg-slate-100/80 text-center">
-                                                <span class="block text-[10px] font-bold text-slate-400 uppercase">Harapan 1</span>
-                                                <span class="font-semibold text-slate-800 truncate block">{{ $h1 ? ($h1->team?->registration?->school_name ?? $h1->team?->team_name) : $sample[3] }}</span>
+                                            <div class="flex items-center justify-between text-xs p-2 rounded-xl bg-orange-50/60 border border-orange-200">
+                                                <div class="flex items-center gap-2 min-w-0">
+                                                    <span class="w-6 h-6 rounded-full bg-orange-400 text-white font-black text-xs flex items-center justify-center shrink-0">3</span>
+                                                    <span class="font-bold text-slate-800 truncate">{{ $w3['school_name'] ?? '-' }}</span>
+                                                </div>
+                                                <span class="font-semibold text-orange-800 text-[11px] shrink-0 ml-2">Juara 3</span>
                                             </div>
-                                            <div class="p-2 rounded-lg bg-slate-100/80 text-center">
-                                                <span class="block text-[10px] font-bold text-slate-400 uppercase">Harapan 2</span>
-                                                <span class="font-semibold text-slate-800 truncate block">{{ $h2 ? ($h2->team?->registration?->school_name ?? $h2->team?->team_name) : $sample[4] }}</span>
+
+                                            <div class="pt-1 grid grid-cols-2 gap-2 text-[11px] text-slate-600">
+                                                <div class="p-2 rounded-lg bg-slate-100/80 text-center">
+                                                    <span class="block text-[10px] font-bold text-slate-400 uppercase">Harapan 1</span>
+                                                    <span class="font-semibold text-slate-800 truncate block">{{ $h1['school_name'] ?? '-' }}</span>
+                                                </div>
+                                                <div class="p-2 rounded-lg bg-slate-100/80 text-center">
+                                                    <span class="block text-[10px] font-bold text-slate-400 uppercase">Harapan 2</span>
+                                                    <span class="font-semibold text-slate-800 truncate block">{{ $h2['school_name'] ?? '-' }}</span>
+                                                </div>
                                             </div>
-                                            <div class="p-2 rounded-lg bg-slate-100/80 text-center">
-                                                <span class="block text-[10px] font-bold text-slate-400 uppercase">Harapan 3</span>
-                                                <span class="font-semibold text-slate-800 truncate block">{{ $h3 ? ($h3->team?->registration?->school_name ?? $h3->team?->team_name) : $sample[5] }}</span>
-                                            </div>
-                                        </div>
+                                        @endif
                                     </div>
                                 </div>
-                            </div>
-                        @endforeach
-                    </div>
-                </div>
-
-            </div>
-
-            <!-- =================================================================== -->
-            <!-- 3. KONTEN TINGKAT MULA (SD / MI SEDERAJAT)                           -->
-            <!-- =================================================================== -->
-            <div class="hall-of-fame-level-content space-y-12 mb-16 hidden" data-level="mula" id="level-section-mula">
-                
-                <!-- PODIUM JUARA UMUM MULA -->
-                <div class="bg-gradient-to-br from-slate-900 via-emerald-950/40 to-slate-900 rounded-3xl p-6 sm:p-10 text-white shadow-xl border border-emerald-500/30 relative overflow-hidden">
-                    <div class="absolute -right-20 -top-20 w-64 h-64 bg-emerald-600/10 rounded-full blur-3xl pointer-events-none"></div>
-                    <div class="relative z-10">
-                        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-slate-700/80 mb-8">
-                            <div>
-                                <span class="text-emerald-400 font-black text-xs uppercase tracking-widest flex items-center gap-1.5 mb-1">
-                                    <i class="fa-solid fa-award"></i> TINGKAT MULA (SD / MI)
-                                </span>
-                                <h3 class="text-xl sm:text-3xl font-black text-white">Podium Juara Umum Tingkat Mula</h3>
-                            </div>
-                            <span class="bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 px-3 py-1.5 rounded-xl text-xs font-bold self-start md:self-auto flex items-center gap-1.5">
-                                <i class="fa-solid fa-trophy text-amber-400"></i> Memperebutkan Piala Bergilir PMI Mula
-                            </span>
-                        </div>
-
-                        <!-- 3 Posisi Podium (Juara 2 - Juara 1 - Juara 3) -->
-                        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 items-stretch">
-                            <!-- JUARA UMUM 2 MULA -->
-                            <div class="bg-slate-800/85 rounded-2xl p-6 border border-slate-700 flex flex-col justify-between hover:border-slate-500 transition shadow-lg">
-                                <div>
-                                    <div class="flex items-center justify-between mb-4">
-                                        <span class="px-3 py-1 rounded-full bg-slate-700 text-slate-200 text-xs font-black uppercase tracking-wider">
-                                            🥈 Juara Umum 2
-                                        </span>
-                                        <span class="text-xs font-mono text-slate-400 font-bold">MULA</span>
-                                    </div>
-                                    <div class="w-16 h-16 rounded-2xl bg-slate-700/50 flex items-center justify-center text-3xl mx-auto mb-3 text-slate-300">
-                                        🥈
-                                    </div>
-                                    <h4 class="text-lg font-black text-white text-center">SDN CIAWI 01</h4>
-                                    <p class="text-xs text-slate-400 text-center mt-1">Piala Tetap & Medali Perak</p>
+                            @empty
+                                <div class="col-span-full py-8 text-center text-sm text-slate-400 bg-white rounded-2xl border border-slate-200">
+                                    Belum ada cabang lomba tingkat {{ $lvlName }} pada edisi ini.
                                 </div>
-                                <div class="mt-6 pt-4 border-t border-slate-700/80 flex items-center justify-between text-xs">
-                                    <span class="text-slate-400 font-medium">Akumulasi Skor:</span>
-                                    <span class="font-mono font-black text-slate-200 text-base">1.150 pts</span>
-                                </div>
-                            </div>
-
-                            <!-- JUARA UMUM 1 MULA (GOLD HIGHLIGHT) -->
-                            <div class="bg-gradient-to-b from-emerald-500/20 via-slate-800 to-slate-800 rounded-3xl p-6 sm:p-7 border-2 border-amber-400 text-white flex flex-col justify-between shadow-2xl relative order-first md:order-none">
-                                <div class="absolute -top-3.5 left-1/2 -translate-x-1/2 bg-amber-400 text-slate-950 px-4 py-1 rounded-full text-xs font-black uppercase tracking-widest shadow-md flex items-center gap-1.5 whitespace-nowrap">
-                                    <i class="fa-solid fa-crown text-amber-900"></i> JUARA UMUM BERGILIR MULA
-                                </div>
-                                <div class="pt-2">
-                                    <div class="flex items-center justify-between mb-4">
-                                        <span class="px-3 py-1 rounded-full bg-amber-400 text-slate-950 text-xs font-black uppercase tracking-wider">
-                                            🥇 Juara Umum 1
-                                        </span>
-                                        <span class="text-xs font-mono text-amber-300 font-bold">Piala Bergilir</span>
-                                    </div>
-                                    <div class="w-20 h-20 rounded-2xl bg-amber-400/20 border border-amber-400/40 flex items-center justify-center text-4xl mx-auto mb-3 text-amber-300 shadow-inner">
-                                        🏆
-                                    </div>
-                                    <h4 class="text-xl font-black text-white text-center tracking-tight">SDN HARAPAN BANGSA</h4>
-                                    <p class="text-xs text-amber-200 text-center mt-1">Peraih Piala Bergilir PMI Cabang Kabupaten Bogor (Mula)</p>
-                                </div>
-                                <div class="mt-6 pt-4 border-t border-amber-400/40 flex items-center justify-between text-xs">
-                                    <span class="text-amber-200 font-bold uppercase tracking-wider">Total Skor Juara:</span>
-                                    <span class="font-mono font-black text-amber-300 text-xl">1.240 pts</span>
-                                </div>
-                            </div>
-
-                            <!-- JUARA UMUM 3 MULA -->
-                            <div class="bg-slate-800/85 rounded-2xl p-6 border border-slate-700 flex flex-col justify-between hover:border-slate-500 transition shadow-lg">
-                                <div>
-                                    <div class="flex items-center justify-between mb-4">
-                                        <span class="px-3 py-1 rounded-full bg-amber-900/40 text-amber-300 text-xs font-black uppercase tracking-wider border border-amber-800">
-                                            🥉 Juara Umum 3
-                                        </span>
-                                        <span class="text-xs font-mono text-slate-400 font-bold">MULA</span>
-                                    </div>
-                                    <div class="w-16 h-16 rounded-2xl bg-amber-900/30 flex items-center justify-center text-3xl mx-auto mb-3 text-amber-400">
-                                        🥉
-                                    </div>
-                                    <h4 class="text-lg font-black text-white text-center">SDIT INSAN KAMIL BOGOR</h4>
-                                    <p class="text-xs text-slate-400 text-center mt-1">Piala Tetap & Medali Perunggu</p>
-                                </div>
-                                <div class="mt-6 pt-4 border-t border-slate-700/80 flex items-center justify-between text-xs">
-                                    <span class="text-slate-400 font-medium">Akumulasi Skor:</span>
-                                    <span class="font-mono font-black text-amber-400 text-base">1.080 pts</span>
-                                </div>
-                            </div>
+                            @endforelse
                         </div>
                     </div>
                 </div>
-
-                <!-- DAFTAR SELURUH JUARA MATA LOMBA MULA -->
-                @php
-                    $mulaCats = $categoriesByLevel->get('Mula') ?? collect();
-                    $sampleMulaJuara = [
-                        ['SDN Harapan Bangsa', 'SDN Ciawi 01', 'SDIT Insan Kamil Bogor', 'SDN Pandansari 02', 'SDN Bendungan 01', 'MIS Ciawi'],
-                        ['SDN Ciawi 01', 'SDN Harapan Bangsa', 'SDIT Insan Kamil Bogor', 'SDN Ciawi 02', 'SDN Pandansari 01', 'MIS Al-Hidayah'],
-                        ['SDN Ciawi 01', 'SDN Harapan Bangsa', 'SDN Pandansari 01', 'SDIT Insan Kamil', 'SDN Teluk Pinang 02', 'SDN Bitungsari 01'],
-                        ['SDIT Insan Kamil Bogor', 'SDN Ciawi 01', 'SDN Harapan Bangsa', 'SDN Banjarwaru 01', 'SDN Citapen 01', 'SDN Cipayung 02'],
-                        ['SDIT Insan Kamil Bogor', 'SDN Harapan Bangsa', 'SDN Ciawi 01', 'SDN Banjarwaru 01', 'SDN Citapen 01', 'SDN Cipayung 02'],
-                        ['SDN Harapan Bangsa', 'SDIT Insan Kamil Bogor', 'SDN Ciawi 01', 'SDN Ciawi 02', 'MIS Al-Hidayah', 'SDN Banjarsari 01'],
-                    ];
-                    $mulaList = $mulaCats->isNotEmpty() ? $mulaCats : collect([
-                        (object)['name' => 'Pertolongan Pertama', 'gender_category' => 'Putra', 'level' => 'Mula', 'code' => 'LPP-MULA-PA', 'image_url' => asset('mockups/03_kegiatan.jpg')],
-                        (object)['name' => 'Pertolongan Pertama', 'gender_category' => 'Putri', 'level' => 'Mula', 'code' => 'LPP-MULA-PI', 'image_url' => asset('mockups/03_kegiatan.jpg')],
-                        (object)['name' => 'Ketangkasan Tandu Reguler', 'gender_category' => 'Umum', 'level' => 'Mula', 'code' => 'LKTR-MULA', 'image_url' => asset('mockups/04_galeri.jpg')],
-                        (object)['name' => 'Ketangkasan Cuci Tangan (CTPS)', 'gender_category' => 'Umum', 'level' => 'Mula', 'code' => 'CTPS-MULA', 'image_url' => asset('mockups/03_kegiatan.jpg')],
-                        (object)['name' => 'Lomba Mewarnai & Menggambar', 'gender_category' => 'Umum', 'level' => 'Mula', 'code' => 'WARNA-MULA', 'image_url' => asset('mockups/01_home.jpg')],
-                        (object)['name' => 'Mading Kreasi Mula', 'gender_category' => 'Umum', 'level' => 'Mula', 'code' => 'MADING-MULA', 'image_url' => asset('mockups/01_home.jpg')],
-                    ]);
-                @endphp
-
-                <div class="space-y-6">
-                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-200">
-                        <div>
-                            <div class="flex items-center gap-2 mb-1">
-                                <h3 class="text-xl sm:text-2xl font-black text-slate-900">Rekapitulasi Seluruh Cabang Lomba Tingkat Mula</h3>
-                                <span class="bg-emerald-100 text-emerald-800 text-[11px] font-black px-2.5 py-0.5 rounded-full border border-emerald-200">
-                                    {{ $mulaList->count() }} Mata Lomba
-                                </span>
-                            </div>
-                            <p class="text-xs sm:text-sm text-slate-500">Daftar pemenang Juara Utama 1, 2, 3 hingga Juara Harapan 1, 2, 3 untuk unit SD/MI sederajat.</p>
-                        </div>
-                        <span class="text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-xl self-start sm:self-auto shadow-2xs">
-                            <i class="fa-solid fa-list-check text-emerald-500 mr-1"></i> Penjurian Resmi Mula
-                        </span>
-                    </div>
-
-                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                        @foreach($mulaList as $index => $cat)
-                            @php
-                                $catWins = method_exists($cat, 'getWinners') ? $cat->getWinners() : collect();
-                                $w1 = $catWins->firstWhere('official_rank', 1) ?? $catWins->firstWhere('rank', 1);
-                                $w2 = $catWins->firstWhere('official_rank', 2) ?? $catWins->firstWhere('rank', 2);
-                                $w3 = $catWins->firstWhere('official_rank', 3) ?? $catWins->firstWhere('rank', 3);
-                                $h1 = $catWins->firstWhere('official_rank', 4) ?? $catWins->firstWhere('rank', 4);
-                                $h2 = $catWins->firstWhere('official_rank', 5) ?? $catWins->firstWhere('rank', 5);
-                                $h3 = $catWins->firstWhere('official_rank', 6) ?? $catWins->firstWhere('rank', 6);
-                                $sample = $sampleMulaJuara[$index % count($sampleMulaJuara)];
-                                $imgUrl = $cat->image_url ?? asset('mockups/03_kegiatan.jpg');
-                            @endphp
-
-                            <div class="bg-white rounded-3xl border border-slate-200 shadow-md overflow-hidden flex flex-col justify-between group hover:border-emerald-400 transition">
-                                <div>
-                                    <div class="relative h-44 sm:h-48 bg-slate-900 overflow-hidden">
-                                        <img src="{{ $imgUrl }}" alt="{{ $cat->name }}" loading="lazy" decoding="async" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
-                                        <div class="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-slate-950/30 to-transparent"></div>
-                                        <div class="absolute top-3 left-3 flex items-center gap-1.5 flex-wrap">
-                                            <span class="bg-emerald-600 text-white text-[10px] font-black uppercase px-2.5 py-1 rounded-lg shadow">
-                                                Mula • {{ $cat->gender_category }}
-                                            </span>
-                                            @if(!empty($cat->code))
-                                                <span class="bg-slate-900/80 backdrop-blur-xs text-slate-300 text-[10px] font-mono font-bold px-2 py-0.5 rounded-lg border border-slate-700">
-                                                    {{ $cat->code }}
-                                                </span>
-                                            @endif
-                                        </div>
-                                        <div class="absolute bottom-3 left-3 right-3 text-white">
-                                            <h4 class="font-black text-base sm:text-lg">
-                                                {{ $cat->name }} {{ ($cat->gender_category && $cat->gender_category !== 'Umum') ? '('.$cat->gender_category.')' : '' }}
-                                            </h4>
-                                            <p class="text-xs text-slate-200">Ajang Kejuaraan PMR Mula SMAN 1 Ciawi Bogor</p>
-                                        </div>
-                                    </div>
-
-                                    <div class="p-5 sm:p-6 space-y-2.5">
-                                        <!-- JUARA 1 -->
-                                        <div class="flex items-center justify-between text-xs p-2 rounded-xl bg-amber-50/80 border border-amber-200">
-                                            <div class="flex items-center gap-2 min-w-0">
-                                                <span class="w-6 h-6 rounded-full bg-amber-500 text-white font-black text-xs flex items-center justify-center shrink-0">1</span>
-                                                <span class="font-extrabold text-slate-900 truncate">{{ $w1 ? ($w1->team?->registration?->school_name ?? $w1->team?->team_name) : $sample[0] }}</span>
-                                            </div>
-                                            <span class="font-bold text-amber-800 text-[11px] shrink-0 ml-2">{{ $w1 ? ($w1->award_title ?: 'Juara 1 Utama') : 'Juara 1 Utama' }}</span>
-                                        </div>
-
-                                        <!-- JUARA 2 -->
-                                        <div class="flex items-center justify-between text-xs p-2 rounded-xl bg-slate-50 border border-slate-200">
-                                            <div class="flex items-center gap-2 min-w-0">
-                                                <span class="w-6 h-6 rounded-full bg-slate-400 text-white font-black text-xs flex items-center justify-center shrink-0">2</span>
-                                                <span class="font-bold text-slate-800 truncate">{{ $w2 ? ($w2->team?->registration?->school_name ?? $w2->team?->team_name) : $sample[1] }}</span>
-                                            </div>
-                                            <span class="font-semibold text-slate-600 text-[11px] shrink-0 ml-2">{{ $w2 ? ($w2->award_title ?: 'Juara 2 Utama') : 'Juara 2 Utama' }}</span>
-                                        </div>
-
-                                        <!-- JUARA 3 -->
-                                        <div class="flex items-center justify-between text-xs p-2 rounded-xl bg-orange-50/60 border border-orange-200">
-                                            <div class="flex items-center gap-2 min-w-0">
-                                                <span class="w-6 h-6 rounded-full bg-orange-400 text-white font-black text-xs flex items-center justify-center shrink-0">3</span>
-                                                <span class="font-bold text-slate-800 truncate">{{ $w3 ? ($w3->team?->registration?->school_name ?? $w3->team?->team_name) : $sample[2] }}</span>
-                                            </div>
-                                            <span class="font-semibold text-orange-800 text-[11px] shrink-0 ml-2">{{ $w3 ? ($w3->award_title ?: 'Juara 3 Utama') : 'Juara 3 Utama' }}</span>
-                                        </div>
-
-                                        <!-- HARAPAN 1, 2, 3 -->
-                                        <div class="pt-2 grid grid-cols-3 gap-2 text-[11px] text-slate-600">
-                                            <div class="p-2 rounded-lg bg-slate-100/80 text-center">
-                                                <span class="block text-[10px] font-bold text-slate-400 uppercase">Harapan 1</span>
-                                                <span class="font-semibold text-slate-800 truncate block">{{ $h1 ? ($h1->team?->registration?->school_name ?? $h1->team?->team_name) : $sample[3] }}</span>
-                                            </div>
-                                            <div class="p-2 rounded-lg bg-slate-100/80 text-center">
-                                                <span class="block text-[10px] font-bold text-slate-400 uppercase">Harapan 2</span>
-                                                <span class="font-semibold text-slate-800 truncate block">{{ $h2 ? ($h2->team?->registration?->school_name ?? $h2->team?->team_name) : $sample[4] }}</span>
-                                            </div>
-                                            <div class="p-2 rounded-lg bg-slate-100/80 text-center">
-                                                <span class="block text-[10px] font-bold text-slate-400 uppercase">Harapan 3</span>
-                                                <span class="font-semibold text-slate-800 truncate block">{{ $h3 ? ($h3->team?->registration?->school_name ?? $h3->team?->team_name) : $sample[5] }}</span>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        @endforeach
-                    </div>
-                </div>
-
-            </div>
+            @endforeach
 
             <!-- Tab Switching JavaScript -->
             <script>

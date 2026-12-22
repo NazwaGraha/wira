@@ -157,7 +157,25 @@ class CompetitionController extends Controller
         // Pengaturan Tarif Parkir Umum
         $parkingFareSetting = ParkingFareSetting::current();
 
-        return view('pages.lomba.index', compact('event', 'pastEvent', 'allEvents', 'pageState', 'categoriesByLevel', 'infoMenus', 'isInfoMenuVisible', 'pastGalleries', 'parkingFareSetting', 'sponsors'));
+        // Data Resmi Hall of Fame (100% sinkron dengan Pengumuman Pemenang Resmi — tanpa data dummy)
+        $hallOfFameByLevel = [];
+        foreach (['Wira', 'Madya', 'Mula'] as $hofLevel) {
+            $hallOfFameByLevel[$hofLevel] = $this->buildLevelWinnersData($pastEvent, $hofLevel);
+        }
+
+        return view('pages.lomba.index', compact(
+            'event',
+            'pastEvent',
+            'allEvents',
+            'pageState',
+            'categoriesByLevel',
+            'infoMenus',
+            'isInfoMenuVisible',
+            'pastGalleries',
+            'parkingFareSetting',
+            'sponsors',
+            'hallOfFameByLevel'
+        ));
     }
 
     public function register()
@@ -1899,13 +1917,13 @@ class CompetitionController extends Controller
     /**
      * Halaman Pengumuman Pemenang & Rekap Juara Resmi (Opsi C — High-Contrast Command Center).
      */
-    public function winnersAnnouncement(Request $request)
+    /**
+     * Hitung data resmi pemenang & klasemen Juara Umum per tingkatan (sumber tunggal untuk /lomba & /lomba/pengumuman-juara).
+     *
+     * @return array{categories: Collection<int, CompetitionCategory>, categoryResults: array<int, array<string, mixed>>, overallStandings: Collection<int, array<string, mixed>>, completedCategoriesCount: int}
+     */
+    private function buildLevelWinnersData(?CompetitionEvent $event, string $level): array
     {
-        $event = CompetitionEvent::where('is_active', true)->first() ?: CompetitionEvent::latest('id')->first();
-
-        $requestedLevel = ucfirst(strtolower((string) $request->query('level', 'Madya')));
-        $level = in_array($requestedLevel, ['Mula', 'Madya', 'Wira'], true) ? $requestedLevel : 'Madya';
-
         $categories = $event
             ? CompetitionCategory::where('competition_event_id', $event->id)
                 ->where('level', $level)
@@ -2018,6 +2036,27 @@ class CompetitionController extends Controller
 
                 return $item;
             });
+
+        return [
+            'categories' => $categories,
+            'categoryResults' => $categoryResults,
+            'overallStandings' => $overallStandings,
+            'completedCategoriesCount' => $completedCategoriesCount,
+        ];
+    }
+
+    public function winnersAnnouncement(Request $request)
+    {
+        $event = CompetitionEvent::where('is_active', true)->first() ?: CompetitionEvent::latest('id')->first();
+
+        $requestedLevel = ucfirst(strtolower((string) $request->query('level', 'Madya')));
+        $level = in_array($requestedLevel, ['Mula', 'Madya', 'Wira'], true) ? $requestedLevel : 'Madya';
+
+        $data = $this->buildLevelWinnersData($event, $level);
+        $categories = $data['categories'];
+        $categoryResults = $data['categoryResults'];
+        $overallStandings = $data['overallStandings'];
+        $completedCategoriesCount = $data['completedCategoriesCount'];
 
         $podium = [
             1 => $overallStandings->get(0),
