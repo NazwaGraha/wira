@@ -349,16 +349,6 @@
                                         <div class="text-[11px] text-slate-400 font-normal">Papan nilai detail per cabang</div>
                                     </div>
                                 </a>
-
-                                <a href="{{ route('lomba.status') }}" class="flex items-center gap-3 px-3.5 py-3 rounded-xl hover:bg-blue-50 text-slate-700 hover:text-blue-700 transition {{ request()->routeIs('lomba.status') ? 'bg-blue-50 text-blue-700 font-bold' : '' }}">
-                                    <div class="w-8 h-8 rounded-lg bg-blue-100 text-blue-700 flex items-center justify-center flex-shrink-0">
-                                        <i class="fa-solid fa-magnifying-glass text-sm"></i>
-                                    </div>
-                                    <div>
-                                        <div class="text-sm font-bold leading-tight">Cek Status Pendaftaran</div>
-                                        <div class="text-[11px] text-slate-400 font-normal">Cek verifikasi &amp; no. undian regu</div>
-                                    </div>
-                                </a>
                             </div>
                         </div>
                     </div>
