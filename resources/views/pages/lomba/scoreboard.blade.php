@@ -283,13 +283,13 @@
                                                     @endif
                                                 </div>
                                             @elseif(isset($sc->score_details['written_score']) && isset($sc->score_details['practical_score']))
-                                                <span>Tertulis: <strong>{{ $sc->score_details['written_score'] }}</strong> ({{ $sc->score_details['written_time'] ?? '-' }}) &bull; <strong>{{ $sc->score_details['practical_score'] }}</strong> ({{ $sc->score_details['practical_time'] ?? '-' }})</span>
+                                                <span>Tertulis: <strong>{{ $sc->score_details['written_score'] }}</strong> &bull; Praktik: <strong>{{ $sc->score_details['practical_score'] }}</strong></span>
                                             @elseif(isset($sc->score_details['practical_score']))
-                                                <span><strong>{{ $sc->score_details['practical_score'] }}</strong> @if(!empty($sc->score_details['practical_time']))(Waktu: {{ $sc->score_details['practical_time'] }})@endif</span>
+                                                <span><strong>{{ $sc->score_details['practical_score'] }}</strong></span>
                                             @elseif(isset($sc->score_details['written_score']))
-                                                <span>Tertulis: <strong>{{ $sc->score_details['written_score'] }}</strong> @if(!empty($sc->score_details['written_time']))(Waktu: {{ $sc->score_details['written_time'] }})@endif</span>
+                                                <span><strong>{{ $sc->score_details['written_score'] }}</strong></span>
                                             @elseif(isset($sc->score_details['criteria_1']))
-                                                <span>Kriteria 1: <strong>{{ $sc->score_details['criteria_1'] }}</strong> &bull; Kriteria 2: <strong>{{ $sc->score_details['criteria_2'] }}</strong> @if(isset($sc->score_details['criteria_3'])) &bull; Kriteria 3: <strong>{{ $sc->score_details['criteria_3'] }}</strong> @endif</span>
+                                                <span>K1: <strong>{{ $sc->score_details['criteria_1'] }}</strong> &bull; K2: <strong>{{ $sc->score_details['criteria_2'] ?? 0 }}</strong> @if(isset($sc->score_details['criteria_3'])) &bull; K3: <strong>{{ $sc->score_details['criteria_3'] }}</strong> @endif @if(isset($sc->score_details['criteria_4'])) &bull; K4: <strong>{{ $sc->score_details['criteria_4'] }}</strong> @endif @if(isset($sc->score_details['criteria_5'])) &bull; K5: <strong>{{ $sc->score_details['criteria_5'] }}</strong> @endif</span>
                                             @elseif(isset($sc->score_details['likes']))
                                                 <span>Likes: <strong>{{ $sc->score_details['likes'] }}</strong> &bull; Stiker: <strong>{{ $sc->score_details['stickers'] }}</strong> ({{ intval($sc->score_details['stickers'] ?? 0) * 2 }} Poin)</span>
                                             @else
@@ -305,7 +305,13 @@
                                         @endif
                                     </td>
                                     <td class="px-6 py-4 text-center font-mono text-xs">
-                                        {{ $sc->time_recorded ?: '-' }}
+                                        @php
+                                            $displayTime = $sc->time_recorded
+                                                ?: ($sc->score_details['practical_time']
+                                                ?? ($sc->score_details['written_time']
+                                                ?? ($sc->score_details['waktu_tempuh'] ?? null)));
+                                        @endphp
+                                        {{ $displayTime ?: '-' }}
                                     </td>
                                     <td class="px-6 py-4 text-right">
                                         <span class="text-lg font-black font-mono {{ $sc->is_disqualified ? 'text-red-400' : 'text-slate-900' }}">{{ $sc->final_score }}</span>
