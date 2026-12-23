@@ -543,21 +543,23 @@ class CompetitionScoreController extends Controller
                     case 'standard_time':
                     case 'tandu_standard_time':
                     default:
-                        if ($isTandu || $category->scoring_type === 'tandu_standard_time' || (! empty($timeRecorded) && ! empty($data['technical_score'] ?? $data['score'] ?? null))) {
-                            // Ketangkasan Tandu Reguler Formula (Excel Exact):
-                            // Total = Nilai Teknis + [300 - IF(Waktu <= 06:55; 0; ROUNDUP((Waktu - 06:55) / 15s; 0) * 10)]
+                        if ($isTandu || $category->scoring_type === 'tandu_standard_time') {
+                            // Ketangkasan Tandu Reguler (LKTR): gunakan rumus resmi calculateLktrTimeScore() yang sama persis dengan Grid LKTR & Portal Juri
                             $technicalScore = floatval($data['technical_score'] ?? ($data['score'] ?? 0));
-                            $tanduCalc = self::calculateTanduScore($technicalScore, $timeRecorded);
+                            $timeSec = self::parseTimeToSeconds($timeRecorded);
+                            $timeScore = ($timeSec !== null && $timeSec > 0)
+                                ? self::calculateLktrTimeScore($category->level ?? 'Madya', (string) $timeRecorded)
+                                : 0;
 
                             $data['technical_score'] = $technicalScore;
-                            $data['time_seconds'] = $tanduCalc['time_seconds'];
-                            $data['time_penalty'] = $tanduCalc['time_penalty'];
-                            $data['time_score'] = $tanduCalc['time_score'];
+                            $data['practical_score'] = $technicalScore;
+                            $data['time_seconds'] = ($timeSec !== null && $timeSec > 0) ? $timeSec : null;
+                            $data['time_score'] = $timeScore;
 
                             if (isset($data['manual_final_score']) && $data['manual_final_score'] !== '') {
                                 $finalScore = floatval($data['manual_final_score']);
                             } else {
-                                $finalScore = $tanduCalc['final_score'];
+                                $finalScore = $technicalScore + $timeScore;
                             }
                         } else {
                             $scoreVal = floatval($data['score'] ?? ($data['technical_score'] ?? 0));
@@ -673,6 +675,24 @@ class CompetitionScoreController extends Controller
         }
 
         return null;
+    }
+
+    /**
+     * Ambil durasi detik valid untuk tie-breaker ranking.
+     * Waktu kosong / '00:00' / <= 0 dianggap tidak tercatat (PHP_INT_MAX) agar TIDAK pernah mengalahkan regu yang waktunya tercatat resmi.
+     */
+    public static function parseTieBreakerSeconds(?string $timeRecorded, mixed $storedSeconds = null): int
+    {
+        $parsed = self::parseTimeToSeconds($timeRecorded);
+        if ($parsed !== null && $parsed > 0) {
+            return $parsed;
+        }
+
+        if (is_numeric($storedSeconds) && (int) $storedSeconds > 0 && (int) $storedSeconds < 999999) {
+            return (int) $storedSeconds;
+        }
+
+        return PHP_INT_MAX;
     }
 
     /**
@@ -813,18 +833,28 @@ class CompetitionScoreController extends Controller
         $scores = CompetitionScore::where('competition_category_id', $categoryId)
             ->where('round_name', $round)
             ->where('is_disqualified', false)
+            ->whereHas('team', fn ($q) => $q->where('is_active', true))
             ->get();
 
-        // Sort by final_score descending; if tied, sort by time_seconds ascending
+        // Kosongkan rank untuk regu yang sudah tidak aktif / mundur atau diskualifikasi
+        CompetitionScore::where('competition_category_id', $categoryId)
+            ->where('round_name', $round)
+            ->where(function ($q) {
+                $q->where('is_disqualified', true)
+                    ->orWhereHas('team', fn ($tq) => $tq->where('is_active', false));
+            })
+            ->update(['rank' => null]);
+
+        // Sort by final_score descending; if tied, sort by valid tie-breaker seconds ascending (00:00/kosong = paling belakang)
         $sortedScores = $scores->sort(function ($a, $b) {
-            if ($a->final_score != $b->final_score) {
-                return $b->final_score <=> $a->final_score;
+            if ((float) $a->final_score !== (float) $b->final_score) {
+                return (float) $b->final_score <=> (float) $a->final_score;
             }
 
             $detailsA = is_array($a->score_details) ? $a->score_details : (json_decode($a->score_details ?? '', true) ?? []);
             $detailsB = is_array($b->score_details) ? $b->score_details : (json_decode($b->score_details ?? '', true) ?? []);
-            $secA = $detailsA['time_seconds'] ?? self::parseTimeToSeconds($detailsA['practical_time'] ?? ($detailsA['written_time'] ?? $a->time_recorded)) ?? 999999;
-            $secB = $detailsB['time_seconds'] ?? self::parseTimeToSeconds($detailsB['practical_time'] ?? ($detailsB['written_time'] ?? $b->time_recorded)) ?? 999999;
+            $secA = self::parseTieBreakerSeconds($a->time_recorded ?: ($detailsA['practical_time'] ?? ($detailsA['written_time'] ?? null)), $detailsA['time_seconds'] ?? null);
+            $secB = self::parseTieBreakerSeconds($b->time_recorded ?: ($detailsB['practical_time'] ?? ($detailsB['written_time'] ?? null)), $detailsB['time_seconds'] ?? null);
 
             return $secA <=> $secB;
         });
@@ -3084,7 +3114,7 @@ class CompetitionScoreController extends Controller
             $d = is_array($firstScoreWithFormula->score_details) ? $firstScoreWithFormula->score_details : (json_decode($firstScoreWithFormula->score_details ?? '', true) ?? []);
             $savedFormulaType = $d['formula_type'] ?? null;
         }
-        $activeFormulaType = $request->input('formula') ?? $savedFormulaType ?? 'skema2';
+        $activeFormulaType = $request->input('formula') ?? $savedFormulaType ?? 'juknis';
 
         // Petakan data peserta dengan rincian Benar, Salah, Kosong, Waktu Tempuh, Nilai Akhir
         $mappedTeams = $allTeams->map(function ($team) use ($scores, $activeFormulaType) {
@@ -3105,8 +3135,9 @@ class CompetitionScoreController extends Controller
 
             $timeStr = $sc?->time_recorded ?: ($details['waktu_tempuh'] ?? null);
             $teamCopy->waktu = self::normalizeTimeString($timeStr);
-            $teamCopy->time_seconds = $sc ? ($details['time_seconds'] ?? self::parseTimeToSeconds($timeStr) ?? 999999) : 999999;
+            $teamCopy->time_seconds = $sc ? self::parseTieBreakerSeconds($timeStr, $details['time_seconds'] ?? null) : PHP_INT_MAX;
 
+            $juknisScore = $teamCopy->has_score ? (float) ($b - $s) : null;
             $standardScore = $teamCopy->has_score ? (float) (($b - $s) * 2) : null;
             $skema2Score = $teamCopy->has_score ? (float) (50 + $b - $s) : null;
             $teamCopy->score_standard = $standardScore;
@@ -3116,12 +3147,15 @@ class CompetitionScoreController extends Controller
             if ($teamCopy->has_score) {
                 if ($teamCopy->is_manual_score) {
                     $teamCopy->final_score = (float) $sc->final_score;
-                    $teamCopy->score_alt = $standardScore;
+                    $teamCopy->score_alt = $juknisScore;
                 } elseif ($activeFormulaType === 'standard') {
                     $teamCopy->final_score = $standardScore;
-                    $teamCopy->score_alt = $skema2Score;
-                } else {
+                    $teamCopy->score_alt = $juknisScore;
+                } elseif ($activeFormulaType === 'skema2') {
                     $teamCopy->final_score = $skema2Score;
+                    $teamCopy->score_alt = $juknisScore;
+                } else {
+                    $teamCopy->final_score = $juknisScore;
                     $teamCopy->score_alt = $standardScore;
                 }
             } else {
@@ -3242,7 +3276,7 @@ class CompetitionScoreController extends Controller
         $inputWaktu = $request->input('waktu', []);
         $inputManualScore = $request->input('manual_score', []);
         $inputManualOverride = $request->input('manual_score_override', []);
-        $formulaType = $request->input('formula_type', 'skema2');
+        $formulaType = $request->input('formula_type', 'juknis');
 
         $juryUserId = $this->resolveSafeJuryUserId($category);
 
@@ -3284,9 +3318,13 @@ class CompetitionScoreController extends Controller
 
                 $rawTime = trim((string) ($inputWaktu[$teamId] ?? ''));
                 $timeStr = self::normalizeTimeString($rawTime);
-                $timeSec = self::parseTimeToSeconds($timeStr) ?? 999999;
+                $parsedSec = self::parseTimeToSeconds($timeStr);
+                if ($parsedSec === null || $parsedSec <= 0) {
+                    $timeStr = null;
+                }
+                $timeSec = self::parseTieBreakerSeconds($timeStr);
 
-                // Perhitungan Nilai Akhir sesuai formula aktif atau input manual langsung (bisa minus, contoh: -34)
+                // Perhitungan Nilai Akhir sesuai aturan resmi Juknis: Benar (+1), Salah (-1), Tidak Dijawab (0)
                 $useManualScore = $isManualOverride || (! $hasBenar && ! $hasSalah && $hasManual);
                 if ($useManualScore) {
                     $finalScore = max(-999.0, min(999.0, (float) $mVal));
@@ -3296,10 +3334,14 @@ class CompetitionScoreController extends Controller
                     $finalScore = (float) (($b - $s) * 2);
                     $formulaLabel = '(Benar - Salah) * 2';
                     $formulaDesc = 'Nilai Benar dikurangi Nilai Salah dikali 2';
-                } else {
+                } elseif ($formulaType === 'skema2') {
                     $finalScore = (float) (50 + $b - $s);
                     $formulaLabel = '50 + Benar - Salah';
-                    $formulaDesc = 'Skema 2: Skor dasar 50 ditambah Benar dikurangi Salah (Draft Sheet Panitia)';
+                    $formulaDesc = 'Skema 2: Skor dasar 50 ditambah Benar dikurangi Salah';
+                } else {
+                    $finalScore = (float) ($b - $s);
+                    $formulaLabel = 'Benar (+1) - Salah (-1)';
+                    $formulaDesc = 'Aturan Resmi Juknis: Benar = +1 poin, Salah = -1 poin, Tidak Dijawab = 0 poin';
                 }
 
                 $scoreData = [

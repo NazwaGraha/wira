@@ -891,7 +891,7 @@
                     $olimBenar = intval($existingRubric['benar'] ?? 0);
                     $olimSalah = intval($existingRubric['salah'] ?? 0);
                     $olimKosong = max(0, 50 - ($olimBenar + $olimSalah));
-                    $olimScore = ($olimBenar - $olimSalah) * 2;
+                    $olimScore = $olimBenar - $olimSalah;
                 @endphp
 
                 <!-- Stopwatch & Input Waktu Pengerjaan -->
@@ -2094,7 +2094,8 @@
         const s = parseInt(sInput ? sInput.value : 0) || 0;
         const k = parseInt(kInput ? kInput.value : 0) || 0;
 
-        let totalScore = (b - s) * 2;
+        // Aturan Resmi Juknis Olimpiade: Benar (+1), Salah (-1), Kosong (0)
+        let totalScore = b - s;
         if (manualInput && manualInput.value.trim() !== '' && manualInput.value.trim() !== '-') {
             const parsedManual = parseFloat(manualInput.value);
             if (!Number.isNaN(parsedManual)) {

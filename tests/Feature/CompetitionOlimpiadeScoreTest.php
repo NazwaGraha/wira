@@ -285,14 +285,14 @@ class CompetitionOlimpiadeScoreTest extends TestCase
         $this->assertEquals('07:00', $rank6Score->time_recorded);
         $this->assertEquals('Juara Harapan 3', $rank6Score->predicate);
 
-        // Verifikasi getWinners() model mengembalikan pemenang secara langsung
+        // Verifikasi getWinners() model mengembalikan 5 besar pemenang resmi (Juara 1 s.d. Harapan 2)
         $winners = $this->wiraCategory->getWinners();
+        $this->assertCount(5, $winners);
         $this->assertEquals('SMAN 5 Bandung A', $winners[0]?->team?->team_name);
         $this->assertEquals('SMAN 1 Cianjur', $winners[1]?->team?->team_name);
         $this->assertEquals('SMAN 1 Karawang', $winners[2]?->team?->team_name);
         $this->assertEquals('SMAN 1 Cikarang Utara B', $winners[3]?->team?->team_name);
         $this->assertEquals('SMAN 3 Bekasi', $winners[4]?->team?->team_name);
-        $this->assertEquals('SMAN 5 Bandung B', $winners[5]?->team?->team_name);
     }
 
     public function test_grid_route_redirects_to_olimpiade_view(): void
@@ -352,7 +352,7 @@ class CompetitionOlimpiadeScoreTest extends TestCase
 
         $response = $this->actingAs($jury)
             ->post(route('jury.save-score', ['category' => $this->madyaCategory->id, 'team' => $team->id]), [
-                'final_score' => 84,
+                'final_score' => 42,
                 'minutes' => 7,
                 'seconds' => 45,
                 'rubric' => [
@@ -365,7 +365,7 @@ class CompetitionOlimpiadeScoreTest extends TestCase
 
         $score = CompetitionScore::where('competition_participant_team_id', $team->id)->first();
         $this->assertNotNull($score);
-        $this->assertEquals(84.0, $score->final_score);
+        $this->assertEquals(42.0, $score->final_score);
         $this->assertEquals('07:45', $score->time_recorded);
         $this->assertEquals(44, $score->score_details['benar']);
         $this->assertEquals(2, $score->score_details['salah']);
@@ -502,16 +502,16 @@ class CompetitionOlimpiadeScoreTest extends TestCase
                 ->assertOk()
                 ->assertSee('value="-34"', false);
 
-            // 2. Mobile Portal Juri save with negative score -34 (no 422 validation error)
+            // 2. Mobile Portal Juri save with negative score -34 (Aturan Resmi Juknis: Benar 8 - Salah 42 = -34)
             $this->actingAs($this->adminUser)
                 ->post(route('jury.save-score', ['category' => $category->id, 'team' => $teamFormula->id]), [
                     'final_score' => -34,
                     'minutes' => 15,
                     'seconds' => 0,
                     'rubric' => [
-                        'benar' => 3,
-                        'salah' => 20,
-                        'kosong' => 27,
+                        'benar' => 8,
+                        'salah' => 42,
+                        'kosong' => 0,
                     ],
                 ])
                 ->assertRedirect();

@@ -593,7 +593,7 @@ class JuryPortalController extends Controller
 
         $minutes = (int) ($request->filled('manual_minutes') ? $request->input('manual_minutes') : $request->input('minutes', 0));
         $seconds = (int) ($request->filled('manual_seconds') ? $request->input('manual_seconds') : $request->input('seconds', 0));
-        $timeRecorded = sprintf('%02d:%02d', $minutes, $seconds);
+        $timeRecorded = ($minutes > 0 || $seconds > 0) ? sprintf('%02d:%02d', $minutes, $seconds) : null;
         $rubric = $request->input('rubric', []);
         $subtotals = $request->input('subtotals', []);
         $notes = $request->input('notes');
@@ -650,12 +650,14 @@ class JuryPortalController extends Controller
                 $scoreDetails['salah'] = $s;
                 $scoreDetails['kosong'] = $k;
                 $scoreDetails['waktu_tempuh'] = $timeRecorded;
-                $scoreDetails['time_seconds'] = CompetitionScoreController::parseTimeToSeconds($timeRecorded) ?? 999999;
+                $scoreDetails['time_seconds'] = CompetitionScoreController::parseTieBreakerSeconds($timeRecorded);
+                $scoreDetails['formula_type'] = 'juknis';
                 if (isset($rubric['manual_score']) && $rubric['manual_score'] !== '' && is_numeric($rubric['manual_score'])) {
                     $finalScore = (float) $rubric['manual_score'];
                     $scoreDetails['is_manual_score'] = true;
                 } else {
-                    $finalScore = (float) (($b - $s) * 2);
+                    // Aturan Resmi Juknis Olimpiade: Benar (+1), Salah (-1), Kosong (0)
+                    $finalScore = (float) ($b - $s);
                     $scoreDetails['is_manual_score'] = false;
                 }
             } elseif ($isFavorite) {
@@ -887,14 +889,15 @@ class JuryPortalController extends Controller
         $scores = CompetitionScore::where('competition_category_id', $category->id)
             ->where('round_name', $roundName)
             ->where('is_disqualified', false)
+            ->whereHas('team', fn ($q) => $q->where('is_active', true))
             ->get()
             ->sort(function (CompetitionScore $first, CompetitionScore $second): int {
                 if ((float) $first->final_score !== (float) $second->final_score) {
                     return (float) $second->final_score <=> (float) $first->final_score;
                 }
 
-                $firstTime = CompetitionScoreController::parseTimeToSeconds($first->time_recorded) ?? PHP_INT_MAX;
-                $secondTime = CompetitionScoreController::parseTimeToSeconds($second->time_recorded) ?? PHP_INT_MAX;
+                $firstTime = CompetitionScoreController::parseTieBreakerSeconds($first->time_recorded, $first->score_details['time_seconds'] ?? null);
+                $secondTime = CompetitionScoreController::parseTieBreakerSeconds($second->time_recorded, $second->score_details['time_seconds'] ?? null);
 
                 return $firstTime <=> $secondTime;
             })
@@ -902,7 +905,10 @@ class JuryPortalController extends Controller
 
         CompetitionScore::where('competition_category_id', $category->id)
             ->where('round_name', $roundName)
-            ->where('is_disqualified', true)
+            ->where(function ($q) {
+                $q->where('is_disqualified', true)
+                    ->orWhereHas('team', fn ($tq) => $tq->where('is_active', false));
+            })
             ->update(['rank' => null]);
 
         foreach ($scores as $index => $score) {

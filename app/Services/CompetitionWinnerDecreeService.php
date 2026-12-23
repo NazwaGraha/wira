@@ -242,16 +242,17 @@ class CompetitionWinnerDecreeService
             $lvl = $cat->level;
             if (isset($schoolPointsByLevel[$lvl])) {
                 foreach ($officialScores as $score) {
-                    $pts = (int) ($score->points_earned ?? 0);
-                    $rank = (int) ($score->rank ?? 0);
-                    if ($pts <= 0 && ($rank < 1 || $rank > 5)) {
+                    $effectiveRank = (int) ($score->official_rank ?? $score->rank ?? 0);
+                    if ($effectiveRank < 1 || $effectiveRank > 5) {
                         continue;
                     }
-                    $school = $score->team?->registration?->school_name ?: ($score->team?->team_name ?: null);
-                    if (! $school) {
+                    $pts = $cat->getPointsForRank($effectiveRank);
+                    $schoolRaw = $score->team?->registration?->school_name ?: ($score->team?->team_name ?: null);
+                    if (! $schoolRaw) {
                         continue;
                     }
-                    $key = strtoupper(trim($school));
+                    $school = trim((string) preg_replace('/\s*\([A-Za-z0-9\s]+\)$/', '', $schoolRaw));
+                    $key = strtoupper($school);
                     if (! isset($schoolPointsByLevel[$lvl][$key])) {
                         $schoolPointsByLevel[$lvl][$key] = [
                             'school_name' => $school,
@@ -262,11 +263,11 @@ class CompetitionWinnerDecreeService
                         ];
                     }
                     $schoolPointsByLevel[$lvl][$key]['total_points'] += $pts;
-                    if ($rank === 1) {
+                    if ($effectiveRank === 1) {
                         $schoolPointsByLevel[$lvl][$key]['gold']++;
-                    } elseif ($rank === 2) {
+                    } elseif ($effectiveRank === 2) {
                         $schoolPointsByLevel[$lvl][$key]['silver']++;
-                    } elseif ($rank === 3) {
+                    } elseif ($effectiveRank === 3) {
                         $schoolPointsByLevel[$lvl][$key]['bronze']++;
                     }
                 }

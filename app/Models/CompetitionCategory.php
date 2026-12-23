@@ -581,39 +581,32 @@ class CompetitionCategory extends Model
             return $winners;
         }
 
-        // Kategori reguler (1 babak): ambil top 6 rank (Juara 1 s/d Juara Harapan 3)
-        // Termasuk nilai sementara saat baru sebagian juri yang menginput agar poin juara umum langsung tampil.
+        // Kategori reguler (1 babak): ambil top 5 rank (Juara 1 s/d Juara Harapan 2) hanya dari regu aktif & deduplikasi per regu
         $rankedScores = CompetitionScore::where('competition_category_id', $this->id)
             ->where('is_disqualified', false)
-            ->whereIn('rank', [1, 2, 3, 4, 5, 6])
+            ->whereHas('team', fn ($q) => $q->where('is_active', true))
             ->with('team.registration')
-            ->orderBy('rank', 'asc')
-            ->get();
+            ->orderByRaw("CASE WHEN round_name = 'Utama' THEN 0 ELSE 1 END ASC")
+            ->orderByDesc('updated_at')
+            ->get()
+            ->unique('competition_participant_team_id')
+            ->sort(function (CompetitionScore $first, CompetitionScore $second): int {
+                if ((float) $first->final_score !== (float) $second->final_score) {
+                    return (float) $second->final_score <=> (float) $first->final_score;
+                }
 
-        if ($rankedScores->isEmpty()) {
-            $rankedScores = CompetitionScore::where('competition_category_id', $this->id)
-                ->where('round_name', 'Utama')
-                ->where('is_disqualified', false)
-                ->with('team.registration')
-                ->get()
-                ->sort(function (CompetitionScore $first, CompetitionScore $second): int {
-                    if ((float) $first->final_score !== (float) $second->final_score) {
-                        return (float) $second->final_score <=> (float) $first->final_score;
-                    }
+                $firstTime = CompetitionScoreController::parseTieBreakerSeconds($first->time_recorded, $first->score_details['time_seconds'] ?? null);
+                $secondTime = CompetitionScoreController::parseTieBreakerSeconds($second->time_recorded, $second->score_details['time_seconds'] ?? null);
 
-                    $firstTime = CompetitionScoreController::parseTimeToSeconds($first->time_recorded) ?? PHP_INT_MAX;
-                    $secondTime = CompetitionScoreController::parseTimeToSeconds($second->time_recorded) ?? PHP_INT_MAX;
+                return $firstTime <=> $secondTime;
+            })
+            ->values()
+            ->take(5)
+            ->map(function (CompetitionScore $score, int $index): CompetitionScore {
+                $score->rank = $index + 1;
 
-                    return $firstTime <=> $secondTime;
-                })
-                ->values()
-                ->take(6)
-                ->map(function (CompetitionScore $score, int $index): CompetitionScore {
-                    $score->rank = $index + 1;
-
-                    return $score;
-                });
-        }
+                return $score;
+            });
 
         return $rankedScores->map(function ($s) {
             $s->official_rank = $s->rank;
@@ -623,7 +616,6 @@ class CompetitionCategory extends Model
                 3 => 'Juara 3',
                 4 => 'Juara Harapan 1',
                 5 => 'Juara Harapan 2',
-                6 => 'Juara Harapan 3',
                 default => "Peringkat {$s->rank}",
             };
 

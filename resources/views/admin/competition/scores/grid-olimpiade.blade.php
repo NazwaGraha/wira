@@ -281,10 +281,12 @@
                             <div class="flex items-center gap-2">
                                 <span class="text-slate-400 font-bold uppercase text-[10px]">FORMULA:</span>
                                 <span id="formula-label-display" class="font-mono font-black text-sm {{ $isMadya ? 'text-sky-400' : 'text-amber-400' }}">
-                                    @if(($activeFormulaType ?? 'skema2') === 'skema2')
+                                    @if(($activeFormulaType ?? 'juknis') === 'skema2')
                                         Nilai Akhir = 50 + Benar &minus; Salah (Skema 2)
+                                    @elseif(($activeFormulaType ?? 'juknis') === 'standard')
+                                        Nilai Akhir = (Benar &minus; Salah) &times; 2 (Standar x2)
                                     @else
-                                        Nilai Akhir = (Benar &minus; Salah) &times; 2 (Standar)
+                                        Nilai Akhir = Benar (+1) &minus; Salah (&minus;1) &bull; Aturan Resmi Juknis
                                     @endif
                                 </span>
                             </div>
@@ -308,8 +310,9 @@
                         <div class="flex items-center gap-1.5">
                             <span class="text-[10px] text-slate-400 font-semibold">Pilihan Formula:</span>
                             <select id="select-formula-mode" onchange="changeFormulaMode(this.value)" class="text-[11px] font-bold bg-slate-100 border border-slate-300 rounded-lg px-2 py-0.5 text-slate-800 outline-none">
-                                <option value="skema2" {{ ($activeFormulaType ?? 'skema2') === 'skema2' ? 'selected' : '' }}>Skema 2: 50 + Benar - Salah (Draft Sheet)</option>
-                                <option value="standard" {{ ($activeFormulaType ?? 'skema2') === 'standard' ? 'selected' : '' }}>Standar: (Benar - Salah) x 2</option>
+                                <option value="juknis" {{ ($activeFormulaType ?? 'juknis') === 'juknis' ? 'selected' : '' }}>Resmi Juknis: Benar (+1) - Salah (-1)</option>
+                                <option value="standard" {{ ($activeFormulaType ?? 'juknis') === 'standard' ? 'selected' : '' }}>Alternatif: (Benar - Salah) x 2</option>
+                                <option value="skema2" {{ ($activeFormulaType ?? 'juknis') === 'skema2' ? 'selected' : '' }}>Skema 2: 50 + Benar - Salah</option>
                             </select>
                         </div>
                     </div>
@@ -378,7 +381,7 @@
             <!-- ================= FORM & MAIN TABLE GRID CONTAINER ================= -->
             <form id="olimpiade-form" action="{{ route('admin.competition-scores.olimpiade-save', $category->id) }}" method="POST">
                 @csrf
-                <input type="hidden" name="formula_type" id="input-formula-type" value="{{ $activeFormulaType ?? 'skema2' }}">
+                <input type="hidden" name="formula_type" id="input-formula-type" value="{{ $activeFormulaType ?? 'juknis' }}">
 
                 <div class="bg-white rounded-3xl shadow-md border border-slate-200 overflow-hidden">
                     
@@ -579,7 +582,7 @@
                                                        title="Otomatis dari rumus, atau ketik langsung (bisa minus, contoh: -34)"
                                                        class="input-manual-score w-16 sm:w-20 text-center font-mono font-black text-xs sm:text-sm {{ $isNegativeScore ? 'text-rose-600 border-rose-300 bg-rose-50/50' : $scoreTextColor . ' border-slate-200 bg-white' }} px-1.5 py-1 rounded-lg border shadow-2xs outline-none {{ $activeInputBorder }} transition">
                                                 <span id="score-formula-tag-{{ $t->id }}" class="text-[8.5px] font-mono text-slate-400 mt-0.5">
-                                                    {{ $isManualScore ? 'Manual' : (($activeFormulaType ?? 'skema2') === 'skema2' ? '50+B-S' : '(B-S)x2') }}
+                                                    {{ $isManualScore ? 'Manual' : (($activeFormulaType ?? 'juknis') === 'skema2' ? '50+B-S' : (($activeFormulaType ?? 'juknis') === 'standard' ? '(B-S)x2' : 'B - S')) }}
                                                 </span>
                                             </div>
                                         </td>
@@ -688,7 +691,7 @@
 
 @push('scripts')
 <script>
-    let currentFormulaMode = '{{ $activeFormulaType ?? 'skema2' }}';
+    let currentFormulaMode = '{{ $activeFormulaType ?? 'juknis' }}';
 
     function changeFormulaMode(mode) {
         currentFormulaMode = mode;
@@ -699,8 +702,10 @@
         if (label) {
             if (mode === 'skema2') {
                 label.innerHTML = 'Nilai Akhir = 50 + Benar &minus; Salah (Skema 2)';
+            } else if (mode === 'standard') {
+                label.innerHTML = 'Nilai Akhir = (Benar &minus; Salah) &times; 2 (Standar x2)';
             } else {
-                label.innerHTML = 'Nilai Akhir = (Benar &minus; Salah) &times; 2 (Standar)';
+                label.innerHTML = 'Nilai Akhir = Benar (+1) &minus; Salah (&minus;1) &bull; Aturan Resmi Juknis';
             }
         }
 
@@ -810,10 +815,13 @@
         const b = parseInt(bInput.value) || 0;
         const s = parseInt(sInput.value) || 0;
 
-        // Hitung nilai akhir sesuai formula mode aktif (mendukung nilai minus)
+        // Hitung nilai akhir sesuai formula mode aktif (Resmi Juknis: Benar - Salah, mendukung nilai minus)
+        const juknisScore = b - s;
         const standardScore = (b - s) * 2;
         const skema2Score = 50 + b - s;
-        const finalScore = (currentFormulaMode === 'standard') ? standardScore : skema2Score;
+        const finalScore = (currentFormulaMode === 'standard')
+            ? standardScore
+            : (currentFormulaMode === 'skema2' ? skema2Score : juknisScore);
 
         if (scoreDisplay) {
             if (bInput.value === '' && sInput.value === '') {
@@ -826,7 +834,9 @@
             }
         }
         if (scoreFormulaTag) {
-            scoreFormulaTag.innerText = (currentFormulaMode === 'standard') ? '(B - S) x 2' : '50 + B - S';
+            scoreFormulaTag.innerText = (currentFormulaMode === 'standard')
+                ? '(B - S) x 2'
+                : (currentFormulaMode === 'skema2' ? '50 + B - S' : 'B - S');
         }
 
         if (row) {
