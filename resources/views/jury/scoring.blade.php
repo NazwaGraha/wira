@@ -34,6 +34,7 @@
     $isMewarnai = str_contains($catName, 'mewarnai') || str_starts_with($catCode, 'MEWARNAI');
     $isOlim = str_contains($catName, 'olimpiade') || str_contains($catName, 'olympiade') || str_starts_with($catCode, 'OLIM');
     $isPP = str_contains($catName, 'pertolongan pertama') || str_starts_with($catCode, 'LPP') || str_starts_with($catCode, 'PP');
+    $isLKCT = str_contains($catName, 'cuci tangan') || str_contains($catName, 'lkct') || str_starts_with($catCode, 'LKCT');
     $isFavorite = $category->scoring_type === 'social_engagement'
         || str_contains($catName, 'favorite')
         || str_contains($catName, 'favorit')
@@ -1627,6 +1628,62 @@
                     </div>
                 </div>
 
+            @elseif ($isLKCT)
+                <!-- ========================================================================= -->
+                <!-- 5B. LKCT (KETANGKASAN CUCI TANGAN - 5 KRITERIA RESMI JUKNIS HLM. 6-7)     -->
+                <!-- ========================================================================= -->
+                @php
+                    $lkctCriteria = [
+                        ['key' => 'criteria_1', 'label' => '1. Urutan Langkah Cuci Tangan yang Benar', 'max' => 35, 'val' => old('rubric.criteria_1', $existingRubric['criteria_1'] ?? ($existingDetails['criteria_1'] ?? 0))],
+                        ['key' => 'criteria_2', 'label' => '2. Kreatifitas Koreografi', 'max' => 20, 'val' => old('rubric.criteria_2', $existingRubric['criteria_2'] ?? ($existingDetails['criteria_2'] ?? 0))],
+                        ['key' => 'criteria_3', 'label' => '3. Kekompakan', 'max' => 15, 'val' => old('rubric.criteria_3', $existingRubric['criteria_3'] ?? ($existingDetails['criteria_3'] ?? 0))],
+                        ['key' => 'criteria_4', 'label' => '4. Ekspresi Wajah', 'max' => 10, 'val' => old('rubric.criteria_4', $existingRubric['criteria_4'] ?? ($existingDetails['criteria_4'] ?? 0))],
+                        ['key' => 'criteria_5', 'label' => '5. Kesesuaian & Kerapihan Kostum', 'max' => 20, 'val' => old('rubric.criteria_5', $existingRubric['criteria_5'] ?? ($existingDetails['criteria_5'] ?? 0))],
+                    ];
+                @endphp
+                <div class="bg-slate-900 rounded-2xl p-3.5 border border-cyan-500/30 space-y-3">
+                    <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+                        <div>
+                            <span class="px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-300 font-black text-[10px] uppercase tracking-wider">LKCT • 5 Kriteria Resmi</span>
+                            <p class="text-[10px] text-slate-400 mt-1">Total Maksimal 100 Poin &bull; Batas Waktu Tampil 03:00 Menit</p>
+                        </div>
+                    </div>
+                    @foreach($lkctCriteria as $lc)
+                        <div class="bg-slate-950/70 rounded-xl p-2.5 border border-slate-800">
+                            <div class="flex items-center justify-between mb-1.5">
+                                <label class="text-[11px] font-extrabold text-slate-200">{{ $lc['label'] }}</label>
+                                <span class="text-[10px] font-mono font-bold text-cyan-400">Maks {{ $lc['max'] }}</span>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <button type="button" onclick="adjustLkctField('{{ $lc['key'] }}', -1, {{ $lc['max'] }})" class="w-10 h-10 rounded-lg bg-slate-800 hover:bg-slate-700 font-black text-slate-200 text-lg flex items-center justify-center active:scale-95 transition">−</button>
+                                <input type="number" step="0.5" min="0" max="{{ $lc['max'] }}" name="rubric[{{ $lc['key'] }}]" id="input-lkct-{{ $lc['key'] }}"
+                                    value="{{ $lc['val'] }}" oninput="recalculateLkct()"
+                                    class="rubric-lkct-item flex-1 bg-black/50 border border-slate-700 rounded-lg py-2 text-center font-mono font-black text-lg text-white focus:outline-none focus:border-cyan-500">
+                                <button type="button" onclick="adjustLkctField('{{ $lc['key'] }}', 1, {{ $lc['max'] }})" class="w-10 h-10 rounded-lg bg-cyan-600 hover:bg-cyan-500 font-black text-white text-lg flex items-center justify-center active:scale-95 transition">+</button>
+                            </div>
+                        </div>
+                    @endforeach
+                </div>
+
+                <div class="bg-slate-900 rounded-2xl p-3.5 border border-slate-800">
+                    <div class="flex items-center justify-between mb-1.5">
+                        <label class="text-xs font-black text-slate-200 uppercase tracking-wide">
+                            Waktu Tampil (Batas 03:00)
+                        </label>
+                        <span class="text-[10px] text-cyan-400 font-mono font-bold">mm:ss</span>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div class="flex items-center gap-2">
+                            <span class="text-xs text-slate-400 font-bold">Menit:</span>
+                            <input type="number" name="manual_minutes" id="input-minutes-box" value="{{ old('manual_minutes', $recordedMinutes) }}" min="0" max="30" step="1" oninput="document.getElementById('input-minutes').value = this.value" class="w-full bg-black/40 border border-slate-700 rounded-xl py-2 text-center font-mono font-black text-lg text-white">
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <span class="text-xs text-slate-400 font-bold">Detik:</span>
+                            <input type="number" name="manual_seconds" id="input-seconds-box" value="{{ old('manual_seconds', $recordedSeconds) }}" min="0" max="59" step="1" oninput="document.getElementById('input-seconds').value = this.value" class="w-full bg-black/40 border border-slate-700 rounded-xl py-2 text-center font-mono font-black text-lg text-white">
+                        </div>
+                    </div>
+                </div>
+
             @else
                 <!-- ========================================================================= -->
                 <!-- 6. FALLBACK UMUM (TOUCH STEPPER & WAKTU) -->
@@ -1707,11 +1764,13 @@
     const UPLOAD_URL = '{{ route("jury.upload-photo") }}';
     const DELETE_URL_BASE = '{{ url("/juri/foto") }}';
     const CAT_LEVEL = '{{ $catLevel }}';
+    const LKTR_MAX_SECONDS = {{ \App\Http\Controllers\Admin\CompetitionScoreController::getLktrMaxSeconds($category->level ?? 'Madya', $category->gender_category) }};
     const IS_LKTR = {{ $isLKTR ? 'true' : 'false' }};
     const IS_PRS = {{ $isPRS ? 'true' : 'false' }};
     const IS_MEWARNAI = {{ $isMewarnai ? 'true' : 'false' }};
     const IS_OLIM = {{ $isOlim ? 'true' : 'false' }};
     const IS_PP = {{ $isPP ? 'true' : 'false' }};
+    const IS_LKCT = {{ $isLKCT ? 'true' : 'false' }};
     const IS_FAVORITE = {{ $isFavorite ? 'true' : 'false' }};
 
     // ================= KALKULASI & INTERAKSI SKOR LIVE =================
@@ -1799,27 +1858,35 @@
     }
 
     function calculateLktrTimeScore(seconds) {
-        if (seconds <= 0) return 0;
-        if (CAT_LEVEL === 'Mula') {
-            if (seconds > 600) return 0;
+        if (seconds <= 0 || seconds > LKTR_MAX_SECONDS) return 0;
+        if (LKTR_MAX_SECONDS === 600) {
             const score = 300 - Math.round(seconds * 0.5);
             return Math.max(0, Math.min(300, score));
-        } else {
-            if (seconds > 360) return 0;
+        }
+        if (LKTR_MAX_SECONDS === 300) {
+            return Math.max(0, Math.min(300, 300 - seconds));
+        }
+        if (LKTR_MAX_SECONDS === 330) {
             if (seconds <= 300) {
                 const score = 300 - Math.round(seconds * (250 / 300));
                 return Math.max(51, Math.min(300, score));
-            } else {
-                const diff = seconds - 300;
-                const score = 51 - Math.round(diff * (51 / 60));
-                return Math.max(0, Math.min(51, score));
             }
+            const diff = seconds - 300;
+            const score = 51 - Math.round(diff * (51 / 30));
+            return Math.max(0, Math.min(51, score));
         }
+        if (seconds <= 300) {
+            const score = 300 - Math.round(seconds * (250 / 300));
+            return Math.max(51, Math.min(300, score));
+        }
+        const diff = seconds - 300;
+        const score = 51 - Math.round(diff * (51 / 60));
+        return Math.max(0, Math.min(51, score));
     }
 
     function getLktrTierInfo(seconds) {
         if (seconds <= 0) return { label: 'Belum Diisi' };
-        if (CAT_LEVEL === 'Mula') {
+        if (LKTR_MAX_SECONDS === 600) {
             if (seconds <= 60) return { label: '0-1 Menit (271-300 Pts)' };
             if (seconds <= 120) return { label: '1.1-2 Menit (241-270 Pts)' };
             if (seconds <= 180) return { label: '2.1-3 Menit (211-240 Pts)' };
@@ -1830,16 +1897,32 @@
             if (seconds <= 480) return { label: '7.1-8 Menit (61-90 Pts)' };
             if (seconds <= 540) return { label: '8.1-9 Menit (31-60 Pts)' };
             if (seconds <= 600) return { label: '9.1-10 Menit (0-30 Pts)' };
-            return { label: '> 10 Menit (0 Poin)' };
-        } else {
+            return { label: '> 10:00 Menit (0 Poin)' };
+        }
+        if (LKTR_MAX_SECONDS === 300) {
+            if (seconds <= 60) return { label: '0-1 Menit (241-300 Pts)' };
+            if (seconds <= 120) return { label: '1.1-2 Menit (181-240 Pts)' };
+            if (seconds <= 180) return { label: '2.1-3 Menit (121-180 Pts)' };
+            if (seconds <= 240) return { label: '3.1-4 Menit (61-120 Pts)' };
+            if (seconds <= 300) return { label: '4.1-5 Menit (0-60 Pts)' };
+            return { label: '> 05:00 Menit (0 Poin)' };
+        }
+        if (LKTR_MAX_SECONDS === 330) {
             if (seconds <= 60) return { label: '0-1 Menit (251-300 Pts)' };
             if (seconds <= 120) return { label: '1.1-2 Menit (201-250 Pts)' };
             if (seconds <= 180) return { label: '2.1-3 Menit (151-200 Pts)' };
             if (seconds <= 240) return { label: '3.1-4 Menit (101-150 Pts)' };
             if (seconds <= 300) return { label: '4.1-5 Menit (51-100 Pts)' };
-            if (seconds <= 360) return { label: '5.1-6 Menit (0-51 Pts)' };
-            return { label: '> 06:00 Menit (0 Poin)' };
+            if (seconds <= 330) return { label: '5.1-5:30 Menit (0-51 Pts)' };
+            return { label: '> 05:30 Menit (0 Poin)' };
         }
+        if (seconds <= 60) return { label: '0-1 Menit (251-300 Pts)' };
+        if (seconds <= 120) return { label: '1.1-2 Menit (201-250 Pts)' };
+        if (seconds <= 180) return { label: '2.1-3 Menit (151-200 Pts)' };
+        if (seconds <= 240) return { label: '3.1-4 Menit (101-150 Pts)' };
+        if (seconds <= 300) return { label: '4.1-5 Menit (51-100 Pts)' };
+        if (seconds <= 360) return { label: '5.1-6 Menit (0-51 Pts)' };
+        return { label: '> 06:00 Menit (0 Poin)' };
     }
 
     function recalculateLktr() {
@@ -2311,6 +2394,9 @@
             });
             recalculatePp();
         }
+        else if (IS_LKCT) {
+            recalculateLkct();
+        }
         else if (IS_FAVORITE) {
             recalculateFavorite();
         }
@@ -2319,6 +2405,37 @@
             if (gen) updateGeneralScore(gen.value);
         }
     });
+
+    // 5B. LKCT (KETANGKASAN CUCI TANGAN - 5 KRITERIA RESMI JUKNIS)
+    function adjustLkctField(key, delta, maxVal) {
+        const el = document.getElementById('input-lkct-' + key);
+        if (!el) return;
+        const curr = parseFloat(el.value || '0') || 0;
+        const next = Math.max(0, Math.min(maxVal, curr + delta));
+        el.value = next;
+        recalculateLkct();
+    }
+
+    function recalculateLkct() {
+        let total = 0;
+        document.querySelectorAll('.rubric-lkct-item').forEach(el => {
+            const maxVal = parseFloat(el.getAttribute('max') || '100');
+            let val = parseFloat(el.value || '0') || 0;
+            if (val < 0) val = 0;
+            if (val > maxVal) {
+                val = maxVal;
+                el.value = val;
+            }
+            total += val;
+        });
+        total = Math.round(total * 100) / 100;
+        const liveScore = document.getElementById('live-total-score');
+        const hiddenScore = document.getElementById('input-final-score');
+        const barSub = document.getElementById('bottom-bar-subtitle');
+        if (liveScore) liveScore.innerText = total;
+        if (hiddenScore) hiddenScore.value = total;
+        if (barSub) barSub.innerText = 'TOTAL SKOR LKCT (MAKS 100)';
+    }
 
     // 5. PMR FAVORITE (ENGAGEMENT MEDIA SOSIAL: LIKES x1 + STIKER x2)
     function adjustFavoriteField(field, delta) {

@@ -1896,18 +1896,47 @@ class CompetitionController extends Controller
                         'school_name' => $schoolNameClean,
                         'details' => [],
                         'total_points' => 0,
+                        'gold' => 0,
+                        'silver' => 0,
+                        'bronze' => 0,
+                        'trophy_count' => 0,
                     ];
                 }
 
-                $effectiveRank = $score->official_rank ?? $score->rank;
+                $effectiveRank = (int) ($score->official_rank ?? $score->rank ?? 0);
                 $points = $cat->getPointsForRank($effectiveRank);
 
                 $schoolPoints[$schoolNameClean]['details'][$cat->name.($cat->gender_category !== 'Umum' ? " {$cat->gender_category}" : '')] = $points;
                 $schoolPoints[$schoolNameClean]['total_points'] += $points;
+                if ($points > 0) {
+                    $schoolPoints[$schoolNameClean]['trophy_count']++;
+                    if ($effectiveRank === 1) {
+                        $schoolPoints[$schoolNameClean]['gold']++;
+                    } elseif ($effectiveRank === 2) {
+                        $schoolPoints[$schoolNameClean]['silver']++;
+                    } elseif ($effectiveRank === 3) {
+                        $schoolPoints[$schoolNameClean]['bronze']++;
+                    }
+                }
             }
         }
 
-        return collect($schoolPoints)->sortByDesc('total_points')->values()->map(function ($item, $index) {
+        return collect($schoolPoints)->sort(function (array $a, array $b): int {
+            if ($b['total_points'] !== $a['total_points']) {
+                return $b['total_points'] <=> $a['total_points'];
+            }
+            if ($b['gold'] !== $a['gold']) {
+                return $b['gold'] <=> $a['gold'];
+            }
+            if ($b['silver'] !== $a['silver']) {
+                return $b['silver'] <=> $a['silver'];
+            }
+            if ($b['trophy_count'] !== $a['trophy_count']) {
+                return $b['trophy_count'] <=> $a['trophy_count'];
+            }
+
+            return $b['bronze'] <=> $a['bronze'];
+        })->values()->map(function ($item, $index) {
             $item['overall_rank'] = $index + 1;
 
             return $item;
@@ -1982,19 +2011,23 @@ class CompetitionController extends Controller
                         'silver' => 0,
                         'bronze' => 0,
                         'harapan' => 0,
+                        'trophy_count' => 0,
                         'trophies' => [],
                     ];
                 }
 
                 $schoolPoints[$schoolNameClean]['total_points'] += $points;
-                if ($effectiveRank === 1) {
-                    $schoolPoints[$schoolNameClean]['gold']++;
-                } elseif ($effectiveRank === 2) {
-                    $schoolPoints[$schoolNameClean]['silver']++;
-                } elseif ($effectiveRank === 3) {
-                    $schoolPoints[$schoolNameClean]['bronze']++;
-                } else {
-                    $schoolPoints[$schoolNameClean]['harapan']++;
+                if ($points > 0) {
+                    $schoolPoints[$schoolNameClean]['trophy_count']++;
+                    if ($effectiveRank === 1) {
+                        $schoolPoints[$schoolNameClean]['gold']++;
+                    } elseif ($effectiveRank === 2) {
+                        $schoolPoints[$schoolNameClean]['silver']++;
+                    } elseif ($effectiveRank === 3) {
+                        $schoolPoints[$schoolNameClean]['bronze']++;
+                    } else {
+                        $schoolPoints[$schoolNameClean]['harapan']++;
+                    }
                 }
 
                 $catDisplay = $cat->name.($cat->gender_category && $cat->gender_category !== 'Umum' ? " ({$cat->gender_category})" : '');
@@ -2026,6 +2059,9 @@ class CompetitionController extends Controller
                 }
                 if ($b['silver'] !== $a['silver']) {
                     return $b['silver'] <=> $a['silver'];
+                }
+                if ($b['trophy_count'] !== $a['trophy_count']) {
+                    return $b['trophy_count'] <=> $a['trophy_count'];
                 }
 
                 return $b['bronze'] <=> $a['bronze'];

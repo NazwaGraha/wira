@@ -260,15 +260,19 @@ class CompetitionWinnerDecreeService
                             'gold' => 0,
                             'silver' => 0,
                             'bronze' => 0,
+                            'trophy_count' => 0,
                         ];
                     }
                     $schoolPointsByLevel[$lvl][$key]['total_points'] += $pts;
-                    if ($effectiveRank === 1) {
-                        $schoolPointsByLevel[$lvl][$key]['gold']++;
-                    } elseif ($effectiveRank === 2) {
-                        $schoolPointsByLevel[$lvl][$key]['silver']++;
-                    } elseif ($effectiveRank === 3) {
-                        $schoolPointsByLevel[$lvl][$key]['bronze']++;
+                    if ($pts > 0) {
+                        $schoolPointsByLevel[$lvl][$key]['trophy_count']++;
+                        if ($effectiveRank === 1) {
+                            $schoolPointsByLevel[$lvl][$key]['gold']++;
+                        } elseif ($effectiveRank === 2) {
+                            $schoolPointsByLevel[$lvl][$key]['silver']++;
+                        } elseif ($effectiveRank === 3) {
+                            $schoolPointsByLevel[$lvl][$key]['bronze']++;
+                        }
                     }
                 }
             }
@@ -406,6 +410,9 @@ class CompetitionWinnerDecreeService
                     }
                     if ($b['silver'] !== $a['silver']) {
                         return $b['silver'] <=> $a['silver'];
+                    }
+                    if ($b['trophy_count'] !== $a['trophy_count']) {
+                        return $b['trophy_count'] <=> $a['trophy_count'];
                     }
 
                     return $b['bronze'] <=> $a['bronze'];

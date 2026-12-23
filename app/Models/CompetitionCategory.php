@@ -313,13 +313,13 @@ class CompetitionCategory extends Model
     }
 
     /**
-     * Hitung perolehan poin juara umum berdasarkan peringkat (rank):
-     * - Tier 1 (LPP, LCT, Pendidikan Remaja Sebaya, Olimpiade Kepalangmerahan, Mading):
+     * Hitung perolehan poin juara umum berdasarkan peringkat (rank) sesuai Juknis halaman 3:
+     * - Tier 1 (LPP, LCT, Pendidikan Remaja Sebaya, Olimpiade Kepalangmerahan):
      *   Juara 1: 12 poin, Juara 2: 10 poin, Juara 3: 8 poin, Juara Harapan 1: 6 poin, Juara Harapan 2: 4 poin
      * - Tier 2 (LKTR, LKCT, Lomba Mewarnai):
      *   Juara 1: 10 poin, Juara 2: 8 poin, Juara 3: 6 poin, Juara Harapan 1: 4 poin, Juara Harapan 2: 2 poin
-     * - Tier 3 (PMR Favorite):
-     *   Juara 1: 3 poin, Juara 2: 2 poin, Juara 3: 1 poin
+     * - Tier 3 / PMR Favorit & Tier 4:
+     *   0 poin (tidak masuk perhitungan poin Juara Umum sesuai tabel Juknis halaman 3)
      */
     public function getPointsForRank(?int $rank): int
     {
@@ -330,12 +330,15 @@ class CompetitionCategory extends Model
         $tier = $this->point_tier;
         $name = strtolower($this->name ?? '');
         $code = strtoupper($this->code ?? '');
+        $isFavorite = str_contains($name, 'favorite') || str_contains($name, 'favorit') || str_starts_with($code, 'FAV');
+
+        if ($isFavorite) {
+            return 0;
+        }
 
         if (! $tier) {
             if (str_contains($name, 'tandu') || str_contains($name, 'cuci tangan') || str_contains($name, 'mewarnai') || str_starts_with($code, 'LKTR') || str_starts_with($code, 'LKCT') || str_starts_with($code, 'MEWARNAI')) {
                 $tier = 'tier_2';
-            } elseif (str_contains($name, 'favorite') || str_contains($name, 'favorit') || str_starts_with($code, 'FAV')) {
-                $tier = 'tier_3';
             } else {
                 $tier = 'tier_1';
             }
@@ -363,16 +366,7 @@ class CompetitionCategory extends Model
             };
         }
 
-        if ($tier === 'tier_3') {
-            return match ($rank) {
-                1 => 3,
-                2 => 2,
-                3 => 1,
-                default => 0,
-            };
-        }
-
-        if ($tier === 'tier_4') {
+        if ($tier === 'tier_3' || $tier === 'tier_4') {
             return 0;
         }
 
@@ -631,7 +625,7 @@ class CompetitionCategory extends Model
         return match ($this->point_tier) {
             'tier_1' => '12 / 10 / 8 / 6 / 4 Poin',
             'tier_2' => '10 / 8 / 6 / 4 / 2 Poin',
-            'tier_3' => '3 / 2 / 1 Poin',
+            'tier_3' => 'Non-Juara Umum (0 Poin)',
             'tier_4' => '0 Poin',
             default => '12 / 10 / 8 / 6 / 4 Poin',
         };

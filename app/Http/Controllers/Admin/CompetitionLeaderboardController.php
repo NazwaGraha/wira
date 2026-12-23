@@ -135,12 +135,15 @@ class CompetitionLeaderboardController extends Controller
 
                 $matrix[$cleanSchool] ??= $this->emptyStanding($cleanSchool);
 
-                if ($effectiveRank == 1) {
-                    $matrix[$cleanSchool]['gold_count']++;
-                } elseif ($effectiveRank == 2) {
-                    $matrix[$cleanSchool]['silver_count']++;
-                } elseif ($effectiveRank == 3) {
-                    $matrix[$cleanSchool]['bronze_count']++;
+                if ($points > 0) {
+                    $matrix[$cleanSchool]['trophy_count']++;
+                    if ($effectiveRank == 1) {
+                        $matrix[$cleanSchool]['gold_count']++;
+                    } elseif ($effectiveRank == 2) {
+                        $matrix[$cleanSchool]['silver_count']++;
+                    } elseif ($effectiveRank == 3) {
+                        $matrix[$cleanSchool]['bronze_count']++;
+                    }
                 }
 
                 $matrix[$cleanSchool]['categories'][$cat->id] = ($matrix[$cleanSchool]['categories'][$cat->id] ?? 0) + $points;
@@ -159,7 +162,7 @@ class CompetitionLeaderboardController extends Controller
             $matrix[$cleanSchool] ??= $this->emptyStanding($cleanSchool);
         }
 
-        // Urutkan secara resmi: Poin tertinggi, lalu Emas, lalu Perak, lalu Perunggu
+        // Urutkan sesuai Juknis hlm. 3: Poin tertinggi → Juara 1 terbanyak → Juara 2 terbanyak → Total perolehan juara terbanyak → Juara 3 terbanyak
         $standings = collect($matrix)->sort(function ($a, $b) {
             if ($b['total_points'] !== $a['total_points']) {
                 return $b['total_points'] <=> $a['total_points'];
@@ -169,6 +172,9 @@ class CompetitionLeaderboardController extends Controller
             }
             if ($b['silver_count'] !== $a['silver_count']) {
                 return $b['silver_count'] <=> $a['silver_count'];
+            }
+            if ($b['trophy_count'] !== $a['trophy_count']) {
+                return $b['trophy_count'] <=> $a['trophy_count'];
             }
 
             return $b['bronze_count'] <=> $a['bronze_count'];
@@ -218,6 +224,7 @@ class CompetitionLeaderboardController extends Controller
      *     gold_count: int,
      *     silver_count: int,
      *     bronze_count: int,
+     *     trophy_count: int,
      *     total_points: int
      * }
      */
@@ -230,6 +237,7 @@ class CompetitionLeaderboardController extends Controller
             'gold_count' => 0,
             'silver_count' => 0,
             'bronze_count' => 0,
+            'trophy_count' => 0,
             'total_points' => 0,
         ];
     }

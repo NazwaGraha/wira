@@ -234,7 +234,7 @@
                                 $tierShort = match ($cat->point_tier) {
                                     'tier_1' => '12-4 pt',
                                     'tier_2' => '10-2 pt',
-                                    'tier_3' => '3-1 pt',
+                                    'tier_3' => '0 pt (Fav)',
                                     'tier_4' => '0 pt',
                                     default => '12-4 pt',
                                 };

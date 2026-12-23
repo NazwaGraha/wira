@@ -1051,7 +1051,7 @@
                     <select name="point_tier" required class="w-full px-3 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:border-red-500 text-xs font-bold text-slate-800 bg-slate-50">
                         <option value="tier_1" selected>Tier 1 (12 / 10 / 8 / 6 / 4 Poin)</option>
                         <option value="tier_2">Tier 2 (10 / 8 / 6 / 4 / 2 Poin)</option>
-                        <option value="tier_3">Tier 3 (3 / 2 / 1 Poin)</option>
+                        <option value="tier_3">Tier 3 (Non-Juara Umum / 0 Poin)</option>
                         <option value="tier_4">Tier 4 ( 0 Poin )</option>
                     </select>
                 </div>
@@ -1205,7 +1205,7 @@
                     <select name="point_tier" id="edit-tier" required class="w-full px-3 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:border-blue-500 text-xs font-bold text-slate-800 bg-slate-50">
                         <option value="tier_1">Tier 1 (12 / 10 / 8 / 6 / 4 Poin)</option>
                         <option value="tier_2">Tier 2 (10 / 8 / 6 / 4 / 2 Poin)</option>
-                        <option value="tier_3">Tier 3 (3 / 2 / 1 Poin)</option>
+                        <option value="tier_3">Tier 3 (Non-Juara Umum / 0 Poin)</option>
                         <option value="tier_4">Tier 4 ( 0 Poin )</option>
                     </select>
                 </div>

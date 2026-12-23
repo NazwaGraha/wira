@@ -162,16 +162,20 @@ class CompetitionParticipantController extends Controller
                             'gold_count' => 0,
                             'silver_count' => 0,
                             'bronze_count' => 0,
+                            'trophy_count' => 0,
                             'trophies' => [],
                         ];
                     }
 
-                    if ($effectiveRank == 1) {
-                        $matrix[$cleanSchool]['gold_count']++;
-                    } elseif ($effectiveRank == 2) {
-                        $matrix[$cleanSchool]['silver_count']++;
-                    } elseif ($effectiveRank == 3) {
-                        $matrix[$cleanSchool]['bronze_count']++;
+                    if ($points > 0) {
+                        $matrix[$cleanSchool]['trophy_count']++;
+                        if ($effectiveRank == 1) {
+                            $matrix[$cleanSchool]['gold_count']++;
+                        } elseif ($effectiveRank == 2) {
+                            $matrix[$cleanSchool]['silver_count']++;
+                        } elseif ($effectiveRank == 3) {
+                            $matrix[$cleanSchool]['bronze_count']++;
+                        }
                     }
 
                     $matrix[$cleanSchool]['total_points'] += $points;
@@ -195,6 +199,9 @@ class CompetitionParticipantController extends Controller
                 }
                 if ($a['silver_count'] != $b['silver_count']) {
                     return $b['silver_count'] <=> $a['silver_count'];
+                }
+                if ($a['trophy_count'] != $b['trophy_count']) {
+                    return $b['trophy_count'] <=> $a['trophy_count'];
                 }
 
                 return $b['bronze_count'] <=> $a['bronze_count'];

@@ -440,8 +440,9 @@ class CompetitionScoreController extends Controller
         $scoresData = $request->input('scores', []);
 
         $isTandu = str_contains(strtolower($category->name), 'tandu') || str_starts_with($category->code ?? '', 'LKTR');
+        $isLKCT = str_contains(strtolower($category->name), 'cuci tangan') || str_contains(strtolower($category->name), 'lkct') || str_starts_with(strtoupper($category->code ?? ''), 'LKCT');
 
-        DB::transaction(function () use ($category, $round, $scoresData, $isTandu): void {
+        DB::transaction(function () use ($category, $round, $scoresData, $isTandu, $isLKCT): void {
             foreach ($scoresData as $teamId => $data) {
                 $isDisqualified = isset($data['is_disqualified']) && $data['is_disqualified'] == '1';
                 $finalScore = 0;
@@ -518,14 +519,16 @@ class CompetitionScoreController extends Controller
                         break;
 
                     case 'multi_criteria':
-                        // e.g. Mading Kreasi, Mewarnai
+                        // e.g. Mading Kreasi, Mewarnai, LKCT (5 kriteria)
                         $val1 = floatval($data['criteria_1'] ?? 0);
                         $val2 = floatval($data['criteria_2'] ?? 0);
                         $val3 = floatval($data['criteria_3'] ?? 0);
+                        $val4 = floatval($data['criteria_4'] ?? 0);
+                        $val5 = floatval($data['criteria_5'] ?? 0);
                         if (isset($data['manual_final_score']) && $data['manual_final_score'] !== '') {
                             $finalScore = floatval($data['manual_final_score']);
                         } else {
-                            $finalScore = round($val1 + $val2 + $val3, 2);
+                            $finalScore = round($val1 + $val2 + $val3 + $val4 + $val5, 2);
                         }
                         break;
 
@@ -548,7 +551,7 @@ class CompetitionScoreController extends Controller
                             $technicalScore = floatval($data['technical_score'] ?? ($data['score'] ?? 0));
                             $timeSec = self::parseTimeToSeconds($timeRecorded);
                             $timeScore = ($timeSec !== null && $timeSec > 0)
-                                ? self::calculateLktrTimeScore($category->level ?? 'Madya', (string) $timeRecorded)
+                                ? self::calculateLktrTimeScore($category->level ?? 'Madya', (string) $timeRecorded, $category->gender_category)
                                 : 0;
 
                             $data['technical_score'] = $technicalScore;
@@ -560,6 +563,37 @@ class CompetitionScoreController extends Controller
                                 $finalScore = floatval($data['manual_final_score']);
                             } else {
                                 $finalScore = $technicalScore + $timeScore;
+                            }
+                        } elseif ($isLKCT && (
+                            isset($data['criteria_1']) || isset($data['criteria_2']) || isset($data['criteria_3']) || isset($data['criteria_4']) || isset($data['criteria_5'])
+                        )) {
+                            // LKCT (Ketangkasan Cuci Tangan) — 5 Kriteria Resmi Juknis Hlm. 6-7 (35 + 20 + 15 + 10 + 20 = 100)
+                            $c1 = max(0, min(35, floatval($data['criteria_1'] ?? 0)));
+                            $c2 = max(0, min(20, floatval($data['criteria_2'] ?? 0)));
+                            $c3 = max(0, min(15, floatval($data['criteria_3'] ?? 0)));
+                            $c4 = max(0, min(10, floatval($data['criteria_4'] ?? 0)));
+                            $c5 = max(0, min(20, floatval($data['criteria_5'] ?? 0)));
+                            $data['criteria_1'] = $c1;
+                            $data['criteria_2'] = $c2;
+                            $data['criteria_3'] = $c3;
+                            $data['criteria_4'] = $c4;
+                            $data['criteria_5'] = $c5;
+                            $data['grid_rubric'] = [
+                                'criteria_1' => $c1,
+                                'criteria_2' => $c2,
+                                'criteria_3' => $c3,
+                                'criteria_4' => $c4,
+                                'criteria_5' => $c5,
+                            ];
+                            $timeSec = self::parseTimeToSeconds($timeRecorded);
+                            $data['time_seconds'] = ($timeSec !== null && $timeSec > 0) ? $timeSec : null;
+                            $sumCriteria = round($c1 + $c2 + $c3 + $c4 + $c5, 2);
+                            $data['score'] = $sumCriteria;
+
+                            if (isset($data['manual_final_score']) && $data['manual_final_score'] !== '') {
+                                $finalScore = floatval($data['manual_final_score']);
+                            } else {
+                                $finalScore = $sumCriteria;
                             }
                         } else {
                             $scoreVal = floatval($data['score'] ?? ($data['technical_score'] ?? 0));
@@ -1469,7 +1503,7 @@ class CompetitionScoreController extends Controller
                 }
                 $technicalScore += intval($v);
             }
-            $timeScore = self::calculateLktrTimeScore($category->level ?? 'Madya', $timeRecorded);
+            $timeScore = self::calculateLktrTimeScore($category->level ?? 'Madya', $timeRecorded, $category->gender_category);
             $totalScore = $technicalScore + $timeScore;
 
             $mergedDetails = array_merge($existingScore?->score_details ?? [], [
@@ -1561,64 +1595,96 @@ class CompetitionScoreController extends Controller
     }
 
     /**
-     * Konversi waktu tempuh ke nilai skor LKTR sesuai tingkatan (Mula vs Madya/Wira)
+     * Batas waktu maksimal (detik) LKTR sesuai Juknis resmi halaman 8:
+     * - Mula: 10 menit (600 detik)
+     * - Putra Madya: 5 menit 30 detik (330 detik)
+     * - Putri Madya: 6 menit (360 detik)
+     * - Putra Wira: 5 menit (300 detik)
+     * - Putri Wira: 5 menit 30 detik (330 detik)
      */
-    public static function calculateLktrTimeScore(string $level, string $timeRecorded): int
+    public static function getLktrMaxSeconds(string $level, ?string $gender = null): int
+    {
+        $lvl = strtolower(trim($level));
+        $gen = strtolower(trim((string) $gender));
+
+        if ($lvl === 'mula') {
+            return 600;
+        }
+
+        if ($lvl === 'wira') {
+            if ($gen === 'putra') {
+                return 300;
+            }
+
+            return 330;
+        }
+
+        // Madya
+        if ($gen === 'putra') {
+            return 330;
+        }
+
+        return 360;
+    }
+
+    /**
+     * Konversi waktu tempuh ke nilai skor LKTR sesuai tingkatan & gender (Juknis hlm. 8).
+     */
+    public static function calculateLktrTimeScore(string $level, string $timeRecorded, ?string $gender = null): int
     {
         $seconds = self::parseTimeToSeconds($timeRecorded);
         if ($seconds === null || $seconds <= 0) {
             return 0;
         }
 
-        if (strcasecmp(trim($level), 'Mula') === 0) {
-            // Sesuai tabel resmi 10 interval LKTR Mula:
-            // 0 - 1 Menit (0 - 60s)       => 271 - 300 Poin
-            // 1.1 - 2 Menit (61 - 120s)   => 241 - 270 Poin
-            // 2.1 - 3 Menit (121 - 180s)  => 211 - 240 Poin
-            // 3.1 - 4 Menit (181 - 240s)  => 181 - 210 Poin
-            // 4.1 - 5 Menit (241 - 300s)  => 151 - 180 Poin
-            // 5.1 - 6 Menit (301 - 360s)  => 121 - 150 Poin
-            // 6.1 - 7 Menit (361 - 420s)  => 91 - 120 Poin
-            // 7.1 - 8 Menit (421 - 480s)  => 61 - 90 Poin
-            // 8.1 - 9 Menit (481 - 540s)  => 31 - 60 Poin
-            // 9.1 - 10 Menit (541 - 600s) => 0 - 30 Poin
-            // > 10 Menit (> 600s)         => 0 Poin
-            if ($seconds <= 0) {
-                return 0;
-            }
-            if ($seconds > 600) {
-                return 0;
-            }
+        $maxSeconds = self::getLktrMaxSeconds($level, $gender);
+        if ($seconds > $maxSeconds) {
+            return 0;
+        }
+
+        if ($maxSeconds === 600) {
+            // Mula (Maks 10:00 / 600s): 10 interval (300 - 0.5/detik)
             $score = 300 - (int) round($seconds * 0.5);
 
             return max(0, min(300, $score));
-        } else {
-            // Sesuai tabel resmi 6 interval LKTR Madya & Wira (Maksimal Toleransi 06:00 Menit):
-            // 0 - 1 Menit (0 - 60s)        => 251 - 300 Poin
-            // 1.1 - 2 Menit (61 - 120s)    => 201 - 250 Poin
-            // 2.1 - 3 Menit (121 - 180s)   => 151 - 200 Poin
-            // 3.1 - 4 Menit (181 - 240s)   => 101 - 150 Poin
-            // 4.1 - 5 Menit (241 - 300s)   => 51 - 100 Poin
-            // 5.1 - 6 Menit (301 - 360s)   => 0 - 51 Poin
-            // > 06:00 Menit (> 360s)        => 0 Poin
-            if ($seconds <= 0) {
-                return 0;
-            }
-            if ($seconds > 360) {
-                return 0;
-            }
+        }
+
+        if ($maxSeconds === 300) {
+            // Putra Wira (Maks 05:00 / 300s): 5 interval (300 - 1.0/detik)
+            $score = 300 - $seconds;
+
+            return max(0, min(300, $score));
+        }
+
+        if ($maxSeconds === 330) {
+            // Putra Madya & Putri Wira (Maks 05:30 / 330s):
+            // 0 - 5:00 (0 - 300s) => 51 - 300 Poin
+            // 5:01 - 5:30 (301 - 330s) => 0 - 51 Poin
             if ($seconds <= 300) {
                 $score = 300 - (int) round($seconds * (250 / 300));
 
                 return max(51, min(300, $score));
-            } else {
-                // 301 - 360 detik (rentang 0 - 51)
-                $diff = $seconds - 300;
-                $score = 51 - (int) round($diff * (51 / 60));
-
-                return max(0, min(51, $score));
             }
+
+            $diff = $seconds - 300;
+            $score = 51 - (int) round($diff * (51 / 30));
+
+            return max(0, min(51, $score));
         }
+
+        // Putri Madya (Maks 06:00 / 360s):
+        // 0 - 5:00 (0 - 300s) => 51 - 300 Poin
+        // 5:01 - 6:00 (301 - 360s) => 0 - 51 Poin
+        if ($seconds <= 300) {
+            $score = 300 - (int) round($seconds * (250 / 300));
+
+            return max(51, min(300, $score));
+        }
+
+        $diff = $seconds - 300;
+        $score = 51 - (int) round($diff * (51 / 60));
+
+        return max(0, min(51, $score));
     }
 
     /**

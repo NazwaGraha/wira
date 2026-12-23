@@ -252,7 +252,24 @@
         $isPertolonganPertama = $category->scoring_type === 'practical_time' || str_contains(strtolower($category->name), 'pertolongan pertama') || str_starts_with($category->code ?? '', 'LPP');
         $isOlimpiade = $category->scoring_type === 'written_time' || str_contains(strtolower($category->name), 'olimpiade') || str_starts_with($category->code ?? '', 'OLIM');
         $isPRS = str_contains(strtolower($category->name), 'pendidikan remaja sebaya') || str_contains(strtolower($category->name), 'prs') || str_starts_with($category->code ?? '', 'PRS');
+        $isLKCT = str_contains(strtolower($category->name), 'cuci tangan') || str_contains(strtolower($category->name), 'lkct') || str_starts_with(strtoupper($category->code ?? ''), 'LKCT');
     @endphp
+
+    @if($isLKCT)
+        <div class="bg-gradient-to-r from-cyan-900 to-slate-900 text-white p-4 rounded-2xl shadow-sm border border-cyan-700/40 flex flex-col md:flex-row items-start md:items-center justify-between gap-3">
+            <div class="space-y-1">
+                <div class="flex items-center gap-2">
+                    <span class="px-2.5 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider bg-cyan-500 text-slate-950">
+                        <i class="fa-solid fa-hands-bubbles mr-1"></i> Format Resmi Juknis LKCT (5 Kriteria)
+                    </span>
+                    <span class="text-xs font-bold text-cyan-200">Total Maksimal 100 Poin &bull; Batas Waktu Tampil 03:00 Menit</span>
+                </div>
+                <p class="text-[11px] text-slate-300">
+                    Langkah Cuci Tangan (<strong>35</strong>) + Koreografi (<strong>20</strong>) + Kekompakan (<strong>15</strong>) + Ekspresi (<strong>10</strong>) + Kostum (<strong>20</strong>). Jika nilai seri, ditentukan kepatuhan batas waktu 3 menit.
+                </p>
+            </div>
+        </div>
+    @endif
 
     @if($isTandu)
         <!-- Tandu Scoring Formula Info Banner -->
@@ -941,6 +958,14 @@
                                 <th class="px-4 py-3 w-28">Waktu Tertulis</th>
                                 <th class="px-4 py-3 w-28">Nilai Praktik</th>
                                 <th class="px-4 py-3 w-28">Waktu Praktik</th>
+                            @elseif($isLKCT)
+                                <!-- LKCT (Ketangkasan Cuci Tangan - 5 Kriteria Resmi Juknis Hlm. 6-7) -->
+                                <th class="px-2 py-3 w-24 text-center">Langkah<br><span class="text-[9px] text-cyan-700">(Maks 35)</span></th>
+                                <th class="px-2 py-3 w-24 text-center">Koreografi<br><span class="text-[9px] text-cyan-700">(Maks 20)</span></th>
+                                <th class="px-2 py-3 w-24 text-center">Kompak<br><span class="text-[9px] text-cyan-700">(Maks 15)</span></th>
+                                <th class="px-2 py-3 w-24 text-center">Ekspresi<br><span class="text-[9px] text-cyan-700">(Maks 10)</span></th>
+                                <th class="px-2 py-3 w-24 text-center">Kostum<br><span class="text-[9px] text-cyan-700">(Maks 20)</span></th>
+                                <th class="px-2 py-3 w-28 text-center">Waktu<br><span class="text-[9px] text-slate-500">(Maks 03:00)</span></th>
                             @elseif($category->scoring_type == 'multi_criteria')
                                 <!-- Mading / Mewarnai -->
                                 <th class="px-4 py-3 w-28">Kriteria 1</th>
@@ -1052,6 +1077,25 @@
                                     </td>
                                     <td class="px-4 py-3">
                                         <input type="text" name="scores[{{ $team->id }}][practical_time]" value="{{ $details['practical_time'] ?? '' }}" placeholder="6.30" class="w-full p-2 bg-slate-50 border border-slate-200 rounded-lg text-xs focus:bg-white focus:outline-none focus:border-red-500">
+                                    </td>
+                                @elseif($isLKCT)
+                                    <td class="px-2 py-3">
+                                        <input type="number" step="0.5" min="0" max="35" name="scores[{{ $team->id }}][criteria_1]" value="{{ $details['criteria_1'] ?? ($details['grid_rubric']['criteria_1'] ?? '') }}" placeholder="0-35" class="input-crit w-full p-2 bg-slate-50 border border-slate-200 rounded-lg text-xs focus:bg-white focus:outline-none focus:border-cyan-500 font-semibold text-center">
+                                    </td>
+                                    <td class="px-2 py-3">
+                                        <input type="number" step="0.5" min="0" max="20" name="scores[{{ $team->id }}][criteria_2]" value="{{ $details['criteria_2'] ?? ($details['grid_rubric']['criteria_2'] ?? '') }}" placeholder="0-20" class="input-crit w-full p-2 bg-slate-50 border border-slate-200 rounded-lg text-xs focus:bg-white focus:outline-none focus:border-cyan-500 font-semibold text-center">
+                                    </td>
+                                    <td class="px-2 py-3">
+                                        <input type="number" step="0.5" min="0" max="15" name="scores[{{ $team->id }}][criteria_3]" value="{{ $details['criteria_3'] ?? ($details['grid_rubric']['criteria_3'] ?? '') }}" placeholder="0-15" class="input-crit w-full p-2 bg-slate-50 border border-slate-200 rounded-lg text-xs focus:bg-white focus:outline-none focus:border-cyan-500 font-semibold text-center">
+                                    </td>
+                                    <td class="px-2 py-3">
+                                        <input type="number" step="0.5" min="0" max="10" name="scores[{{ $team->id }}][criteria_4]" value="{{ $details['criteria_4'] ?? ($details['grid_rubric']['criteria_4'] ?? '') }}" placeholder="0-10" class="input-crit w-full p-2 bg-slate-50 border border-slate-200 rounded-lg text-xs focus:bg-white focus:outline-none focus:border-cyan-500 font-semibold text-center">
+                                    </td>
+                                    <td class="px-2 py-3">
+                                        <input type="number" step="0.5" min="0" max="20" name="scores[{{ $team->id }}][criteria_5]" value="{{ $details['criteria_5'] ?? ($details['grid_rubric']['criteria_5'] ?? '') }}" placeholder="0-20" class="input-crit w-full p-2 bg-slate-50 border border-slate-200 rounded-lg text-xs focus:bg-white focus:outline-none focus:border-cyan-500 font-semibold text-center">
+                                    </td>
+                                    <td class="px-2 py-3">
+                                        <input type="text" name="scores[{{ $team->id }}][time_recorded]" value="{{ $score?->time_recorded ?? ($details['time_recorded'] ?? '') }}" placeholder="02:50" class="input-generic-time w-full p-2 bg-slate-50 border border-slate-200 rounded-lg text-xs focus:bg-white focus:outline-none focus:border-cyan-500 font-mono text-center">
                                     </td>
                                 @elseif($category->scoring_type == 'multi_criteria')
                                     <td class="px-4 py-3">
@@ -1866,7 +1910,7 @@ document.addEventListener('DOMContentLoaded', function() {
             if (writtenInput) writtenInput.addEventListener('input', updateLppRow);
             if (practicalInput) practicalInput.addEventListener('input', updateLppRow);
 
-        } else if (scoringType === 'multi_criteria') {
+        } else if (scoringType === 'multi_criteria' || {{ $isLKCT ? 'true' : 'false' }}) {
             const critInputs = row.querySelectorAll('.input-crit');
 
             function updateCritRow() {

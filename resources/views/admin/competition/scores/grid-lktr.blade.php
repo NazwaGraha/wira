@@ -101,8 +101,11 @@
 
     $vWaktu = $existingTime ?: ($isMula ? '05:00' : '03:30');
 
-    // Interval time definitions
-    if ($isMula) {
+    $lktrMaxSeconds = \App\Http\Controllers\Admin\CompetitionScoreController::getLktrMaxSeconds($level, $genderCat);
+    $lktrMaxLabel = sprintf('%02d:%02d', intdiv($lktrMaxSeconds, 60), $lktrMaxSeconds % 60);
+
+    // Interval time definitions sesuai Juknis halaman 8
+    if ($lktrMaxSeconds === 600) {
         $intervals = [
             ['idx' => 1, 'min' => '0-1', 'range' => '271 - 300', 'desc' => '00:00 - 01:00', 'color' => 'emerald'],
             ['idx' => 2, 'min' => '1.1 - 2', 'range' => '241 - 270', 'desc' => '01:01 - 02:00', 'color' => 'emerald'],
@@ -115,7 +118,27 @@
             ['idx' => 9, 'min' => '8.1 - 9', 'range' => '31 - 60', 'desc' => '08:01 - 09:00', 'color' => 'slate'],
             ['idx' => 10, 'min' => '9.1 - 10', 'range' => '0 - 30', 'desc' => '09:01 - 10:00', 'color' => 'rose'],
         ];
+    } elseif ($lktrMaxSeconds === 300) {
+        // Putra Wira: Maks 05:00 (5 Interval)
+        $intervals = [
+            ['idx' => 1, 'min' => '0 - 1', 'range' => '241 - 300', 'desc' => '00:00 - 01:00', 'color' => 'emerald'],
+            ['idx' => 2, 'min' => '1.1 - 2', 'range' => '181 - 240', 'desc' => '01:01 - 02:00', 'color' => 'emerald'],
+            ['idx' => 3, 'min' => '2.1 - 3', 'range' => '121 - 180', 'desc' => '02:01 - 03:00', 'color' => 'slate'],
+            ['idx' => 4, 'min' => '3.1 - 4', 'range' => '61 - 120', 'desc' => '03:01 - 04:00', 'color' => 'slate'],
+            ['idx' => 5, 'min' => '4.1 - 5', 'range' => '0 - 60', 'desc' => '04:01 - 05:00', 'color' => 'rose'],
+        ];
+    } elseif ($lktrMaxSeconds === 330) {
+        // Putra Madya & Putri Wira: Maks 05:30 (6 Interval)
+        $intervals = [
+            ['idx' => 1, 'min' => '0 - 1', 'range' => '251 - 300', 'desc' => '00:00 - 01:00', 'color' => 'emerald'],
+            ['idx' => 2, 'min' => '1.1 - 2', 'range' => '201 - 250', 'desc' => '01:01 - 02:00', 'color' => 'emerald'],
+            ['idx' => 3, 'min' => '2.1 - 3', 'range' => '151 - 200', 'desc' => '02:01 - 03:00', 'color' => 'slate'],
+            ['idx' => 4, 'min' => '3.1 - 4', 'range' => '101 - 150', 'desc' => '03:01 - 04:00', 'color' => 'slate'],
+            ['idx' => 5, 'min' => '4.1 - 5', 'range' => '51 - 100', 'desc' => '04:01 - 05:00', 'color' => 'slate'],
+            ['idx' => 6, 'min' => '5.1 - 5:30', 'range' => '0 - 51', 'desc' => '05:01 - 05:30', 'color' => 'rose'],
+        ];
     } else {
+        // Putri Madya: Maks 06:00 (6 Interval)
         $intervals = [
             ['idx' => 1, 'min' => '0 - 1', 'range' => '251 - 300', 'desc' => '00:00 - 01:00', 'color' => 'emerald'],
             ['idx' => 2, 'min' => '1.1 - 2', 'range' => '201 - 250', 'desc' => '01:01 - 02:00', 'color' => 'emerald'],
@@ -511,10 +534,14 @@
                                         </span>
                                     </div>
                                     <p class="text-xs text-slate-500">
-                                        @if($isMula)
-                                            Skala 10 Interval: 0-1m (271-300) s/d 9.1-10m (0-30) &bull; Toleransi Maks 10:00 Menit
+                                        @if($lktrMaxSeconds === 600)
+                                            Skala 10 Interval: 0-1m (271-300) s/d 9.1-10m (0-30) &bull; Batas Maks. 10:00 Menit (Juknis Mula)
+                                        @elseif($lktrMaxSeconds === 300)
+                                            Skala 5 Interval: 0-1m (241-300) s/d 4.1-5m (0-60) &bull; Batas Maks. 05:00 Menit (Juknis Putra Wira)
+                                        @elseif($lktrMaxSeconds === 330)
+                                            Skala 6 Interval: 0-1m (251-300) s/d 5.1-5:30m (0-51) &bull; Batas Maks. 05:30 Menit (Juknis {{ $genderCat ?: 'Reguler' }} {{ $level }})
                                         @else
-                                            Skala 6 Interval: 0-1m (251-300) s/d 5.1-6m (0-51) &bull; Toleransi Maks 06:00 Menit
+                                            Skala 6 Interval: 0-1m (251-300) s/d 5.1-6m (0-51) &bull; Batas Maks. 06:00 Menit (Juknis Putri Madya)
                                         @endif
                                     </p>
                                 </div>
@@ -938,6 +965,8 @@
     const isLevelMula = (categoryLevel === 'mula');
     const isLevelMadya = (categoryLevel === 'madya');
     const isLevelWira = (categoryLevel === 'wira');
+    const lktrMaxSeconds = {{ $lktrMaxSeconds }};
+    const lktrMaxLabel = '{{ $lktrMaxLabel }}';
     const intervalCount = {{ count($intervals) }};
 
     function setActionAfter(action) {
@@ -1135,31 +1164,42 @@
     }
 
     function computeTimeScore(seconds) {
-        if (seconds <= 0) return 0;
+        if (seconds <= 0 || seconds > lktrMaxSeconds) return 0;
 
-        if (isLevelMula) {
+        if (lktrMaxSeconds === 600) {
             // Mula 10 Interval Scale (Maks 10:00)
-            if (seconds > 600) return 0;
             const score = 300 - Math.round(seconds * 0.5);
             return Math.max(0, Math.min(300, score));
-        } else {
-            // Madya & Wira 6 Interval Scale (Maks 06:00)
-            if (seconds > 360) return 0;
+        }
+        if (lktrMaxSeconds === 300) {
+            // Putra Wira 5 Interval Scale (Maks 05:00)
+            return Math.max(0, Math.min(300, 300 - seconds));
+        }
+        if (lktrMaxSeconds === 330) {
+            // Putra Madya & Putri Wira (Maks 05:30)
             if (seconds <= 300) {
                 const score = 300 - Math.round(seconds * (250 / 300));
                 return Math.max(51, Math.min(300, score));
-            } else {
-                const diff = seconds - 300;
-                const score = 51 - Math.round(diff * (51 / 60));
-                return Math.max(0, Math.min(51, score));
             }
+            const diff = seconds - 300;
+            const score = 51 - Math.round(diff * (51 / 30));
+            return Math.max(0, Math.min(51, score));
         }
+
+        // Putri Madya 6 Interval Scale (Maks 06:00)
+        if (seconds <= 300) {
+            const score = 300 - Math.round(seconds * (250 / 300));
+            return Math.max(51, Math.min(300, score));
+        }
+        const diff = seconds - 300;
+        const score = 51 - Math.round(diff * (51 / 60));
+        return Math.max(0, Math.min(51, score));
     }
 
     function getTierInfo(seconds) {
         if (seconds <= 0) return { tier: 0, text: '-', label: 'Belum Diisi' };
 
-        if (isLevelMula) {
+        if (lktrMaxSeconds === 600) {
             if (seconds <= 60) return { tier: 1, text: '271 - 300 Poin', label: '0-1 Menit' };
             if (seconds <= 120) return { tier: 2, text: '241 - 270 Poin', label: '1.1 - 2 Menit' };
             if (seconds <= 180) return { tier: 3, text: '211 - 240 Poin', label: '2.1 - 3 Menit' };
@@ -1170,17 +1210,34 @@
             if (seconds <= 480) return { tier: 8, text: '61 - 90 Poin', label: '7.1 - 8 Menit' };
             if (seconds <= 540) return { tier: 9, text: '31 - 60 Poin', label: '8.1 - 9 Menit' };
             if (seconds <= 600) return { tier: 10, text: '0 - 30 Poin', label: '9.1 - 10 Menit' };
-            return { tier: 11, text: '0 Poin', label: '> 10 Menit' };
-        } else {
-            // Madya & Wira 6 Interval
+            return { tier: 11, text: '0 Poin', label: '> 10:00 Menit' };
+        }
+        if (lktrMaxSeconds === 300) {
+            if (seconds <= 60) return { tier: 1, text: '241 - 300 Poin', label: '0-1 Menit' };
+            if (seconds <= 120) return { tier: 2, text: '181 - 240 Poin', label: '1.1 - 2 Menit' };
+            if (seconds <= 180) return { tier: 3, text: '121 - 180 Poin', label: '2.1 - 3 Menit' };
+            if (seconds <= 240) return { tier: 4, text: '61 - 120 Poin', label: '3.1 - 4 Menit' };
+            if (seconds <= 300) return { tier: 5, text: '0 - 60 Poin', label: '4.1 - 5 Menit' };
+            return { tier: 6, text: '0 Poin', label: '> 05:00 Menit' };
+        }
+        if (lktrMaxSeconds === 330) {
             if (seconds <= 60) return { tier: 1, text: '251 - 300 Poin', label: '0-1 Menit' };
             if (seconds <= 120) return { tier: 2, text: '201 - 250 Poin', label: '1.1 - 2 Menit' };
             if (seconds <= 180) return { tier: 3, text: '151 - 200 Poin', label: '2.1 - 3 Menit' };
             if (seconds <= 240) return { tier: 4, text: '101 - 150 Poin', label: '3.1 - 4 Menit' };
             if (seconds <= 300) return { tier: 5, text: '51 - 100 Poin', label: '4.1 - 5 Menit' };
-            if (seconds <= 360) return { tier: 6, text: '0 - 51 Poin', label: '5.1 - 6 Menit' };
-            return { tier: 7, text: '0 Poin', label: '> 06:00 Menit' };
+            if (seconds <= 330) return { tier: 6, text: '0 - 51 Poin', label: '5.1 - 5:30 Menit' };
+            return { tier: 7, text: '0 Poin', label: '> 05:30 Menit' };
         }
+
+        // Putri Madya (Maks 06:00)
+        if (seconds <= 60) return { tier: 1, text: '251 - 300 Poin', label: '0-1 Menit' };
+        if (seconds <= 120) return { tier: 2, text: '201 - 250 Poin', label: '1.1 - 2 Menit' };
+        if (seconds <= 180) return { tier: 3, text: '151 - 200 Poin', label: '2.1 - 3 Menit' };
+        if (seconds <= 240) return { tier: 4, text: '101 - 150 Poin', label: '3.1 - 4 Menit' };
+        if (seconds <= 300) return { tier: 5, text: '51 - 100 Poin', label: '4.1 - 5 Menit' };
+        if (seconds <= 360) return { tier: 6, text: '0 - 51 Poin', label: '5.1 - 6 Menit' };
+        return { tier: 7, text: '0 Poin', label: '> 06:00 Menit' };
     }
 
     function updateTimeScore() {

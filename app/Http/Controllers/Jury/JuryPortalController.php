@@ -635,7 +635,7 @@ class JuryPortalController extends Controller
                     }
                     $techScore += (float) $v;
                 }
-                $timeScore = CompetitionScoreController::calculateLktrTimeScore($category->level ?? 'Madya', $timeRecorded);
+                $timeScore = CompetitionScoreController::calculateLktrTimeScore($category->level ?? 'Madya', $timeRecorded, $category->gender_category);
                 $scoreDetails['technical_score'] = $techScore;
                 $scoreDetails['time_score'] = $timeScore;
                 $scoreDetails['practical_score'] = $techScore;
@@ -686,6 +686,19 @@ class JuryPortalController extends Controller
                     $scoreDetails['criteria_1'] = (float) ($rubric['criteria_1'] ?? 0);
                     $scoreDetails['criteria_2'] = (float) ($rubric['criteria_2'] ?? 0);
                     $scoreDetails['criteria_3'] = (float) ($rubric['criteria_3'] ?? 0);
+                } elseif (str_contains($catName, 'cuci tangan') || str_contains($catName, 'lkct') || str_starts_with($catCode, 'LKCT')) {
+                    $c1 = max(0, min(35, (float) ($rubric['criteria_1'] ?? 0)));
+                    $c2 = max(0, min(20, (float) ($rubric['criteria_2'] ?? 0)));
+                    $c3 = max(0, min(15, (float) ($rubric['criteria_3'] ?? 0)));
+                    $c4 = max(0, min(10, (float) ($rubric['criteria_4'] ?? 0)));
+                    $c5 = max(0, min(20, (float) ($rubric['criteria_5'] ?? 0)));
+                    $scoreDetails['criteria_1'] = $c1;
+                    $scoreDetails['criteria_2'] = $c2;
+                    $scoreDetails['criteria_3'] = $c3;
+                    $scoreDetails['criteria_4'] = $c4;
+                    $scoreDetails['criteria_5'] = $c5;
+                    $scoreDetails['time_seconds'] = CompetitionScoreController::parseTieBreakerSeconds($timeRecorded);
+                    $sumScore = round($c1 + $c2 + $c3 + $c4 + $c5, 2);
                 }
                 $scoreDetails['practical_score'] = $sumScore;
                 $scoreDetails['score'] = $sumScore;
